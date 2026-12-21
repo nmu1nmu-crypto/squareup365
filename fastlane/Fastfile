@@ -44,6 +44,10 @@ platform :ios do
         "New App, bundle ID #{BUNDLE_ID}), then run this workflow again.",
       )
     end
+    # Apple allows only a few distribution certificates per team, and signing fails at the limit. Dates only: the log is public.
+    Spaceship::ConnectAPI::Certificate.all.each do |cert|
+      UI.message("Certificate: #{cert.certificate_type}, expires #{cert.expiration_date}, valid #{cert.valid?}")
+    end
   end
 
   desc "Build a signed release and upload it to TestFlight"
