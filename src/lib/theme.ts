@@ -1,6 +1,6 @@
 import { useStore } from './store';
 
-export type ThemeName = 'ember' | 'ice';
+export type ThemeName = 'green' | 'ember' | 'ice';
 
 const base = {
   bg: '#07080A',
@@ -26,6 +26,8 @@ export type Theme = typeof base & {
 };
 
 export const THEMES: Record<ThemeName, Theme> = {
+  // squareUp's mint, the light green in its logo.
+  green: { ...base, name: 'green', label: 'Green', accent: '#6EE7B7', onAccent: '#04251A', soft: '#A7F3D0', tint: 'rgba(110,231,183,0.12)', outline: 'rgba(110,231,183,0.38)' },
   ember: { ...base, name: 'ember', label: 'Ember', accent: '#FF6B4A', onAccent: '#2B0A03', soft: '#FFAE9A', tint: 'rgba(255,107,74,0.13)', outline: 'rgba(255,107,74,0.40)' },
   ice: { ...base, name: 'ice', label: 'Ice', accent: '#22D3EE', onAccent: '#04212A', soft: '#8BE9F7', tint: 'rgba(34,211,238,0.12)', outline: 'rgba(34,211,238,0.38)' },
 };

@@ -16,11 +16,11 @@ npm run lint && npm run typecheck && npm test
 
 1. Add an entry to `src/data/exercises.ts`. An exercise without clips shows a placeholder.
 2. Put its files in a folder named after the id:
-   - `<id>/<id>-<male|female>-<ember|ice>.mp4`
-   - `<id>/heatmap-<male|female>-<ember|ice>.jpg`
+   - `<id>/<id>-<male|female>-<ember|ice|green>.mp4`
+   - `<id>/heatmap-<male|female>-<ember|ice|green>.jpg`
 3. Run `npm run sync-media -- <folder that holds the id folders>` (needs ffmpeg).
 
-Ice versions are optional. Missing ones are made from Ember by rotating the colour. The app never shows the other body's clip as a fallback.
+Ice and Green versions are optional. Missing ones are made from Ember by rotating the colour. The app never shows the other body's clip as a fallback.
 
 ## Premium
 

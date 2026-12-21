@@ -4,9 +4,9 @@
 //   npm run sync-media -- <source folder>
 //
 // Expected source layout, one folder per exercise id (see src/data/exercises.ts):
-//   <id>/<id>-<male|female>-<ember|ice>.mp4
-//   <id>/heatmap-<male|female>-<ember|ice>.jpg
-// Only the ember versions are required. Missing ice versions are made by rotating the hue.
+//   <id>/<id>-<male|female>-<ember|ice|green>.mp4
+//   <id>/heatmap-<male|female>-<ember|ice|green>.jpg
+// Only the ember versions are required. Missing ice and green versions are made by rotating the hue.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,7 +16,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = process.argv[2];
 const out = join(root, 'assets/media');
 const BODIES = ['male', 'female'];
-const THEMES = ['ember', 'ice'];
+const THEMES = ['green', 'ember', 'ice'];
+/** Turns ember footage into the other themes. Green lands on squareUp's mint, #6EE7B7. */
+const HUE = { ice: 'hue=h=180', green: 'hue=h=145:s=0.75' };
 const ids = [...readFileSync(join(root, 'src/data/exercises.ts'), 'utf8').matchAll(/^\s+id: '([a-z-]+)'/gm)].map((m) => m[1]);
 
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -33,7 +35,7 @@ if (source) {
           const own = join(dir, name(theme));
           if (existsSync(own)) return { from: own, filter: [] };
           const ember = join(dir, name('ember'));
-          return existsSync(ember) ? { from: ember, filter: ['-vf', 'hue=h=180'] } : null;
+          return existsSync(ember) ? { from: ember, filter: ['-vf', HUE[theme]] } : null;
         };
         const clip = recolour((t) => `${id}-${body}-${t}.mp4`);
         const clipOut = join(out, id, `${body}-${theme}.mp4`);

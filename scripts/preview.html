@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>SquareUp365 app preview</title>
-<meta name="claude:search" content="Working preview of the SquareUp365 gym and home workout app. Switch between iPhone, iPhone Duo, Galaxy Z Fold and iPad sizes, start fresh or with sample workout history, and use the real app screens: onboarding, exercise demos, set logging and stats. Dark design with coral and cyan themes.">
+<meta name="claude:search" content="Working preview of the SquareUp365 gym and home workout app. Switch between iPhone, iPhone Duo, Galaxy Z Fold and iPad sizes, start fresh or with sample workout history, and use the real app screens: onboarding, exercise demos, set logging and stats. Dark design with green, coral and cyan themes.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
 <style>
@@ -15,7 +15,7 @@ h1{margin:0;font:700 24px/1.1 "Space Grotesk",sans-serif}
 .group{display:flex;flex-wrap:wrap;gap:6px}
 button{min-height:44px;padding:0 14px;border:1px solid #3A3E47;border-radius:12px;background:#2A2D35;color:#F4F5F7;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 button[aria-pressed=true]{background:#F4F5F7;color:#14161B;border-color:#F4F5F7}
-button:focus-visible{outline:3px solid #22D3EE;outline-offset:2px}
+button:focus-visible{outline:3px solid #6EE7B7;outline-offset:2px}
 main{padding:8px 16px 40px;display:grid;justify-items:center;gap:12px}
 #stage{position:relative}
 #device{position:absolute;left:0;top:0;transform-origin:0 0;border:10px solid #050506;border-radius:40px;background:#07080A;overflow:hidden}
@@ -67,7 +67,7 @@ const sample = () => {
     workouts.unshift({ id: id(), title, place: 'gym', startedAt: at - (38 + back % 9) * 60000, finishedAt: at, updatedAt: at,
       exercises: list.map(([exerciseId, kg, up, reps]) => ({ exerciseId, targetReps: reps, sets: [0, 1, 2].map((i) => ({ id: id(), kg: kg + up * step, reps: reps + (i === 0 && back % 2 ? 1 : 0), rpe: 7 + (i === 2 ? 1 : 0), done: true })) })) });
   }
-  return { state: { profile: { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'ember', unit: 'kg', updatedAt: Date.now() }, workouts }, version: 1 };
+  return { state: { profile: { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'green', unit: 'kg', updatedAt: Date.now() }, workouts }, version: 2 };
 };
 
 const fit = () => {

@@ -18,6 +18,7 @@ export const DAYS: { value: Profile['daysPerWeek']; label: string }[] = [
   { value: 4, label: '4 days' },
 ];
 export const THEME_OPTIONS: { value: ThemeName; label: string }[] = [
+  { value: 'green', label: 'Green' },
   { value: 'ember', label: 'Ember' },
   { value: 'ice', label: 'Ice' },
 ];

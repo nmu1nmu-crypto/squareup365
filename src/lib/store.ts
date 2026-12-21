@@ -49,7 +49,7 @@ type Actions = {
 };
 
 const initial: Omit<State, 'hydrated'> = {
-  draftTheme: 'ember',
+  draftTheme: 'green',
   profile: null,
   plan: null,
   active: null,
@@ -128,7 +128,14 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: 'squareup365',
-      version: 1,
+      version: 2,
+      // Version 1 started everyone on Ember, so move them to the new default. Ice was always a deliberate choice.
+      migrate: (saved, version) => {
+        const s = saved as State;
+        if (version >= 2) return s;
+        const move = (t: ThemeName): ThemeName => (t === 'ember' ? 'green' : t);
+        return { ...s, draftTheme: move(s.draftTheme), profile: s.profile && { ...s.profile, theme: move(s.profile.theme) } };
+      },
       storage: createJSONStorage(() => storage),
       partialize: ({ hydrated: _, ...s }) => s,
       onRehydrateStorage: () => () =>
