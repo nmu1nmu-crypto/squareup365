@@ -22,8 +22,6 @@ npm run lint && npm run typecheck && npm test
 
 Ice versions are optional. Missing ones are made from Ember by rotating the colour. The app never shows the other body's clip as a fallback.
 
-Still to be filmed: `goblet-squat` and `split-squat`.
-
 ## Premium
 
 `src/lib/premium.ts` holds the switch. It is off, so everything is free. Set `enabled: true` with either `freeExercises` or `premium: true` on individual exercises. Payments are not connected yet.
