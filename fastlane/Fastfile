@@ -50,6 +50,14 @@ platform :ios do
       states = profiles.select { |p| (p.certificates || []).any? { |c| c.id == cert.id } }.map(&:profile_state)
       UI.message("Certificate: #{cert.certificate_type}, expires #{cert.expiration_date}, profiles #{states}")
     end
+    # One-off, approved by the owner: revoke the spare certificate and nothing else.
+    spare = Spaceship::ConnectAPI::Certificate.all.select do |cert|
+      cert.certificate_type == "DISTRIBUTION" && cert.expiration_date.to_s.start_with?("2027-07-04T14:54:05") &&
+        profiles.none? { |p| (p.certificates || []).any? { |c| c.id == cert.id } }
+    end
+    UI.user_error!("Expected exactly one spare certificate, found #{spare.size}. Nothing was revoked.") unless spare.size == 1
+    spare.first.delete!
+    Spaceship::ConnectAPI::Certificate.all.each { |cert| UI.message("Left: #{cert.certificate_type}, expires #{cert.expiration_date}") }
   end
 
   desc "Build a signed release and upload it to TestFlight"
