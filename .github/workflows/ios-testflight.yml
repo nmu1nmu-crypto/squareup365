@@ -1,8 +1,7 @@
 name: iOS to TestFlight
 
 # Builds a signed release and uploads it to TestFlight. Run it by hand from the Actions tab.
-# It isn't run on every push because this repo is private, where Mac minutes use the GitHub free
-# allowance ten times faster. Setup: README.md.
+# It only runs by hand, so an unfinished change never reaches testers. Setup: README.md.
 
 on:
   workflow_dispatch:
