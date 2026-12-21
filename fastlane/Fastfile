@@ -45,8 +45,10 @@ platform :ios do
       )
     end
     # Apple allows only a few distribution certificates per team, and signing fails at the limit. Dates only: the log is public.
+    profiles = Spaceship::ConnectAPI::Profile.all(includes: "certificates")
     Spaceship::ConnectAPI::Certificate.all.each do |cert|
-      UI.message("Certificate: #{cert.certificate_type}, expires #{cert.expiration_date}, valid #{cert.valid?}")
+      states = profiles.select { |p| (p.certificates || []).any? { |c| c.id == cert.id } }.map(&:profile_state)
+      UI.message("Certificate: #{cert.certificate_type}, expires #{cert.expiration_date}, profiles #{states}")
     end
   end
 
