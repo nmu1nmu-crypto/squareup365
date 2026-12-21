@@ -38,7 +38,7 @@ export default function WebTabLayout() {
 }
 
 const styles = StyleSheet.create({
-  bar: { position: 'absolute', left: 16, right: 16, bottom: 16, height: 66, borderRadius: 33, padding: 6, flexDirection: 'row', backgroundColor: 'rgba(28,30,36,0.96)', borderWidth: 1, borderColor: '#2A2D35' },
+  bar: { marginHorizontal: 16, marginTop: 8, marginBottom: 16, height: 66, borderRadius: 33, padding: 6, flexDirection: 'row', backgroundColor: 'rgba(28,30,36,0.96)', borderWidth: 1, borderColor: '#2A2D35' },
   rail: { width: 92, flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 10, borderRightWidth: 1 },
   tab: { height: 54, borderRadius: 27, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 },
 });

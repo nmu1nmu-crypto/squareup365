@@ -4,7 +4,7 @@ import { AccessibilityInfo, useWindowDimensions } from 'react-native';
 /**
  * Layout follows the window, never the device, so it stays right when an iPhone Duo folds or an iPad
  * app is resized. Reference widths in points: phones 375-440, iPhone Duo closed 466, Duo open 669 or
- * 951, iPad 744-1376.
+ * 951, Galaxy Z Fold about 411-475 closed and 704-954 open, iPad 744-1376.
  */
 export function useLayout() {
   const { width, height } = useWindowDimensions();
@@ -18,14 +18,12 @@ export function useLayout() {
   };
 }
 
-export function useNow(intervalMs = 1000, running = true): number {
+export function useNow(intervalMs = 1000): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!running) return;
-    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(t);
-  }, [intervalMs, running]);
+  }, [intervalMs]);
   return now;
 }
 

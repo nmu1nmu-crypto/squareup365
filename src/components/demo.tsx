@@ -1,7 +1,7 @@
 import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { BODY_PART_LABEL, type Effort, type Exercise } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
@@ -18,10 +18,10 @@ export function useMedia(exerciseId: string) {
 }
 
 /** Still image of the exercise, or a placeholder until its clip has been added. */
-export function Poster({ exercise, compact }: { exercise: Exercise; compact?: boolean }) {
+export function Poster({ exercise, compact, whole }: { exercise: Exercise; compact?: boolean; whole?: boolean }) {
   const t = useTheme();
   const { poster, body } = useMedia(exercise.id);
-  if (poster) return <Image source={poster} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityLabel={`${body} figure doing the ${exercise.name.toLowerCase()}`} />;
+  if (poster) return <Image source={poster} contentFit={whole ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} accessibilityLabel={`${body} figure doing the ${exercise.name.toLowerCase()}`} />;
   return (
     <View style={[StyleSheet.absoluteFill, styles.placeholder, { backgroundColor: t.inset }]}>
       <Icon name="figure" size={compact ? 26 : 44} color={t.outline} />
@@ -35,7 +35,7 @@ export function Demo({ exercise }: { exercise: Exercise }) {
   const { clip, body } = useMedia(exercise.id);
   return (
     <View style={styles.demo}>
-      <Poster exercise={exercise} />
+      <Poster exercise={exercise} whole />
       {clip !== null && <Clip key={`${clip}`} clip={clip} label={`${body} figure doing the ${exercise.name.toLowerCase()}`} />}
     </View>
   );
@@ -66,7 +66,7 @@ function Clip({ clip, label }: { clip: number; label: string }) {
         else player.play();
       }}
       style={StyleSheet.absoluteFill}>
-      <VideoView player={player} nativeControls={false} contentFit="cover" playsInline style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={styles.video} pointerEvents="none" />
       {!playing && (paused || reduced) && (
         <View style={styles.playBadge}>
           <Icon name="play" size={26} color="#F4F5F7" />
@@ -82,7 +82,7 @@ export function TempoGuide({ exercise }: { exercise: Exercise }) {
   const { lower, pause, lift } = exercise.tempo;
   const total = lower + pause + lift;
   const [width, setWidth] = useState(0);
-  const x = useRef(new Animated.Value(0)).current;
+  const [x] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (reduced || !width) return;
@@ -117,13 +117,13 @@ export function MuscleMap({ exercise }: { exercise: Exercise }) {
   const t = useTheme();
   const { map, body } = useMedia(exercise.id);
   return (
-    <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+    <View style={{ gap: 16 }}>
       {map !== null && (
         <View style={styles.map}>
           <Image source={map} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityLabel={`${body} muscle map with ${exercise.muscles.map((m) => m.name.toLowerCase()).join(', ')} highlighted`} />
         </View>
       )}
-      <View style={{ flex: 1, gap: 14 }}>
+      <View style={{ gap: 14 }}>
         {exercise.muscles.map((m) => (
           <View key={m.name} style={{ gap: 5 }}>
             <Row>
@@ -142,7 +142,9 @@ export const partsOf = (e: Exercise) => [...new Set(e.muscles.map((m) => BODY_PA
 
 const styles = StyleSheet.create({
   demo: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: 24, overflow: 'hidden' },
+  // The web <video> ignores inset-only sizing and falls back to its natural height.
+  video: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   placeholder: { alignItems: 'center', justifyContent: 'center', gap: 10 },
   playBadge: { position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, marginLeft: -30, marginTop: -30, borderRadius: 30, backgroundColor: 'rgba(7,8,10,0.7)', alignItems: 'center', justifyContent: 'center' },
-  map: { width: 150, height: 200, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' },
+  map: { width: '100%', height: 240, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' },
 });

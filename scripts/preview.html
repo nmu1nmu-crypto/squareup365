@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>SquareUp365 app preview</title>
-<meta name="claude:search" content="Working preview of the SquareUp365 gym and home workout app. Switch between iPhone, iPhone Duo and iPad sizes, start fresh or with sample workout history, and use the real app screens: onboarding, exercise demos, set logging and stats. Dark design with coral and cyan themes.">
+<meta name="claude:search" content="Working preview of the SquareUp365 gym and home workout app. Switch between iPhone, iPhone Duo, Galaxy Z Fold and iPad sizes, start fresh or with sample workout history, and use the real app screens: onboarding, exercise demos, set logging and stats. Dark design with coral and cyan themes.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
 <style>
@@ -42,6 +42,9 @@ const DEVICES = [
   ['iPhone', 402, 874, 'On iPhone the system draws the tab bar, so it looks slightly different from this preview.'],
   ['iPhone Duo closed', 466, 678, 'The outer screen of iPhone Duo. It is shorter and wider than other iPhones.'],
   ['iPhone Duo open', 951, 669, 'The inner screen. The two columns sit either side of the fold.'],
+  ['Z Fold8 closed', 475, 751, 'The cover screen of the Samsung Galaxy Z Fold8. Its size is worked out from the published resolution.'],
+  ['Z Fold8 open', 933, 704, 'The inner screen of the Galaxy Z Fold8, which opens wide.'],
+  ['Z Fold8 Ultra open', 859, 954, 'The inner screen of the Galaxy Z Fold8 Ultra, which is nearly square. Closed, it is close to a normal phone.'],
   ['iPad', 1180, 820, 'iPad in landscape. In Split View the layout drops back to one column when it gets narrow.'],
 ];
 const $ = (id) => document.getElementById(id);

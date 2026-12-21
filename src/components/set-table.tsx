@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Exercise } from '@/data/exercises';
 import { fromUnit, weightNumber } from '@/lib/format';
-import { REST_SECONDS, useStore } from '@/lib/store';
+import { useStore } from '@/lib/store';
 import { FONT, useTheme } from '@/lib/theme';
 import type { SetEntry } from '@/lib/types';
 import { Icon } from './icon';
@@ -12,7 +12,7 @@ import { Button, Card, Row, T } from './ui';
 /** Edits the sets of the live workout, or of a finished one when `workoutId` is set. */
 export function SetTable({ workoutId, index, exercise, sets }: { workoutId: string | null; index: number; exercise: Exercise; sets: SetEntry[] }) {
   const t = useTheme();
-  const { editSet, addSet, removeSet, setRest } = useStore.getState();
+  const { editSet, addSet, removeSet, setRest, startRest } = useStore.getState();
   const unit = useStore((s) => s.profile?.unit ?? 'kg');
   const weighted = exercise.load !== 'bodyweight';
 
@@ -20,7 +20,7 @@ export function SetTable({ workoutId, index, exercise, sets }: { workoutId: stri
     editSet(workoutId, index, i, { done: !s.done });
     if (workoutId !== null) return;
     if (!s.done) {
-      setRest(Date.now() + REST_SECONDS * 1000);
+      startRest();
       if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     } else setRest(null);
   };
@@ -32,7 +32,7 @@ export function SetTable({ workoutId, index, exercise, sets }: { workoutId: stri
         {weighted && <T v="label" tone="muted" style={styles.cell}>{unit}{exercise.load === 'pair' ? ' each' : ''}</T>}
         <T v="label" tone="muted" style={styles.cell}>Reps{exercise.perSide ? ' a side' : ''}</T>
         <T v="label" tone="muted" style={styles.rpe}>RPE</T>
-        <View style={styles.tick} />
+        <View style={[styles.tick, { height: 0 }]} />
       </View>
       {sets.map((s, i) => (
         <View key={s.id} style={[styles.line, styles.setLine, { borderColor: t.line }]}>
@@ -69,13 +69,10 @@ function NumberField({ value, onCommit, label, decimal }: { value: string; onCom
   const t = useTheme();
   const [text, setText] = useState(value);
   const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!focused) setText(value);
-  }, [value, focused]);
   return (
     <TextInput
       accessibilityLabel={label}
-      value={text}
+      value={focused ? text : value}
       onChangeText={(raw) => {
         const next = raw.replace(',', '.').replace(decimal ? /[^0-9.]/g : /[^0-9]/g, '');
         setText(next);
@@ -83,7 +80,10 @@ function NumberField({ value, onCommit, label, decimal }: { value: string; onCom
         const n = Number.parseFloat(next);
         if (Number.isFinite(n)) onCommit(n);
       }}
-      onFocus={() => setFocused(true)}
+      onFocus={() => {
+        setText(value);
+        setFocused(true);
+      }}
       onBlur={() => setFocused(false)}
       selectTextOnFocus
       inputMode={decimal ? 'decimal' : 'numeric'}

@@ -75,7 +75,22 @@ function Live({ workout }: { workout: Workout }) {
   };
 
   return (
-    <Screen tab>
+    <Screen
+      tab
+      footer={
+        rest > 0 && (
+          <Row>
+            <View>
+              <T v="small" tone="soft">Rest</T>
+              <T v="title">{clock(rest + 999)}</T>
+            </View>
+            <Row>
+              <Button kind="quiet" label="+30s" onPress={() => setRest(restEndsAt! + 30_000)} style={{ minHeight: 46 }} />
+              <Button kind="quiet" label="Skip" onPress={() => setRest(null)} style={{ minHeight: 46 }} />
+            </Row>
+          </Row>
+        )
+      }>
       <Row>
         <View style={{ flex: 1 }}>
           <T v="small" tone="muted">{workout.title}</T>
@@ -84,7 +99,7 @@ function Live({ workout }: { workout: Workout }) {
         <IconButton icon="trash" label="Discard workout" onPress={() => setAsking('discard')} />
         <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking('finish') : end())} style={{ minHeight: 46 }} />
       </Row>
-      <Columns>
+      <Columns lead>
         <>
           {exercise && (
             <>
@@ -100,20 +115,6 @@ function Live({ workout }: { workout: Workout }) {
               </Pressable>
               <SetTable workoutId={null} index={index} exercise={exercise} sets={entry.sets} />
             </>
-          )}
-          {rest > 0 && (
-            <Card tinted>
-              <Row>
-                <View>
-                  <T v="small" tone="soft">Rest</T>
-                  <T v="title">{clock(rest + 999)}</T>
-                </View>
-                <Row>
-                  <Button kind="quiet" label="+30s" onPress={() => setRest(restEndsAt! + 30_000)} style={{ minHeight: 46 }} />
-                  <Button kind="quiet" label="Skip" onPress={() => setRest(null)} style={{ minHeight: 46 }} />
-                </Row>
-              </Row>
-            </Card>
           )}
           {exercise && (
             <Card>

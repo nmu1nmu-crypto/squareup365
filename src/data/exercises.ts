@@ -87,6 +87,7 @@ export const EXERCISES: Exercise[] = [
     muscles: [
       { name: 'Chest', part: 'chest', effort: 'main' },
       { name: 'Triceps', part: 'triceps', effort: 'strong' },
+      { name: 'Front delts', part: 'shoulders', effort: 'strong' },
       { name: 'Core', part: 'core', effort: 'light' },
     ],
     cues: [
@@ -112,6 +113,7 @@ export const EXERCISES: Exercise[] = [
     muscles: [
       { name: 'Lats', part: 'back', effort: 'main' },
       { name: 'Mid back', part: 'back', effort: 'strong' },
+      { name: 'Rear delts', part: 'shoulders', effort: 'strong' },
       { name: 'Biceps', part: 'biceps', effort: 'light' },
     ],
     cues: [
@@ -135,8 +137,9 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Pull',
     muscles: [
       { name: 'Lats', part: 'back', effort: 'main' },
-      { name: 'Mid back', part: 'back', effort: 'strong' },
-      { name: 'Biceps', part: 'biceps', effort: 'light' },
+      { name: 'Biceps', part: 'biceps', effort: 'strong' },
+      { name: 'Rear delts', part: 'shoulders', effort: 'light' },
+      { name: 'Mid back', part: 'back', effort: 'light' },
     ],
     cues: [
       'Thighs snug under the pad, hands just wider than your shoulders.',
@@ -159,8 +162,9 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Press',
     muscles: [
       { name: 'Front delts', part: 'shoulders', effort: 'main' },
-      { name: 'Side delts', part: 'shoulders', effort: 'strong' },
-      { name: 'Triceps', part: 'triceps', effort: 'light' },
+      { name: 'Side delts', part: 'shoulders', effort: 'main' },
+      { name: 'Triceps', part: 'triceps', effort: 'strong' },
+      { name: 'Upper traps', part: 'back', effort: 'light' },
     ],
     cues: [
       'Sit tall with your back supported and feet flat.',
@@ -183,6 +187,7 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Raise',
     muscles: [
       { name: 'Side delts', part: 'shoulders', effort: 'main' },
+      { name: 'Front delts', part: 'shoulders', effort: 'light' },
       { name: 'Upper traps', part: 'back', effort: 'light' },
     ],
     cues: [
@@ -206,7 +211,8 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Curl',
     muscles: [
       { name: 'Biceps', part: 'biceps', effort: 'main' },
-      { name: 'Forearms', part: 'biceps', effort: 'light' },
+      { name: 'Forearms', part: 'biceps', effort: 'strong' },
+      { name: 'Brachialis', part: 'biceps', effort: 'light' },
     ],
     cues: [
       'Stand tall with palms facing forward.',
@@ -228,7 +234,8 @@ export const EXERCISES: Exercise[] = [
     tempo: { lower: 2, pause: 0.25, lift: 1 },
     liftWord: 'Curl',
     muscles: [
-      { name: 'Biceps', part: 'biceps', effort: 'main' },
+      { name: 'Brachialis', part: 'biceps', effort: 'main' },
+      { name: 'Biceps', part: 'biceps', effort: 'strong' },
       { name: 'Forearms', part: 'biceps', effort: 'strong' },
     ],
     cues: [
@@ -252,7 +259,8 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Extend',
     muscles: [
       { name: 'Triceps', part: 'triceps', effort: 'main' },
-      { name: 'Shoulders', part: 'shoulders', effort: 'light' },
+      { name: 'Front delts', part: 'shoulders', effort: 'light' },
+      { name: 'Core', part: 'core', effort: 'light' },
     ],
     cues: [
       'Hold one dumbbell overhead with both hands.',
@@ -275,8 +283,8 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Push',
     muscles: [
       { name: 'Triceps', part: 'triceps', effort: 'main' },
+      { name: 'Front delts', part: 'shoulders', effort: 'strong' },
       { name: 'Chest', part: 'chest', effort: 'light' },
-      { name: 'Front delts', part: 'shoulders', effort: 'light' },
     ],
     cues: [
       'Hands on the edge of the bench, hips close to it.',
@@ -348,8 +356,8 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Stand',
     muscles: [
       { name: 'Hamstrings', part: 'glutes', effort: 'main' },
-      { name: 'Glutes', part: 'glutes', effort: 'strong' },
-      { name: 'Lower back', part: 'back', effort: 'light' },
+      { name: 'Glutes', part: 'glutes', effort: 'main' },
+      { name: 'Lower back', part: 'back', effort: 'strong' },
     ],
     cues: [
       'Stand tall with a soft bend in your knees.',
@@ -396,8 +404,9 @@ export const EXERCISES: Exercise[] = [
     tempo: { lower: 2, pause: 0.5, lift: 1.5 },
     liftWord: 'Return',
     muscles: [
-      { name: 'Deep core', part: 'core', effort: 'main' },
-      { name: 'Abs', part: 'core', effort: 'strong' },
+      { name: 'Abs', part: 'core', effort: 'main' },
+      { name: 'Obliques', part: 'core', effort: 'strong' },
+      { name: 'Hip flexors', part: 'core', effort: 'light' },
     ],
     cues: [
       'Lie on your back, arms up, knees bent over your hips.',
@@ -420,7 +429,7 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Curl up',
     muscles: [
       { name: 'Abs', part: 'core', effort: 'main' },
-      { name: 'Obliques', part: 'core', effort: 'light' },
+      { name: 'Obliques', part: 'core', effort: 'strong' },
     ],
     cues: [
       'Lie on your back with knees bent and feet flat.',

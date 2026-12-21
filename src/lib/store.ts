@@ -38,6 +38,7 @@ type Actions = {
   removeExercise(index: number): void;
   finish(): Workout | null;
   discard(): void;
+  startRest(): void;
   setRest(endsAt: number | null): void;
   /** Edits the active workout, or a finished one when `workoutId` is given. */
   editSet(workoutId: string | null, exercise: number, set: number, change: Partial<SetEntry>): void;
@@ -112,6 +113,7 @@ export const useStore = create<State & Actions>()(
           return done;
         },
         discard: () => set({ active: null, restEndsAt: null }),
+        startRest: () => set({ restEndsAt: Date.now() + REST_SECONDS * 1000 }),
         setRest: (restEndsAt) => set({ restEndsAt }),
         editSet: (id, exercise, index, change) => editSets(id, exercise, (sets) => sets.map((s, i) => (i === index ? { ...s, ...change } : s))),
         addSet: (id, exercise) =>

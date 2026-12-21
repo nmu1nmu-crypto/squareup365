@@ -107,13 +107,16 @@ export function Screen({ children, tab, footer }: PropsWithChildren<{ tab?: bool
   );
 }
 
-/** Two equal columns when there is room, otherwise one. The gap sits on the fold of an open iPhone Duo. */
-export function Columns({ children }: PropsWithChildren) {
-  const { two } = useLayout();
+/**
+ * Two columns when there is room, otherwise one. They are equal, so the gap sits on the fold of an open
+ * foldable, unless `lead` gives the first one extra room on windows too narrow to share evenly.
+ */
+export function Columns({ children, lead }: PropsWithChildren<{ lead?: boolean }>) {
+  const { two, wide } = useLayout();
   return (
     <View style={{ flexDirection: two ? 'row' : 'column', gap: two ? 24 : 16, alignItems: two ? 'flex-start' : 'stretch' }}>
       {Children.toArray(children).map((child, i) => (
-        <View key={i} style={[{ gap: 16 }, two && { flex: 1, minWidth: 0 }]}>
+        <View key={i} style={[{ gap: 16 }, two && { flex: lead && !wide && i === 0 ? 1.7 : 1, minWidth: 0 }]}>
           {child}
         </View>
       ))}
@@ -159,7 +162,7 @@ const styles = StyleSheet.create({
   chip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
   segmented: { flexDirection: 'row', gap: 4, borderRadius: 16, borderWidth: 1, padding: 4 },
   segment: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  page: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: Platform.OS === 'web' ? 120 : 32, gap: 16 },
+  page: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: 32, gap: 16 },
   footer: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 24 },
