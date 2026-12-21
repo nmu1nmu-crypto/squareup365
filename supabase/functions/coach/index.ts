@@ -77,6 +77,9 @@ Deno.serve(async (req) => {
   const { data: auth } = await db.auth.getUser(authorization.replace(/^Bearer /i, ''));
   if (!auth.user) return fail(401, 'Sign in to use the coach.');
 
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!apiKey) return fail(503, 'The coach isn’t switched on yet.');
+
   const body = await req.json().catch(() => null);
   const context = JSON.stringify(body?.context ?? null);
   if (!body?.context || context.length > MAX_CONTEXT_CHARS) return fail(400, 'That request couldn’t be read.');
@@ -88,7 +91,7 @@ Deno.serve(async (req) => {
   if (used > DAILY_LIMIT) return fail(429, 'You’ve reached today’s coach limit. It resets tomorrow.');
 
   try {
-    const client = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
+    const client = new Anthropic({ apiKey });
     const data = `<training_data>${context}</training_data>`;
     if (messages) {
       const res = await client.messages.create({

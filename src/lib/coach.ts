@@ -7,7 +7,8 @@ import type { Workout } from './types';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
-export const coachAvailable = supabase !== null;
+/** Off until the coach function has its Anthropic key. See README. */
+export const coachAvailable = supabase !== null && process.env.EXPO_PUBLIC_COACH_ENABLED === '1';
 
 /** What the coach is told: goal, setup and recent sets. No name, email or body choice. */
 export function coachContext() {

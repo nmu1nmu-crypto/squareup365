@@ -69,7 +69,7 @@ export default function Coach() {
         <Card>
           <T v="heading" header>Ask the coach</T>
           {!coachAvailable ? (
-            <T>Chat turns on once the app is connected to its server. Weight suggestions and plans already work without it.</T>
+            <T>Chat isn’t switched on yet. Weight suggestions and plans already work without it.</T>
           ) : !signedIn ? (
             <T>Sign in from Settings to chat with the coach.</T>
           ) : !consent ? (

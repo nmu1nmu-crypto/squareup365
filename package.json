@@ -48,7 +48,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest && node --test tests/schema.test.mjs",
     "sync-media": "node scripts/sync-media.mjs",
-    "export:web": "expo export -p web",
+    "export:web": "EXPO_NO_DOTENV=1 expo export -p web",
     "preview": "node scripts/build-preview.mjs",
     "lint": "eslint ."
   },
