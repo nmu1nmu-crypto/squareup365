@@ -1,7 +1,7 @@
 """Writes the App Store Connect key from $ASC_KEY_P8 to $ASC_KEY_PATH.
 
-Pasting a .p8 into a GitHub secret often loses its line breaks or its BEGIN and END lines, and some
-guides store it base64-encoded. All of those are repaired here. Never prints any part of the key.
+Pasting a .p8 into a GitHub secret often loses its line breaks or its BEGIN and END lines, or doubles
+them, and some guides store it base64-encoded. All of those are repaired here. Never prints any part of the key.
 """
 import base64, binascii, os, re, subprocess, sys
 
@@ -9,7 +9,7 @@ raw = os.environ["ASC_KEY_P8"].strip().strip("\"'").replace("\\n", "\n")
 
 
 def body_of(text):
-    text = re.sub(r"[-–—]+\s*(BEGIN|END)[A-Z ]*[-–—]+", "", text)
+    text = re.sub(r"[-–—]*\s*(BEGIN|END)\s+([A-Z]+\s+)?PRIVATE\s+KEY\s*[-–—]*", "", text)
     return re.sub(r"\s+", "", text)
 
 
