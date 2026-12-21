@@ -1,0 +1,7 @@
+project_id = "squareup365"
+
+[functions.coach]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

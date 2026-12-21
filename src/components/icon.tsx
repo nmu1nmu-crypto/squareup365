@@ -1,0 +1,32 @@
+import Svg, { Path } from 'react-native-svg';
+
+const PATHS = {
+  today: 'M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4M9 12l2 2 4-4',
+  exercises: 'M3 9v6M21 9v6M6 6v12M18 6v12M6 12h12',
+  workout: 'M12 5a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 9v4l3 2M9 2h6',
+  stats: 'M4 20V10M10 20V4M16 20v-7M21 20v-4',
+  play: 'M8 5l11 7-11 7z',
+  pause: 'M8 5v14M16 5v14',
+  check: 'M5 12l5 5 9-10',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
+  user: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6',
+  spark: 'M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
+  chevron: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
+  search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l5 5',
+  send: 'M4 12l16-8-6 16-3-7z',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  figure: 'M12 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M4 9h16M12 9v6M12 15l-4 6M12 15l4 6',
+};
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={name === 'play' ? color : 'none'} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <Path d={PATHS[name]} />
+    </Svg>
+  );
+}

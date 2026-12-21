@@ -1,0 +1,144 @@
+import { EXERCISES, getExercise } from '@/data/exercises';
+import { fromUnit, loadLabel, weightNumber } from '@/lib/format';
+import { isLocked } from '@/lib/premium';
+import { mergeWorkouts } from '@/lib/sync';
+import { buildPlan, daysTrainedInYear, estimateMinutes, monthStats, nextSession, oneRepMax, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
+import type { SetEntry, Workout } from '@/lib/types';
+
+const press = getExercise('incline-press')!;
+const set = (kg: number, reps: number, rpe: number | null = 8, done = true): SetEntry => ({ id: `${Math.random()}`, kg, reps, rpe, done });
+const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntry[], extra: Partial<Workout> = {}): Workout => {
+  const at = new Date(when).getTime();
+  return { id: when + exerciseId, title: 'Push', place: 'gym', startedAt: at - 3600e3, finishedAt: at, updatedAt: at, exercises: [{ exerciseId, targetReps, sets }], ...extra };
+};
+
+describe('library', () => {
+  it('has two exercises for each of the 8 body parts, with unique ids', () => {
+    const counts: Record<string, number> = {};
+    for (const e of EXERCISES) counts[e.bodyPart] = (counts[e.bodyPart] ?? 0) + 1;
+    expect(Object.values(counts)).toEqual(Array(8).fill(2));
+    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
+  });
+});
+
+describe('plan', () => {
+  it.each(['strength', 'muscle', 'fitness'] as const)('fits every place and day count for %s', (goal) => {
+    for (const place of ['gym', 'home', 'travel'] as const)
+      for (const daysPerWeek of [2, 3, 4] as const) {
+        const plan = buildPlan({ goal, place, daysPerWeek });
+        expect(plan.sessions).toHaveLength(daysPerWeek);
+        for (const s of plan.sessions) {
+          expect(s.items.length).toBeGreaterThanOrEqual(4);
+          expect(new Set(s.items.map((i) => i.exerciseId)).size).toBe(s.items.length);
+          for (const i of s.items) expect(getExercise(i.exerciseId)!.places).toContain(place);
+          expect(estimateMinutes(s.items)).toBeLessThanOrEqual(60);
+        }
+      }
+  });
+  it('uses the whole gym library in a 3-day week', () => {
+    const ids = buildPlan({ goal: 'muscle', place: 'gym', daysPerWeek: 3 }).sessions.flatMap((s) => s.items.map((i) => i.exerciseId));
+    expect(new Set(ids).size).toBeGreaterThanOrEqual(14);
+  });
+  it('moves to the next session after one is finished and wraps round', () => {
+    const plan = buildPlan({ goal: 'muscle', place: 'gym', daysPerWeek: 3 }, 0);
+    expect(nextSession(plan, []).index).toBe(0);
+    expect(nextSession(plan, [log('2026-12-01', 'push-up', 10, [set(0, 10)])]).index).toBe(1);
+    expect(nextSession(plan, [log('2026-12-02', 'crunch', 10, [set(0, 10)], { title: 'Legs' })]).index).toBe(0);
+  });
+});
+
+describe('coach plan checks', () => {
+  const p = { goal: 'muscle', place: 'home', daysPerWeek: 2 } as const;
+  const items = ['push-up', 'goblet-squat', 'crunch'].map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
+  it('drops unknown or unavailable exercises and clamps volume', () => {
+    const plan = validateCoachPlan({ sessions: [{ title: 'A', note: '', items: [...items, { exerciseId: 'lat-pulldown', sets: 3, reps: 10 }, { exerciseId: 'nope', sets: 3, reps: 10 }] }, { title: 'B', note: '', items: items.map((i) => ({ ...i, sets: 50, reps: 500 })) }] }, p)!;
+    expect(plan.sessions[0].items.map((i) => i.exerciseId)).toEqual(['push-up', 'goblet-squat', 'crunch']);
+    expect(plan.sessions[1].items[0]).toMatchObject({ sets: 5, reps: 20 });
+  });
+  it.each([null, {}, { sessions: 'x' }, { sessions: [{ title: 'A', items }] }, { sessions: [{ title: 'A', items }, { title: 'B', items: items.slice(0, 1) }] }, { sessions: [null, null] }])('rejects %j', (raw) => {
+    expect(validateCoachPlan(raw, p)).toBeNull();
+  });
+});
+
+describe('progression', () => {
+  const good = log('2026-12-10', 'incline-press', 10, [set(20, 10), set(20, 10), set(20, 11)]);
+  it('starts light', () => expect(suggest(press, 10, [])).toMatchObject({ kg: 8, change: 'first' }));
+  it('goes up after an easy full session', () => expect(suggest(press, 10, [good])).toMatchObject({ kg: 22, change: 'up' }));
+  it('holds when it was hard or a set was missed', () => {
+    expect(suggest(press, 10, [log('2026-12-10', 'incline-press', 10, [set(20, 10, 10)])])).toMatchObject({ kg: 20, change: 'hold' });
+    expect(suggest(press, 10, [log('2026-12-10', 'incline-press', 10, [set(20, 10), set(20, 10, 8, false)])])).toMatchObject({ kg: 20, change: 'hold' });
+  });
+  it('drops after two misses in a row at one weight', () => {
+    const miss = (d: string) => log(d, 'incline-press', 10, [set(20, 10), set(20, 7, 10)]);
+    expect(suggest(press, 10, [miss('2026-12-10'), miss('2026-12-07')])).toMatchObject({ kg: 18, change: 'down' });
+  });
+  it('adds reps to bodyweight work, up to 20', () => {
+    const pushup = getExercise('push-up')!;
+    expect(suggest(pushup, 10, [log('2026-12-10', 'push-up', 10, [set(0, 10)])])).toMatchObject({ reps: 11, kg: 0 });
+    expect(suggest(pushup, 10, [log('2026-12-10', 'push-up', 20, [set(0, 20)])])).toMatchObject({ reps: 20, change: 'hold' });
+  });
+  it('ignores deleted workouts, and keeps gym weights through a trip', () => {
+    const split = getExercise('split-squat')!;
+    const gym = log('2026-12-01', 'split-squat', 10, [set(12, 10)]);
+    const trip = log('2026-12-10', 'split-squat', 10, [set(0, 10)], { place: 'travel' });
+    expect(suggest(split, 10, [trip, gym], 'gym').kg).toBe(14);
+    expect(suggest(split, 10, [trip, gym], 'travel').kg).toBe(0);
+    expect(suggest(press, 10, [{ ...good, deletedAt: 1 }]).change).toBe('first');
+  });
+  it('fills a new workout with the suggested weights', () => {
+    const w = startWorkout({ title: 'Push', note: '', items: [{ exerciseId: 'incline-press', sets: 3, reps: 10 }] }, 'gym', [good]);
+    expect(w.exercises[0].sets.map((s) => [s.kg, s.reps, s.done])).toEqual([[22, 10, false], [22, 10, false], [22, 10, false]]);
+  });
+});
+
+describe('stats', () => {
+  it('counts both dumbbells and both sides, and skips unticked sets', () => {
+    expect(workoutVolume(log('2026-12-10', 'incline-press', 10, [set(20, 10), set(20, 10, 8, false)]))).toBe(400);
+    expect(workoutVolume(log('2026-12-10', 'one-arm-row', 10, [set(20, 10)]))).toBe(400);
+    expect(workoutVolume(log('2026-12-10', 'split-squat', 10, [set(10, 10)]))).toBe(400);
+    expect(workoutVolume(log('2026-12-10', 'goblet-squat', 10, [set(20, 10)]))).toBe(200);
+  });
+  it('estimates 1RM only from 12 reps or fewer', () => {
+    expect(oneRepMax(100, 1)).toBe(100);
+    expect(oneRepMax(90, 10)).toBeCloseTo(120);
+    expect(oneRepMax(50, 15)).toBeNull();
+  });
+  it('summarises a month and compares January with December', () => {
+    const list = [log('2027-01-05T10:00', 'incline-press', 10, [set(20, 10)]), log('2026-12-20T10:00', 'crunch', 10, [set(0, 10)])];
+    const s = monthStats(list, 2027, 0);
+    expect(s).toMatchObject({ count: 1, previousCount: 1, volume: 400 });
+    expect(s.byDay).toHaveLength(31);
+    expect(s.byDay[4]).toEqual({ volume: 400, trained: true });
+    expect(s.parts).toEqual([{ part: 'chest', sets: 1 }, { part: 'shoulders', sets: 0.5 }, { part: 'triceps', sets: 0.5 }]);
+  });
+  it('counts training days once and streaks by week', () => {
+    const now = new Date('2026-12-21T12:00').getTime(); // a Monday
+    const list = ['2026-12-16T09:00', '2026-12-16T18:00', '2026-12-08T09:00', '2026-11-20T09:00'].map((d) => log(d, 'crunch', 10, [set(0, 10)]));
+    expect(daysTrainedInYear(list, now)).toBe(3);
+    expect(weekStreak(list, now)).toBe(2);
+    expect(weekStreak([], now)).toBe(0);
+  });
+});
+
+describe('premium hook', () => {
+  it('leaves everything free while it is off, then gates by count or flag', () => {
+    expect(isLocked(press, 15, 'free')).toBe(false);
+    expect(isLocked(press, 4, 'free', { enabled: true, freeExercises: 5 })).toBe(false);
+    expect(isLocked(press, 5, 'free', { enabled: true, freeExercises: 5 })).toBe(true);
+    expect(isLocked(press, 5, 'premium', { enabled: true, freeExercises: 5 })).toBe(false);
+    expect(isLocked({ ...press, premium: true }, 0, 'free', { enabled: true, freeExercises: null })).toBe(true);
+  });
+});
+
+describe('units and sync', () => {
+  it('round-trips pounds', () => {
+    expect(weightNumber(fromUnit(45, 'lb'), 'lb')).toBe('45');
+    expect(loadLabel(press, 22.5, 'kg')).toBe('22.5 kg each');
+  });
+  it('keeps the newer edit of each workout', () => {
+    const a = log('2026-12-10', 'crunch', 10, []);
+    const newer = { ...a, title: 'Edited', updatedAt: a.updatedAt + 1 };
+    expect(mergeWorkouts([a], [newer])).toEqual([newer]);
+    expect(mergeWorkouts([newer], [a])).toEqual([newer]);
+  });
+});

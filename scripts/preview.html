@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SquareUp365 app preview</title>
+<meta name="claude:search" content="Working preview of the SquareUp365 gym and home workout app. Switch between iPhone, iPhone Duo and iPad sizes, start fresh or with sample workout history, and use the real app screens: onboarding, exercise demos, set logging and stats. Dark design with coral and cyan themes.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:#1B1D23;color:#F4F5F7;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:20px 16px 12px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+h1{margin:0;font:700 24px/1.1 "Space Grotesk",sans-serif}
+.group{display:flex;flex-wrap:wrap;gap:6px}
+button{min-height:44px;padding:0 14px;border:1px solid #3A3E47;border-radius:12px;background:#2A2D35;color:#F4F5F7;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+button[aria-pressed=true]{background:#F4F5F7;color:#14161B;border-color:#F4F5F7}
+button:focus-visible{outline:3px solid #22D3EE;outline-offset:2px}
+main{padding:8px 16px 40px;display:grid;justify-items:center;gap:12px}
+#stage{position:relative}
+#device{position:absolute;left:0;top:0;transform-origin:0 0;border:10px solid #050506;border-radius:40px;background:#07080A;overflow:hidden}
+iframe{display:block;border:0;width:100%;height:100%;background:#07080A}
+p{margin:0;max-width:62ch;color:#C5CAD3;font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>SquareUp365 app preview</h1>
+  <div class="group" id="devices" role="group" aria-label="Device"></div>
+  <div class="group" role="group" aria-label="Starting point">
+    <button id="sample" aria-pressed="true">Sample history</button>
+    <button id="fresh" aria-pressed="false">New user</button>
+  </div>
+</header>
+<main>
+  <div id="stage"><div id="device"><iframe id="app" title="SquareUp365 app"></iframe></div></div>
+  <p id="note"></p>
+</main>
+<script>
+{
+const DEVICES = [
+  ['iPhone', 402, 874, 'On iPhone the system draws the tab bar, so it looks slightly different from this preview.'],
+  ['iPhone Duo closed', 466, 678, 'The outer screen of iPhone Duo. It is shorter and wider than other iPhones.'],
+  ['iPhone Duo open', 951, 669, 'The inner screen. The two columns sit either side of the fold.'],
+  ['iPad', 1180, 820, 'iPad in landscape. In Split View the layout drops back to one column when it gets narrow.'],
+];
+const $ = (id) => document.getElementById(id);
+const FRAME = 20;
+let device = 0;
+
+// Sample log: eight weeks of a three-day plan with slowly rising weights.
+const sample = () => {
+  const id = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+  const days = [
+    ['Push', [['incline-press', 14, 2, 10], ['push-up', 0, 0, 10], ['shoulder-press', 10, 1, 10], ['lateral-raise', 5, 0.5, 10], ['overhead-extension', 12, 1, 10]]],
+    ['Pull & core', [['one-arm-row', 16, 1, 10], ['lat-pulldown', 40, 2.5, 10], ['dumbbell-curl', 8, 0.5, 10], ['hammer-curl', 9, 0.5, 10], ['dead-bug', 0, 0, 10]]],
+    ['Legs', [['goblet-squat', 18, 1, 10], ['split-squat', 8, 1, 10], ['romanian-deadlift', 16, 2, 10], ['glute-bridge', 0, 0, 12], ['crunch', 0, 0, 12]]],
+  ];
+  const now = new Date(), workouts = [];
+  for (let back = 22; back >= 1; back--) {
+    const [title, list] = days[(22 - back) % 3], step = Math.floor((22 - back) / 6);
+    const end = new Date(now); end.setDate(now.getDate() - Math.round(back * 2.4)); end.setHours(18, 40, 0, 0);
+    const at = end.getTime();
+    workouts.unshift({ id: id(), title, place: 'gym', startedAt: at - (38 + back % 9) * 60000, finishedAt: at, updatedAt: at,
+      exercises: list.map(([exerciseId, kg, up, reps]) => ({ exerciseId, targetReps: reps, sets: [0, 1, 2].map((i) => ({ id: id(), kg: kg + up * step, reps: reps + (i === 0 && back % 2 ? 1 : 0), rpe: 7 + (i === 2 ? 1 : 0), done: true })) })) });
+  }
+  return { state: { profile: { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'ember', unit: 'kg', updatedAt: Date.now() }, workouts }, version: 1 };
+};
+
+const fit = () => {
+  const [, w, h] = DEVICES[device];
+  const scale = Math.min(1, (document.documentElement.clientWidth - 32) / (w + FRAME));
+  const s = $('device').style;
+  s.width = w + FRAME + 'px'; s.height = h + FRAME + 'px'; s.transform = `scale(${scale})`;
+  $('stage').style.width = (w + FRAME) * scale + 'px'; $('stage').style.height = (h + FRAME) * scale + 'px';
+  $('note').textContent = DEVICES[device][3];
+  [...$('devices').children].forEach((b, i) => b.setAttribute('aria-pressed', i === device));
+};
+const load = (withSample) => {
+  try { withSample ? localStorage.setItem('squareup365', JSON.stringify(sample())) : localStorage.removeItem('squareup365'); } catch {}
+  $('sample').setAttribute('aria-pressed', withSample); $('fresh').setAttribute('aria-pressed', !withSample);
+  $('app').src = 'app.html?' + Date.now();
+};
+DEVICES.forEach(([name], i) => { const b = document.createElement('button'); b.textContent = name; b.onclick = () => { device = i; fit(); }; $('devices').append(b); });
+$('sample').onclick = () => load(true);
+$('fresh').onclick = () => load(false);
+addEventListener('resize', fit);
+fit(); load(true);
+}
+</script>
+</body>
+</html>

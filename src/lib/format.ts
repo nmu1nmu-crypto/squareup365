@@ -1,0 +1,48 @@
+import type { Exercise } from '@/data/exercises';
+import type { Unit } from './types';
+
+const LB = 2.2046226218;
+
+export const toUnit = (kg: number, unit: Unit) => (unit === 'kg' ? kg : kg * LB);
+export const fromUnit = (value: number, unit: Unit) => (unit === 'kg' ? value : value / LB);
+
+/** kg to the nearest 0.25, lb to the nearest 0.5. */
+export function weightNumber(kg: number, unit: Unit): string {
+  const step = unit === 'kg' ? 4 : 2;
+  return String(Math.round(toUnit(kg, unit) * step) / step);
+}
+
+export const weight = (kg: number, unit: Unit) => `${weightNumber(kg, unit)} ${unit}`;
+
+export function volume(kg: number, unit: Unit): string {
+  const v = Math.round(toUnit(kg, unit));
+  if (unit === 'kg' && v >= 10000) return `${(v / 1000).toFixed(1)} t`;
+  return `${v.toLocaleString('en-GB')} ${unit}`;
+}
+
+/** "22.5 kg each", "12 kg", "Bodyweight" */
+export function loadLabel(ex: Exercise, kg: number, unit: Unit): string {
+  if (ex.load === 'bodyweight' || kg === 0) return 'Bodyweight';
+  return weight(kg, unit) + (ex.load === 'pair' ? ' each' : '');
+}
+
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+}
+
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function longDate(t: number): string {
+  const d = new Date(t);
+  return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+export function shortDate(t: number): string {
+  const d = new Date(t);
+  return `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+}
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
