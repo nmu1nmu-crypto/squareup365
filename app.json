@@ -10,6 +10,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.squareup365.app",
       "infoPlist": {
+        "CFBundleDisplayName": "SquareUpGym",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
