@@ -42,7 +42,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
         run: |
-          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          python3 scripts/write-asc-key.py
           bundle exec fastlane ios prepare
 
   testflight:
@@ -78,7 +78,7 @@ jobs:
           IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
           IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
         run: |
-          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          python3 scripts/write-asc-key.py
           bundle exec fastlane ios beta
       - name: Remove the API key
         if: always()
