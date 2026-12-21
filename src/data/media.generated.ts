@@ -62,6 +62,18 @@ export const MEDIA: MediaManifest = {
     'female/ember': { clip: require('../../assets/media/bench-dip/female-ember.mp4'), poster: require('../../assets/media/bench-dip/female-ember-poster.jpg'), map: require('../../assets/media/bench-dip/female-ember-map.jpg') },
     'female/ice': { clip: require('../../assets/media/bench-dip/female-ice.mp4'), poster: require('../../assets/media/bench-dip/female-ice-poster.jpg'), map: require('../../assets/media/bench-dip/female-ice-map.jpg') },
   },
+  'goblet-squat': {
+    'male/ember': { clip: require('../../assets/media/goblet-squat/male-ember.mp4'), poster: require('../../assets/media/goblet-squat/male-ember-poster.jpg'), map: require('../../assets/media/goblet-squat/male-ember-map.jpg') },
+    'male/ice': { clip: require('../../assets/media/goblet-squat/male-ice.mp4'), poster: require('../../assets/media/goblet-squat/male-ice-poster.jpg'), map: require('../../assets/media/goblet-squat/male-ice-map.jpg') },
+    'female/ember': { clip: require('../../assets/media/goblet-squat/female-ember.mp4'), poster: require('../../assets/media/goblet-squat/female-ember-poster.jpg'), map: require('../../assets/media/goblet-squat/female-ember-map.jpg') },
+    'female/ice': { clip: require('../../assets/media/goblet-squat/female-ice.mp4'), poster: require('../../assets/media/goblet-squat/female-ice-poster.jpg'), map: require('../../assets/media/goblet-squat/female-ice-map.jpg') },
+  },
+  'split-squat': {
+    'male/ember': { clip: require('../../assets/media/split-squat/male-ember.mp4'), poster: require('../../assets/media/split-squat/male-ember-poster.jpg'), map: require('../../assets/media/split-squat/male-ember-map.jpg') },
+    'male/ice': { clip: require('../../assets/media/split-squat/male-ice.mp4'), poster: require('../../assets/media/split-squat/male-ice-poster.jpg'), map: require('../../assets/media/split-squat/male-ice-map.jpg') },
+    'female/ember': { clip: require('../../assets/media/split-squat/female-ember.mp4'), poster: require('../../assets/media/split-squat/female-ember-poster.jpg'), map: require('../../assets/media/split-squat/female-ember-map.jpg') },
+    'female/ice': { clip: require('../../assets/media/split-squat/female-ice.mp4'), poster: require('../../assets/media/split-squat/female-ice-poster.jpg'), map: require('../../assets/media/split-squat/female-ice-map.jpg') },
+  },
   'romanian-deadlift': {
     'male/ember': { clip: require('../../assets/media/romanian-deadlift/male-ember.mp4'), poster: require('../../assets/media/romanian-deadlift/male-ember-poster.jpg'), map: require('../../assets/media/romanian-deadlift/male-ember-map.jpg') },
     'male/ice': { clip: require('../../assets/media/romanian-deadlift/male-ice.mp4'), poster: require('../../assets/media/romanian-deadlift/male-ice-poster.jpg'), map: require('../../assets/media/romanian-deadlift/male-ice-map.jpg') },
