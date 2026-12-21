@@ -1,0 +1,140 @@
+# Signs SquareUp365 and uploads it to TestFlight. Adapted from the squareUp app's release setup.
+#
+# Set by .github/workflows/ios-testflight.yml:
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH    App Store Connect API key (Admin)
+#   APPLE_TEAM_ID                              10-character team ID
+#   IOS_DIST_CERT_P12, IOS_DIST_CERT_PASSWORD  optional lasting certificate. Without it each run
+#                                              makes a temporary one and revokes it at the end.
+
+require "base64"
+require "fileutils"
+require "openssl"
+require "securerandom"
+
+opt_out_usage
+default_platform(:ios)
+
+BUNDLE_ID = "com.squareup365.app"
+APP_NAME = "SquareUp365"
+# Lanes run from fastlane/, actions from the repo root.
+PROJECT = "ios/SquareUp365.xcodeproj"
+WORKSPACE = "ios/SquareUp365.xcworkspace"
+SIGNING_DIR = File.expand_path("~/ci-signing")
+
+platform :ios do
+  before_all do
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: ENV.fetch("ASC_KEY_PATH"),
+    )
+  end
+
+  desc "Register the bundle ID and check the App Store Connect app exists"
+  lane :prepare do
+    if Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
+      UI.message("Bundle ID #{BUNDLE_ID} is registered")
+    else
+      Spaceship::ConnectAPI::BundleId.create(name: APP_NAME, identifier: BUNDLE_ID, platform: "IOS")
+      UI.success("Registered bundle ID #{BUNDLE_ID}")
+    end
+    unless Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+      UI.user_error!(
+        "No app in App Store Connect uses #{BUNDLE_ID} yet. Create it once (App Store Connect > Apps > + > " \
+        "New App, bundle ID #{BUNDLE_ID}), then run this workflow again.",
+      )
+    end
+  end
+
+  desc "Build a signed release and upload it to TestFlight"
+  lane :beta do
+    team_id = ENV.fetch("APPLE_TEAM_ID")
+    keychain = "squareup365_ci"
+    keychain_password = SecureRandom.hex(16)
+    create_keychain(name: keychain, password: keychain_password, default_keychain: true, unlock: true, timeout: 3600, lock_when_sleeps: false)
+    keychain_path = File.expand_path("~/Library/Keychains/#{keychain}-db")
+
+    temporary_cert_id = nil
+    profile_name = nil
+    begin
+      if ENV["IOS_DIST_CERT_P12"].to_s.empty?
+        cert_id = temporary_cert_id = create_temporary_certificate(keychain_path, keychain_password)
+      else
+        cert_id = import_lasting_certificate(keychain, keychain_password)
+      end
+
+      get_provisioning_profile(app_identifier: BUNDLE_ID, cert_id: cert_id, force: true, output_path: SIGNING_DIR)
+      profile_name = lane_context[Fastlane::Actions::SharedValues::SIGH_NAME]
+
+      update_code_signing_settings(
+        path: PROJECT,
+        targets: ["SquareUp365"],
+        use_automatic_signing: false,
+        team_id: team_id,
+        bundle_identifier: BUNDLE_ID,
+        code_sign_identity: "Apple Distribution",
+        profile_name: profile_name,
+      )
+      build_app(
+        workspace: WORKSPACE,
+        scheme: "SquareUp365",
+        configuration: "Release",
+        export_method: "app-store",
+        export_team_id: team_id,
+        export_options: { signingStyle: "manual", teamID: team_id, provisioningProfiles: { BUNDLE_ID => profile_name } },
+        output_directory: "build",
+        output_name: "SquareUp365.ipa",
+      )
+      # Apple takes 10 to 30 minutes to process a build. Don't pay for a Mac to wait.
+      upload_to_testflight(ipa: "build/SquareUp365.ipa", app_identifier: BUNDLE_ID, skip_waiting_for_build_processing: true)
+    ensure
+      clean_up_signing(temporary_cert_id, profile_name)
+      delete_keychain(name: keychain) if File.exist?(keychain_path)
+    end
+  end
+end
+
+def create_temporary_certificate(keychain_path, keychain_password)
+  get_certificates(
+    development: false,
+    generate_apple_certs: true,
+    force: true,
+    keychain_path: keychain_path,
+    keychain_password: keychain_password,
+    output_path: SIGNING_DIR,
+  )
+  lane_context[Fastlane::Actions::SharedValues::CERT_CERTIFICATE_ID]
+rescue StandardError => e
+  UI.user_error!(
+    "Could not create a distribution certificate: #{e.message}\nIf the team already has the maximum number, add the " \
+    "IOS_DIST_CERT_P12 and IOS_DIST_CERT_PASSWORD secrets used by the squareUp repo instead. Don't revoke a " \
+    "certificate another app still builds with.",
+  )
+end
+
+def import_lasting_certificate(keychain, keychain_password)
+  password = ENV.fetch("IOS_DIST_CERT_PASSWORD")
+  der = Base64.decode64(ENV.fetch("IOS_DIST_CERT_P12"))
+  normalise = ->(serial) { serial.to_s.upcase.sub(/\A0+/, "") }
+  serial = normalise.call(OpenSSL::PKCS12.new(der, password).certificate.serial.to_s(16))
+
+  FileUtils.mkdir_p(SIGNING_DIR)
+  p12_path = File.join(SIGNING_DIR, "distribution.p12")
+  File.binwrite(p12_path, der)
+  import_certificate(certificate_path: p12_path, certificate_password: password, keychain_name: keychain, keychain_password: keychain_password)
+  File.delete(p12_path)
+
+  cert = Spaceship::ConnectAPI::Certificate
+         .all(filter: { certificateType: "DISTRIBUTION,IOS_DISTRIBUTION" })
+         .find { |c| normalise.call(c.serial_number) == serial }
+  UI.user_error!("The certificate in IOS_DIST_CERT_P12 has been revoked or has expired. Update both IOS_DIST_CERT secrets.") unless cert
+  cert.id
+end
+
+# Only removes what this run made.
+def clean_up_signing(temporary_cert_id, profile_name)
+  Spaceship::ConnectAPI::Profile.all(filter: { name: profile_name }).each(&:delete!) if profile_name
+  Spaceship::ConnectAPI::Certificate.get(certificate_id: temporary_cert_id).delete! if temporary_cert_id
+rescue StandardError => e
+  UI.important("Could not clean up signing files: #{e.message}")
+end

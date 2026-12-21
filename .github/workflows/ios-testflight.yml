@@ -1,0 +1,86 @@
+name: iOS to TestFlight
+
+# Builds a signed release and uploads it to TestFlight. Run it by hand from the Actions tab.
+# It isn't run on every push because this repo is private, where Mac minutes use the GitHub free
+# allowance ten times faster. Setup: README.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+
+env:
+  ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+  ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+
+jobs:
+  # A cheap Linux check first, so a Mac only starts once Apple's side is ready.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the secrets are set
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=""
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          [ -z "$missing" ] || { echo "::error::Missing GitHub secrets:$missing"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Register the app ID and check the App Store Connect app exists
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          bundle exec fastlane ios prepare
+
+  testflight:
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - run: npm ci
+      - name: Check the code
+        run: npm run typecheck && npx jest
+      - name: Generate the iOS project
+        run: |
+          node -e "const f='app.json',a=JSON.parse(fs.readFileSync(f));a.expo.ios.buildNumber='${{ github.run_number }}';fs.writeFileSync(f,JSON.stringify(a,null,2))"
+          npx expo prebuild --platform ios --no-install
+          cd ios && bundle exec pod install
+      - name: Sign and upload to TestFlight
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH"
+          bundle exec fastlane ios beta
+      - name: Remove the API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

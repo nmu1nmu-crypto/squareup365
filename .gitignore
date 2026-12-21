@@ -40,3 +40,8 @@ yarn-error.*
 /ios
 /android
 dist-preview/
+/build/
+/vendor/bundle/
+.bundle/
+fastlane/report.xml
+fastlane/README.md

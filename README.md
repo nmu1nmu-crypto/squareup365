@@ -46,6 +46,12 @@ To turn on the coach chat, set the secret with `supabase secrets set ANTHROPIC_A
 
 To change the server later, run `supabase link`, `supabase db push` and `supabase functions deploy`.
 
+## iPhone and iPad builds (TestFlight)
+
+The "iOS to TestFlight" workflow builds, signs and uploads the app. Run it from the Actions tab. It needs four repository secrets, with the same values as the squareUp repo: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID`.
+
+The first run registers `com.squareup365.app` with Apple, then stops until the app exists in App Store Connect. `IOS_DIST_CERT_P12` and `IOS_DIST_CERT_PASSWORD` are optional. Without them each run makes a temporary certificate and Apple emails when it is revoked.
+
 ## Layout
 
 Screens follow the window width, not the device, so folding, unfolding and split screen all work. Under 600 points is one column, 600 and up is two, and 900 and up gets a denser exercise grid. See `src/lib/hooks.ts`.
