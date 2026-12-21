@@ -24,8 +24,8 @@ SIGNING_DIR = File.expand_path("~/ci-signing")
 platform :ios do
   before_all do
     app_store_connect_api_key(
-      key_id: ENV.fetch("ASC_KEY_ID"),
-      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_id: ENV.fetch("ASC_KEY_ID").strip,
+      issuer_id: ENV.fetch("ASC_ISSUER_ID").strip,
       key_filepath: ENV.fetch("ASC_KEY_PATH"),
     )
   end
@@ -48,7 +48,7 @@ platform :ios do
 
   desc "Build a signed release and upload it to TestFlight"
   lane :beta do
-    team_id = ENV.fetch("APPLE_TEAM_ID")
+    team_id = ENV.fetch("APPLE_TEAM_ID").strip
     keychain = "squareup365_ci"
     keychain_password = SecureRandom.hex(16)
     create_keychain(name: keychain, password: keychain_password, default_keychain: true, unlock: true, timeout: 3600, lock_when_sleeps: false)

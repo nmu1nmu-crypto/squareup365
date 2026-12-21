@@ -41,7 +41,9 @@ jobs:
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          python3 scripts/check-asc-ids.py
           python3 scripts/write-asc-key.py
           bundle exec fastlane ios prepare
 
