@@ -17,6 +17,9 @@ export async function signInWithApple(): Promise<boolean> {
   }
   if (!token) throw new Error('Apple sign-in didn’t finish. Try again.');
   const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token, nonce });
-  if (error) throw error;
+  if (error) {
+    // The server's own wording is for developers. It stays in the server log.
+    throw new Error(error.name === 'AuthRetryableFetchError' ? 'Couldn’t reach the server. Check your connection and try again.' : 'Apple sign-in isn’t working right now. Try again later, or use an email code in Settings.');
+  }
   return true;
 }
