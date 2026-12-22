@@ -6,7 +6,7 @@ const PRIVACY: [string, string][] = [
   ['If you sign in', 'We store your email address and a copy of your workouts, routines, own exercises, measurements and settings, so you can use them on another device. Our server is hosted by Supabase in London. Only you can read your records through the app.'],
   ['Apple Health', 'This is off until you turn it on. The app then saves finished workouts to Apple Health and reads your body weight from it. Weights read from Apple Health stay on this device. We never upload, sell or use them for advertising.'],
   ['Notifications', 'The rest timer uses notifications made on your device. Nothing is sent to us.'],
-  ['AI chat', 'If AI chat is available and you agree to use it, your goal, equipment, recent sets and messages are sent to Anthropic to write the answer. Your name and email are not included.'],
+  ['AI chat', 'If AI chat is available and you agree to use it, your goal, equipment, recent sets and messages are sent to Anthropic to write the answer, or to a GLM model through OpenRouter when Claude isn’t available. We only use OpenRouter providers that say they don’t collect the data. Your name and email are not included.'],
   ['What we don’t do', 'There are no adverts and no tracking, and we don’t sell your data.'],
   ['Deleting your data', 'Delete your account in Settings to remove your account and everything in it from our server and this device. Erase data on this device removes the copy kept here.'],
 ];

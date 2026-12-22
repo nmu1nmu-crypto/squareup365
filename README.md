@@ -49,11 +49,13 @@ Before anyone outside the Supabase team can sign in:
 2. **Code in the email.** The app asks for a code, but the default emails send a link. Change the body of both "Confirm signup" and "Magic link" to:
 
    ```html
-   <h2>Your SquareUp365 code</h2>
+   <h2>Your SquareUpGym code</h2>
    <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
    ```
 
-To turn on the coach chat, set the secret with `supabase secrets set ANTHROPIC_API_KEY=...`, then set `EXPO_PUBLIC_COACH_ENABLED=1` in `.env`. It uses Claude Haiku 5.5, limited to 40 requests per person per day.
+GymPal chat needs two secrets on the `coach` function (Edge Functions > Secrets): `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`. It asks Claude Haiku 5.5 first. When Claude says the credit or spend limit has run out, the same question goes to GLM 5.3 through OpenRouter (`supabase/functions/coach/ai.ts`). Every request tries Claude first, so it switches back by itself when the credit renews. Other Claude errors don't switch. Keep auto-reload off in the Claude Console, or the credit never runs out and extra use is charged. Each person gets 40 requests a day.
+
+`EXPO_PUBLIC_COACH_ENABLED=1` in `.env` shows the chat in the app. People must be signed in to use it.
 
 To change the server later, run `supabase link`, `supabase db push` and `supabase functions deploy`.
 

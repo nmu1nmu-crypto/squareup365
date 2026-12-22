@@ -8,7 +8,7 @@ import type { Workout } from './types';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
-/** Off until the coach function has its Anthropic key. See README. */
+/** Off until the coach function has its AI keys. See README. */
 export const coachAvailable = supabase !== null && process.env.EXPO_PUBLIC_COACH_ENABLED === '1';
 
 /** What the coach is told: goal, setup and recent sets. No name, email or body choice. */
@@ -38,11 +38,11 @@ function brief(w: Workout) {
 }
 
 async function call<T>(body: object): Promise<T> {
-  if (!supabase) throw new Error('The coach isn’t connected yet.');
+  if (!supabase) throw new Error('GymPal isn’t connected yet.');
   const { data, error } = await supabase.functions.invoke('coach', { body });
   if (error) {
     const detail = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null;
-    throw new Error(detail?.message ?? 'Couldn’t reach the coach. Check your connection and try again.');
+    throw new Error(detail?.message ?? 'Couldn’t reach GymPal. Check your connection and try again.');
   }
   return data as T;
 }

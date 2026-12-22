@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button, Card, Columns, IconButton, Row, Screen, T } from '@/components/ui';
 import { askCoach, coachAvailable, coachNotes, refreshPlan, type ChatMessage } from '@/lib/coach';
 import { useStore } from '@/lib/store';
+import { TRAINER_NAME } from '@/lib/trainer';
 import { FONT, useTheme } from '@/lib/theme';
 
 export default function Coach() {
@@ -48,7 +49,7 @@ export default function Coach() {
           </Card>
           <Card>
             <T v="heading" header>This plan</T>
-            <T v="small" tone="muted">{plan.source === 'coach' ? 'Written by the AI coach and checked against your equipment.' : 'Built from your goal, days and equipment.'}</T>
+            <T v="small" tone="muted">{plan.source === 'coach' ? 'Written by AI and checked against your equipment.' : 'Built from your goal, days and equipment.'}</T>
             {plan.sessions.map((s) => (
               <Row key={s.title}>
                 <T v="strong">{s.title}</T>
@@ -67,14 +68,14 @@ export default function Coach() {
           </Card>
         </>
         <Card>
-          <T v="heading" header>Ask the coach</T>
+          <T v="heading" header>Ask {TRAINER_NAME}</T>
           {!coachAvailable ? (
             <T>Chat isn’t switched on yet. Weight suggestions and plans already work without it.</T>
           ) : !signedIn ? (
-            <T>Sign in from Settings to chat with the coach.</T>
+            <T>Sign in from Settings to chat with {TRAINER_NAME}.</T>
           ) : !consent ? (
             <>
-              <T>The coach is an AI (Claude, made by Anthropic). It’s sent your goal, equipment, recent sets and what you type here. It isn’t sent your name or email.</T>
+              <T>{TRAINER_NAME} chat uses AI: Claude, made by Anthropic, or GLM through OpenRouter when Claude isn’t available. They’re sent your goal, equipment, recent sets and what you type here, but not your name or email.</T>
               <Button label="Agree and start" onPress={() => useStore.setState({ coachConsent: true })} />
             </>
           ) : (
@@ -86,7 +87,7 @@ export default function Coach() {
                 </View>
               ))}
               <Row>
-                <TextInput accessibilityLabel="Message to the coach" value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="Ask about training" placeholderTextColor={t.muted} style={[styles.input, { color: t.text, backgroundColor: t.inset, borderColor: t.line }]} />
+                <TextInput accessibilityLabel={`Message to ${TRAINER_NAME}`} value={draft} onChangeText={setDraft} multiline maxLength={1000} placeholder="Ask about training" placeholderTextColor={t.muted} style={[styles.input, { color: t.text, backgroundColor: t.inset, borderColor: t.line }]} />
                 <IconButton icon="send" label="Send" active onPress={() => draft.trim() && busy === null && void send()} />
               </Row>
               {busy === 'chat' && <T v="small" tone="muted">Thinking…</T>}
