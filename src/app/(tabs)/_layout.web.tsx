@@ -2,6 +2,7 @@ import { usePathname } from 'expo-router';
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
 import { StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
+import { useBigTimer } from '@/components/set-timer';
 import { T } from '@/components/ui';
 import { useLayout } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
@@ -17,12 +18,14 @@ export default function WebTabLayout() {
   const t = useTheme();
   const path = usePathname();
   const { two } = useLayout();
+  const big = useBigTimer();
+  const hidden = big && !two && path === '/workout';
   return (
     <Tabs style={{ flex: 1, flexDirection: two ? 'row-reverse' : 'column', backgroundColor: t.bg }}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <TabSlot style={{ flex: 1 }} />
       </View>
-      <TabList style={two ? [styles.rail, { borderColor: t.line }] : styles.bar}>
+      <TabList style={two ? [styles.rail, { borderColor: t.line }] : [styles.bar, hidden && { display: 'none' }]}>
         {TABS.map((tab) => {
           const on = tab.href === path;
           return (

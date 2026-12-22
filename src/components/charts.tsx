@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { shortDate } from '@/lib/format';
@@ -100,6 +100,27 @@ export function Ring({ done, target, label, size = 84 }: { done: number; target:
         <T v="label" tone="muted" style={{ fontSize: 11, lineHeight: 13 }}>of {target}</T>
       </View>
       <T v="label" tone="body">{label}</T>
+    </View>
+  );
+}
+
+/** A ring of short dashes that fill clockwise. Children sit in the middle. */
+export function DashRing({ size, fraction, dashes = 36, stroke = 10, round, color, track, children }: PropsWithChildren<{ size: number; fraction: number; dashes?: number; stroke?: number; round?: boolean; color: string; track: string }>) {
+  const r = (size - stroke) / 2 - 1;
+  const at = (turn: number) => {
+    const a = (turn * 2 - 0.5) * Math.PI;
+    return `${(size / 2 + r * Math.cos(a)).toFixed(1)} ${(size / 2 + r * Math.sin(a)).toFixed(1)}`;
+  };
+  const lit = Math.round(Math.min(1, Math.max(0, fraction)) * dashes);
+  const arcs = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `M${at((from + i + 0.17) / dashes)}A${r} ${r} 0 0 1 ${at((from + i + 0.83) / dashes)}`).join('');
+  const line = { fill: 'none', strokeWidth: stroke, strokeLinecap: round ? ('round' as const) : ('butt' as const) };
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={{ position: 'absolute' }} aria-hidden>
+        {lit < dashes && <Path d={arcs(lit, dashes)} stroke={track} {...line} />}
+        {lit > 0 && <Path d={arcs(0, lit)} stroke={color} {...line} />}
+      </Svg>
+      {children}
     </View>
   );
 }

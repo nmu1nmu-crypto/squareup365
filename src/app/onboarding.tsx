@@ -2,10 +2,11 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { EquipmentPicker } from '@/components/equipment-picker';
+import { GoalPicker } from '@/components/goal-picker';
 import { Button, Columns, Row, Screen, Segmented, T, Bar } from '@/components/ui';
 import type { Place } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
-import { DAYS, EXPERIENCE, GOALS, PLACES, THEME_OPTIONS, UNITS } from '@/lib/options';
+import { DAYS, EXPERIENCE, PLACES, THEME_OPTIONS, UNITS } from '@/lib/options';
 import { useLayout } from '@/lib/hooks';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -60,19 +61,9 @@ export default function Onboarding() {
         </>
       ) : step === 1 ? (
         <>
-          <T v="title" header>Set up your plan</T>
+          <T v="title" header>What do you want most?</T>
           <Columns>
-            <>
-              <T v="strong">What do you want most?</T>
-              <View accessibilityRole="radiogroup" accessibilityLabel="Goal" style={{ gap: 10 }}>
-                {GOALS.map((g) => (
-                  <Pressable key={g.value} accessibilityRole="radio" aria-checked={goal === g.value} accessibilityState={{ checked: goal === g.value }} onPress={() => setGoal(g.value)} style={[styles.goal, { backgroundColor: goal === g.value ? t.tint : t.card, borderColor: goal === g.value ? t.accent : t.line }]}>
-                    <T v="strong">{g.label}</T>
-                    <T v="small" tone="muted">{g.detail}</T>
-                  </Pressable>
-                ))}
-              </View>
-            </>
+            <GoalPicker value={goal} onChange={setGoal} />
             <>
               <T v="strong">How much have you lifted before?</T>
               <Segmented label="Experience" options={EXPERIENCE} value={experience} onChange={setExperience} />
@@ -105,5 +96,4 @@ const styles = StyleSheet.create({
   body: { flex: 1, borderWidth: 2, borderRadius: 24, overflow: 'hidden' },
   figure: { width: '100%', marginTop: 14 },
   bodyLabel: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  goal: { borderWidth: 1.5, borderRadius: 18, padding: 16, gap: 2 },
 });

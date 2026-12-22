@@ -10,13 +10,26 @@ import type { ThemeName } from './theme';
 import { buildPlan, makeSets, newId, nextSession, planKey, startWorkout, suggest, targetReps, type Session } from './training';
 import type { CustomExercise, Measure, Plan, PlanItem, Profile, Routine, SetEntry, Workout } from './types';
 
+/** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
+export type TimerStyle = 'ring' | 'digits' | 'squares';
+export type TimerShows = 'auto' | 'set' | 'rest' | 'total';
+
 type State = {
   hydrated: boolean;
   draftTheme: ThemeName;
   profile: Profile | null;
   plan: Plan | null;
   active: Workout | null;
+  /** The set being timed. */
+  running: { setId: string; startedAt: number } | null;
+  restStartedAt: number | null;
   restEndsAt: number | null;
+  /** How long the last timed set took, in ms. */
+  lastSetMs: number | null;
+  timerStyle: TimerStyle;
+  timerShows: TimerShows;
+  /** Shrunk to a bar at the bottom of the workout. */
+  timerSmall: boolean;
   workouts: Workout[];
   routines: Routine[];
   customExercises: CustomExercise[];
@@ -45,6 +58,9 @@ type Actions = {
   removeExercise(index: number): void;
   finish(): Workout | null;
   discard(): void;
+  /** Starts timing a set, which ends any rest. */
+  startSet(setId: string): void;
+  setTimer(change: Partial<Pick<State, 'timerStyle' | 'timerShows' | 'timerSmall'>>): void;
   startRest(): void;
   setRest(endsAt: number | null): void;
   /** Edits the active workout, or a finished one when `workoutId` is given. */
@@ -75,7 +91,13 @@ const initial: Omit<State, 'hydrated'> = {
   profile: null,
   plan: null,
   active: null,
+  running: null,
+  restStartedAt: null,
   restEndsAt: null,
+  lastSetMs: null,
+  timerStyle: 'ring',
+  timerShows: 'auto',
+  timerSmall: false,
   workouts: [],
   routines: [],
   customExercises: [],
@@ -96,6 +118,11 @@ function publishExercises({ customExercises }: { customExercises: CustomExercise
   known = customExercises;
   setCustomExercises(customExercises.map(toExercise));
 }
+
+const IDLE = { running: null, restStartedAt: null, restEndsAt: null, lastSetMs: null };
+
+/** Looking at the other time lasts until the next set or rest starts. Total stays until you change it. */
+const follow = (s: TimerShows): TimerShows => (s === 'total' ? 'total' : 'auto');
 
 export const useStore = create<State & Actions>()(
   persist(
@@ -128,7 +155,7 @@ export const useStore = create<State & Actions>()(
         start: (session) => {
           const { active, plan, profile, workouts } = get();
           if (active || !profile || !plan) return;
-          set({ active: startWorkout(session ?? nextSession(plan, workouts).session, profile, workouts), restEndsAt: null });
+          set({ active: startWorkout(session ?? nextSession(plan, workouts).session, profile, workouts), ...IDLE });
         },
         addExercise: (exerciseId) => {
           const ex = getExercise(exerciseId);
@@ -146,12 +173,24 @@ export const useStore = create<State & Actions>()(
           const exercises = active.exercises.filter((e) => e.sets.some((s) => s.done));
           if (!exercises.length) return null;
           const done: Workout = { ...active, exercises, finishedAt: now, updatedAt: now };
-          set((s) => ({ workouts: [done, ...s.workouts], active: null, restEndsAt: null }));
+          set((s) => ({ workouts: [done, ...s.workouts], active: null, ...IDLE }));
           return done;
         },
-        discard: () => set({ active: null, restEndsAt: null }),
-        startRest: () => set((s) => ({ restEndsAt: Date.now() + (s.active?.restSeconds ?? s.profile?.restSeconds ?? DEFAULT_REST) * 1000 })),
-        setRest: (restEndsAt) => set({ restEndsAt }),
+        discard: () => set({ active: null, ...IDLE }),
+        startSet: (setId) => set((s) => ({ ...IDLE, running: { setId, startedAt: Date.now() }, timerShows: follow(s.timerShows) })),
+        setTimer: (change) => set(change),
+        startRest: () =>
+          set((s) => {
+            const now = Date.now();
+            return {
+              running: null,
+              timerShows: follow(s.timerShows),
+              lastSetMs: s.running && now - s.running.startedAt,
+              restStartedAt: now,
+              restEndsAt: now + (s.active?.restSeconds ?? s.profile?.restSeconds ?? DEFAULT_REST) * 1000,
+            };
+          }),
+        setRest: (restEndsAt) => set(restEndsAt === null ? { restEndsAt, restStartedAt: null } : { restEndsAt }),
         editSet: (id, exercise, index, change) => editSets(id, exercise, (sets) => sets.map((s, i) => (i === index ? { ...s, ...change } : s))),
         addSet: (id, exercise) =>
           editSets(id, exercise, (sets) => {

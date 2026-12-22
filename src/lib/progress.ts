@@ -82,6 +82,17 @@ export function exerciseTrend(exerciseId: string, workouts: Workout[]): { at: nu
 
 // ---------------------------------------------------------------- weekly summary
 
+/** Monday to Sunday of this week, with the newest workout finished on each day. */
+export function weekDays(workouts: Workout[], now = Date.now()): { at: number; today: boolean; workoutId: string | null }[] {
+  const start = weekStart(now);
+  const list = finished(workouts);
+  const same = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+  return Array.from({ length: 7 }, (_, i) => {
+    const at = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i).getTime();
+    return { at, today: same(at, now), workoutId: list.find((w) => same(w.finishedAt!, at))?.id ?? null };
+  });
+}
+
 export type WeekSummary = {
   from: number;
   /** Last day of the week, for showing the dates. */
@@ -90,6 +101,7 @@ export type WeekSummary = {
   previousCount: number;
   minutes: number;
   sets: number;
+  reps: number;
   volume: number;
   previousVolume: number;
   bests: Best[];
@@ -104,11 +116,14 @@ export function weekSummary(workouts: Workout[], at = Date.now()): WeekSummary {
   const previous = between(workouts, addWeeks(from, -1), from);
   const trained = new Set<BodyPart>();
   let sets = 0;
+  let reps = 0;
   for (const w of list)
     for (const e of w.exercises) {
-      const n = e.sets.filter((s) => s.done).length;
+      const done = e.sets.filter((s) => s.done);
+      const n = done.length;
       const ex = getExercise(e.exerciseId);
       sets += n;
+      reps += done.reduce((t, s) => t + s.reps * (ex?.perSide ? 2 : 1), 0);
       if (n && ex) trained.add(ex.bodyPart);
     }
   const total = (l: Workout[]) => l.reduce((t, w) => t + workoutVolume(w), 0);
@@ -119,6 +134,7 @@ export function weekSummary(workouts: Workout[], at = Date.now()): WeekSummary {
     previousCount: previous.length,
     minutes: Math.round(list.reduce((t, w) => t + minutesOf(w), 0)),
     sets,
+    reps,
     volume: total(list),
     previousVolume: total(previous),
     bests: personalBests(workouts).filter((b) => b.at >= from && b.at < end),

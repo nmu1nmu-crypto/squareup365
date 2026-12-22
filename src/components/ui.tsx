@@ -3,6 +3,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextI
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
 import { FONT, useTheme } from '@/lib/theme';
+import { Glow } from './glow';
 import { Icon, type IconName } from './icon';
 
 const VARIANTS = {
@@ -33,16 +34,16 @@ export function Card({ children, style, tinted }: PropsWithChildren<{ style?: St
   return <View style={[styles.card, { backgroundColor: tinted ? t.tint : t.card, borderColor: tinted ? t.outline : t.line }, style]}>{children}</View>;
 }
 
-export function Button({ label, onPress, icon, kind = 'primary', disabled, style }: { label: string; onPress: () => void; icon?: IconName; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+export function Button({ label, onPress, icon, kind = 'primary', disabled, style, color: fill, onColor }: { label: string; onPress: () => void; icon?: IconName; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; color?: string; onColor?: string }) {
   const t = useTheme();
-  const color = kind === 'primary' ? t.onAccent : kind === 'danger' ? t.danger : t.text;
+  const color = kind === 'primary' ? (onColor ?? t.onAccent) : kind === 'danger' ? t.danger : t.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, { backgroundColor: kind === 'primary' ? t.accent : t.raised, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
+      style={({ pressed }) => [styles.button, { backgroundColor: kind === 'primary' ? (fill ?? t.accent) : t.raised, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
       {icon && <Icon name={icon} size={18} color={color} />}
       <Text style={[VARIANTS.strong, { color, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
@@ -143,16 +144,18 @@ export function LinkRow({ icon, title, detail, onPress }: { icon?: IconName; tit
 }
 
 /**
- * Page scaffold. `tab` screens have no header, so they clear the status bar themselves. Left and
+ * Page scaffold. `tab` screens have no header, so they clear the status bar themselves and carry the
+ * glow. `footer` is a bar with a line above it; `panel` draws its own background. Left and
  * right insets matter on iPhone Duo, where the system bars can sit on the side of the screen.
  */
-export function Screen({ children, tab, footer }: PropsWithChildren<{ tab?: boolean; footer?: ReactNode }>) {
+export function Screen({ children, tab, footer, panel }: PropsWithChildren<{ tab?: boolean; footer?: ReactNode; panel?: ReactNode }>) {
   const t = useTheme();
   const { two } = useLayout();
   const ios = Platform.OS === 'ios';
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
+        {tab && <Glow />}
         <SafeAreaView edges={ios ? ['left', 'right'] : tab ? ['top', 'left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }]}>
           {children}
         </SafeAreaView>
@@ -162,6 +165,7 @@ export function Screen({ children, tab, footer }: PropsWithChildren<{ tab?: bool
           <View style={styles.footer}>{footer}</View>
         </SafeAreaView>
       )}
+      {panel}
     </View>
   );
 }

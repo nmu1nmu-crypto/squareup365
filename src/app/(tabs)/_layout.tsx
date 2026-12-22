@@ -1,4 +1,7 @@
+import { usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useBigTimer } from '@/components/set-timer';
+import { useLayout } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
 
 /**
@@ -7,8 +10,12 @@ import { useTheme } from '@/lib/theme';
  */
 export default function TabLayout() {
   const t = useTheme();
+  const { two } = useLayout();
+  const path = usePathname();
+  const big = useBigTimer();
+  const hidden = big && !two && path === '/workout';
   return (
-    <NativeTabs tintColor={t.accent} backgroundColor={t.card} indicatorColor={t.tint} labelStyle={{ color: t.body }}>
+    <NativeTabs hidden={hidden} tintColor={t.accent} backgroundColor={t.card} indicatorColor={t.tint} labelStyle={{ color: t.body }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf={{ default: 'checkmark.square', selected: 'checkmark.square.fill' }} md="today" />
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>

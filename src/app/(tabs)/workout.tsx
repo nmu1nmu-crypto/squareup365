@@ -1,21 +1,27 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Poster } from '@/components/demo';
 import { SetTable } from '@/components/set-table';
+import { SetTimer, useBigTimer } from '@/components/set-timer';
 import { BodyMap } from '@/components/body-map';
 import { Button, Card, Columns, Confirm, IconButton, LinkRow, Row, Screen, T } from '@/components/ui';
-import { getExercise } from '@/data/exercises';
+import { getExercise, type Exercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
-import { clock, plural } from '@/lib/format';
+import { clock, plural, weightNumber } from '@/lib/format';
 import { saveToHealth } from '@/lib/health';
-import { useNow } from '@/lib/hooks';
+import { useLayout, useNow } from '@/lib/hooks';
+import { DEFAULT_REST } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
 import { estimateMinutes, nextSession, suggest } from '@/lib/training';
-import type { Workout } from '@/lib/types';
+import type { SetEntry, Workout } from '@/lib/types';
+
+/** A rest nobody came back from stops counting after this long. */
+const REST_LAPSES = 5 * 60_000;
 
 export default function WorkoutTab() {
   const active = useStore((s) => s.active);
@@ -91,7 +97,10 @@ function Live({ workout }: { workout: Workout }) {
   const restEndsAt = useStore((s) => s.restEndsAt);
   const workouts = useStore((s) => s.workouts);
   const profile = useStore((s) => s.profile)!;
-  const { finish, discard, setRest, removeExercise } = useStore.getState();
+  const running = useStore((s) => s.running);
+  const { two } = useLayout();
+  const focus = useBigTimer() && !two;
+  const { finish, discard, setRest, removeExercise, editSet, startSet, startRest, setTimer } = useStore.getState();
   const [chosen, setChosen] = useState<number | null>(null);
   const [asking, setAsking] = useState<'discard' | 'finish' | null>(null);
 
@@ -103,7 +112,35 @@ function Live({ workout }: { workout: Workout }) {
   const entry = workout.exercises[index];
   const exercise = entry && getExercise(entry.exerciseId)!;
   const complete = entry?.sets.every((s) => s.done);
-  const rest = restEndsAt ? restEndsAt - now : 0;
+
+  // The set being timed, wherever it is. It goes stale if you tick or remove that set in the table.
+  const timed = workout.exercises.flatMap((e, x) => e.sets.map((s, n) => ({ x, n, s, of: e.sets.length }))).find((p) => p.s.id === running?.setId && !p.s.done);
+  // Otherwise the next set to do: in this exercise, or the first one still open.
+  const upIn = complete ? firstOpen : index;
+  const up = workout.exercises[upIn]?.sets.findIndex((s) => !s.done) ?? -1;
+  const stale = (running !== null && !timed) || (restEndsAt !== null && now - restEndsAt > REST_LAPSES);
+  useEffect(() => {
+    if (stale) useStore.setState({ running: null, restEndsAt: null, restStartedAt: null });
+  }, [stale]);
+
+  const advance = () => {
+    if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (timed) {
+      editSet(null, timed.x, timed.n, { done: true });
+      // Stay on this exercise, so its effort can be rated.
+      setChosen(timed.x);
+      if (doneSets + 1 < allSets) startRest();
+      else setRest(null);
+      return;
+    }
+    if (up < 0) return end();
+    if (upIn !== index) {
+      setRest(null);
+      return setChosen(upIn);
+    }
+    startSet(workout.exercises[index].sets[up].id);
+  };
+  const action = timed ? `Finish set ${timed.n + 1}` : up < 0 ? 'Finish workout' : upIn !== index ? 'Next exercise' : `Start set ${up + 1}`;
 
   // Newly added exercises open straight away.
   const previousCount = useRef(count);
@@ -121,28 +158,18 @@ function Live({ workout }: { workout: Workout }) {
   return (
     <Screen
       tab
-      footer={
-        rest > 0 && (
-          <Row>
-            <View>
-              <T v="small" tone="soft">Rest</T>
-              <T v="title">{clock(Math.ceil(rest / 1000) * 1000)}</T>
-            </View>
-            <Row>
-              <Button kind="quiet" label="+30s" onPress={() => setRest(restEndsAt! + 30_000)} style={{ minHeight: 46 }} />
-              <Button kind="quiet" label="Skip" onPress={() => setRest(null)} style={{ minHeight: 46 }} />
-            </Row>
-          </Row>
-        )
-      }>
+      panel={count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}` : ''} startedAt={workout.startedAt} restSeconds={workout.restSeconds ?? profile.restSeconds ?? DEFAULT_REST} action={action} onAction={advance} />}>
       <Row>
         <View style={{ flex: 1 }}>
-          <T v="small" tone="muted">{workout.title}</T>
-          <T v="title" header>{clock(now - workout.startedAt)}</T>
+          <T v={focus ? 'strong' : 'small'} tone={focus ? 'text' : 'muted'}>{workout.title}</T>
+          {focus ? <T v="small">Exercise {index + 1} of {count}</T> : <T v="title" header>{clock(now - workout.startedAt)}</T>}
         </View>
-        <IconButton icon="trash" label="Discard workout" onPress={() => setAsking('discard')} />
+        {!focus && <IconButton icon="trash" label="Discard workout" onPress={() => setAsking('discard')} />}
         <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking('finish') : end())} style={{ minHeight: 46 }} />
       </Row>
+      {focus && exercise ? (
+        <Focus exercise={exercise} sets={entry.sets} timedId={timed?.s.id} onEdit={() => setTimer({ timerSmall: true })} />
+      ) : (
       <Columns lead>
         <>
           {exercise && (
@@ -189,13 +216,51 @@ function Live({ workout }: { workout: Workout }) {
           <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => router.push('/add-exercise')} style={{ marginTop: 8 }} />
         </Card>
       </Columns>
+      )}
       <Confirm open={asking === 'discard'} onClose={() => setAsking(null)} onConfirm={discard} title="Discard this workout?" message="The sets you logged will be deleted." action="Discard" />
       <Confirm open={asking === 'finish'} onClose={() => setAsking(null)} onConfirm={end} title="Finish early?" message={`${plural(allSets - doneSets, 'set')} left. Exercises you haven’t started won’t be saved.`} action="Finish" />
     </Screen>
   );
 }
 
+/** What you need mid-set, above the big timer: the move, and where you are in it. */
+function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: SetEntry[]; timedId?: string; onEdit: () => void }) {
+  const t = useTheme();
+  const { height } = useLayout();
+  const unit = useStore((s) => s.profile!.unit);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={[styles.hero, { height: Math.max(130, height * 0.6 - 304) }]}>
+        <Poster exercise={exercise} whole />
+      </Pressable>
+      <View>
+        <T v="title" header style={{ fontSize: 26, lineHeight: 31 }}>{exercise.name}</T>
+        <T v="small" tone="soft">{exercise.muscles.map((m) => m.name).join(', ')}</T>
+      </View>
+      <View style={styles.tiles}>
+        {sets.map((s, i) => {
+          const now = s.id === timedId;
+          const load = exercise.load === 'bodyweight' || !s.kg ? plural(s.reps, 'rep') : `${weightNumber(s.kg, unit)} × ${s.reps}`;
+          const state = s.done ? 'Done' : now ? 'Now' : 'To do';
+          return (
+            <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Set ${i + 1}, ${load}, ${state}. Edit sets`} onPress={onEdit} style={[styles.tile, { backgroundColor: t.card, borderColor: now ? t.accent : t.line }]}>
+              {now && <View style={[StyleSheet.absoluteFill, { backgroundColor: t.tint }]} />}
+              <T v="label" tone="body">Set {i + 1}</T>
+              <T v="number" numberOfLines={1} style={{ fontSize: 20 }}>{load}</T>
+              <T v="label" tone={s.done ? 'accent' : now ? 'soft' : 'body'}>{state}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  // On the glow, black drops out of the picture. Where that isn't supported it stays a rounded card.
+  hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#000', mixBlendMode: 'screen' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: { flexGrow: 1, flexBasis: '30%', minHeight: 84, borderRadius: 18, borderWidth: 2, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 9, justifyContent: 'space-between' },
   thumb: { width: 112, height: 92, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
   map: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' },
   pick: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
