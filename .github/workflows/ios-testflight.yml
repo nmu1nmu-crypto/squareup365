@@ -20,6 +20,8 @@ concurrency:
 env:
   ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
   ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+  # Intel Macs can take longer than fastlane's 3 seconds to read the project.
+  FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: 60
 
 jobs:
   # A cheap Linux check first, so a Mac only starts once Apple's side is ready.
