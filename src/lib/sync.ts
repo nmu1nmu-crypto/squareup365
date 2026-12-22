@@ -17,6 +17,12 @@ export class WrongAccountError extends Error {
   }
 }
 
+/** Whether the data on this device belongs to this account, or to nobody yet. */
+export function ownedBy(s: { ownerId: string | null; accountId: string | null }, userId: string): boolean {
+  const owner = s.ownerId ?? s.accountId;
+  return owner === null || owner === userId;
+}
+
 /** Newer edit wins, per workout. */
 export function mergeWorkouts(local: Workout[], remote: Workout[]): Workout[] {
   return merge(local, remote).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
@@ -68,33 +74,41 @@ export function sync(): Promise<void> {
 }
 
 async function run(): Promise<void> {
-  if (!supabase) return;
+  if (!supabase || !useStore.getState().signedIn) return;
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return;
 
   const state = useStore.getState();
-  if (state.ownerId && state.ownerId !== user.id) throw new WrongAccountError();
+  if (!ownedBy(state, user.id)) throw new WrongAccountError();
+
+  const entitlement = await supabase.from('entitlements').select('active_until').eq('user_id', user.id).maybeSingle();
+  if (entitlement.error) throw entitlement.error;
+  const until = entitlement.data?.active_until;
+  useStore.setState({ entitlement: until && new Date(until).getTime() > Date.now() ? 'premium' : 'free' });
+  // Without a yes, nothing the user logged goes to the server.
+  if (!useStore.getState().backup) return;
+
   const startedAt = Date.now();
   const firstSync = state.ownerId === null;
 
   // Pull first. On a new device the saved profile beats the one just made in onboarding.
   const remoteProfile = await supabase.from('profiles').select('data').eq('user_id', user.id).maybeSingle();
   if (remoteProfile.error) throw remoteProfile.error;
-  const entitlement = await supabase.from('entitlements').select('active_until').eq('user_id', user.id).maybeSingle();
-  if (entitlement.error) throw entitlement.error;
 
   const [workouts, records] = await Promise.all([
     pull<{ data: Workout; synced_at: string }>('workouts', 'data, synced_at', user.id, state.pullCursor),
     pull<RecordRow>('records', 'kind, data, synced_at', user.id, state.recordCursor),
   ]);
+  // Signing out, erasing or turning backup off while this was loading wins.
+  const wanted = () => useStore.getState().signedIn && useStore.getState().backup;
+  if (!wanted()) return;
   const pulled = workouts.rows.map((r) => r.data);
   const of = <X>(kind: Kind) => records.rows.filter((r) => r.kind === kind).map((r) => r.data as X);
 
   useStore.setState((s) => {
     const theirs = remoteProfile.data?.data as Profile | undefined;
     const profile = theirs && (firstSync || !s.profile || theirs.updatedAt > s.profile.updatedAt) ? theirs : s.profile;
-    const until = entitlement.data?.active_until;
     return {
       ownerId: user.id,
       pullCursor: workouts.cursor,
@@ -105,7 +119,6 @@ async function run(): Promise<void> {
       workouts: mergeWorkouts(s.workouts, pulled),
       profile,
       plan: profile && s.plan?.key !== planKey(profile) ? buildPlan(profile) : s.plan,
-      entitlement: until && new Date(until).getTime() > Date.now() ? 'premium' : 'free',
     };
   });
 

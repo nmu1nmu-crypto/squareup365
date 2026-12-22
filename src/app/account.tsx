@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { AppleButton } from '@/components/apple-button';
-import { Button, Card, Columns, Confirm, Screen, T } from '@/components/ui';
-import { signInWithApple } from '@/lib/apple';
+import { Button, Card, Columns, Confirm, Row, Screen, Switchy, T } from '@/components/ui';
+import { appleSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, signOut } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { sync } from '@/lib/sync';
@@ -10,7 +10,6 @@ import { FONT, useTheme } from '@/lib/theme';
 import { usesApple, useUser } from '@/lib/user';
 
 export default function AccountScreen() {
-  const { reset } = useStore.getState();
   const [erasing, setErasing] = useState(false);
   return (
     <Screen>
@@ -25,12 +24,9 @@ export default function AccountScreen() {
       <Confirm
         open={erasing}
         onClose={() => setErasing(false)}
-        onConfirm={() => {
-          void supabase?.auth.signOut();
-          reset();
-        }}
+        onConfirm={() => void eraseDevice()}
         title="Erase everything here?"
-        message="Workouts, routines, measurements and settings are deleted from this device. Anything already backed up to your account stays there."
+        message={`Workouts, routines, measurements and settings are deleted from this device. Anything already backed up to your account stays there.${signInRequired ? ' You’ll need to sign in again.' : ''}`}
         action="Erase"
       />
     </Screen>
@@ -43,6 +39,7 @@ function Account() {
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const user = useUser();
+  const backup = useStore((s) => !!s.backup);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -77,8 +74,15 @@ function Account() {
         <>
           <T>{byApple ? 'Signed in with Apple' : `Signed in as ${user.email}`}</T>
           {byApple && user.email && <T v="small" tone="muted">{user.email}</T>}
-          <Button kind="quiet" label="Back up now" disabled={busy} onPress={() => run(async () => { await sync(); return 'Backed up.'; })} />
-          <Button kind="quiet" label="Sign out" disabled={busy} onPress={() => run(async () => { await client.auth.signOut(); return null; })} />
+          <Row>
+            <View style={{ flex: 1 }}>
+              <T v="strong">Backup</T>
+              <T v="small" tone="muted">{backup ? 'New workouts are copied to your account.' : 'Off. New workouts stay on this device.'}</T>
+            </View>
+            <Switchy label="Backup" value={backup} onChange={(on) => void run(async () => { useStore.setState({ backup: on }); if (!on) return null; await sync(); return 'Backed up.'; })} />
+          </Row>
+          {backup && <Button kind="quiet" label="Back up now" disabled={busy} onPress={() => run(async () => { await sync(); return 'Backed up.'; })} />}
+          <Button kind="quiet" label="Sign out" disabled={busy} onPress={() => run(async () => { await signOut(); return null; })} />
           <Button kind="danger" label="Delete account" disabled={busy} onPress={() => setDeleting(true)} />
         </>
       ) : !sent ? (
@@ -86,18 +90,18 @@ function Account() {
           <T v="small">Sign in to back up your workouts and use them on another device.</T>
           {AppleButton && (
             <>
-              <AppleButton onPress={() => !busy && void run(async () => { if (!(await signInWithApple())) return null; await sync(); return 'Signed in and backed up.'; })} />
+              <AppleButton onPress={() => !busy && void run(async () => { await appleSignIn(); return null; })} />
               <T v="small" tone="muted">Or use your email</T>
             </>
           )}
           <TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={t.muted} autoCapitalize="none" autoComplete="email" inputMode="email" style={input} />
-          <Button kind={AppleButton ? 'quiet' : 'primary'} label="Email me a code" disabled={busy || !email.includes('@')} onPress={() => run(async () => { const { error } = await client.auth.signInWithOtp({ email: email.trim() }); if (error) throw error; setSent(true); return null; })} />
+          <Button kind={AppleButton ? 'quiet' : 'primary'} label="Email me a code" disabled={busy || !email.includes('@')} onPress={() => run(async () => { await sendCode(email); setSent(true); return null; })} />
         </>
       ) : (
         <>
           <T v="small">Enter the code sent to {email.trim()}.</T>
           <TextInput accessibilityLabel="Code" value={code} onChangeText={setCode} placeholder="Code" placeholderTextColor={t.muted} autoComplete="one-time-code" inputMode="numeric" style={input} />
-          <Button label="Sign in" disabled={busy || code.trim().length < 6} onPress={() => run(async () => { const { error } = await client.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' }); if (error) throw error; setSent(false); setCode(''); await sync(); return 'Signed in and backed up.'; })} />
+          <Button label="Sign in" disabled={busy || code.trim().length < 6} onPress={() => run(async () => { await codeSignIn(email, code); setSent(false); setCode(''); return null; })} />
           <Button kind="quiet" label="Use a different email" onPress={() => { setSent(false); setCode(''); }} />
         </>
       )}
@@ -108,8 +112,7 @@ function Account() {
         onConfirm={() => run(async () => {
           const { error } = await client.functions.invoke('delete-account', { method: 'POST' });
           if (error) throw new Error('Couldn’t delete the account. Try again.');
-          await client.auth.signOut({ scope: 'local' });
-          useStore.getState().reset();
+          await eraseDevice();
           return null;
         })}
         title="Delete your account?"

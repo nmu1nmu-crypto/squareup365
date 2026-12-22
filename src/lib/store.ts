@@ -44,6 +44,14 @@ type State = {
   /** Newest server row already pulled. */
   pullCursor: string | null;
   recordCursor: string | null;
+  /** Signed in on this device. Stays true with no signal, so nobody is locked out in a basement gym. */
+  signedIn: boolean;
+  /** The last account signed in here. Until the data is erased, it belongs to this account. */
+  accountId: string | null;
+  /** Went through the welcome, privacy and Apple Health steps. */
+  welcomed: boolean;
+  /** The user agreed to keep a copy on our server. Null until they answer. */
+  backup: boolean | null;
   /** The user agreed to send training data to the AI coach. */
   coachConsent: boolean;
 };
@@ -108,6 +116,10 @@ const initial: Omit<State, 'hydrated'> = {
   lastSyncedAt: 0,
   pullCursor: null,
   recordCursor: null,
+  signedIn: false,
+  accountId: null,
+  welcomed: false,
+  backup: null,
   coachConsent: false,
 };
 

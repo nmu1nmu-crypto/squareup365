@@ -2,13 +2,14 @@ import { Card, Columns, Screen, T } from '@/components/ui';
 
 /** Plain-language terms and privacy. Have a lawyer check them, and add a contact address, before the public launch. */
 const PRIVACY: [string, string][] = [
-  ['On your device', 'Your workouts, routines, body measurements and settings are saved on this device. You can use the app without an account.'],
-  ['If you sign in', 'You can use your Apple Account or an email code. We store your email address, or the private one Apple makes if you hide yours, and a copy of your workouts, routines, own exercises, measurements and settings, so you can use them on another device. Our server is hosted by Supabase in London. Only you can read your records through the app.'],
+  ['On your device', 'Your workouts, routines, body measurements and settings are saved on this device, and work without internet.'],
+  ['Your account', 'You sign in with your Apple Account or an email code. We store your email address, or the private one Apple makes if you hide yours. Our server is hosted by Supabase in London.'],
+  ['Backup', 'If you agree to backup, we also store a copy of your workouts, routines, own exercises, measurements and settings, so you can use them on another device. Only you can read your records through the app. You can turn backup off under Account and data in your profile. That stops new copies. The copy already made stays until you delete your account.'],
   ['Apple Health', 'This is off until you turn it on. The app then saves finished workouts to Apple Health and reads your body weight from it. Weights read from Apple Health stay on this device. We never upload, sell or use them for advertising.'],
   ['Notifications', 'The rest timer uses notifications made on your device. Nothing is sent to us.'],
   ['AI chat', 'If AI chat is available and you agree to use it, your goal, equipment, recent sets and messages are sent to Anthropic to write the answer, or to a GLM model through OpenRouter when Claude isn’t available. We only use OpenRouter providers that say they don’t collect the data. Your name and email are not included.'],
   ['What we don’t do', 'There are no adverts and no tracking, and we don’t sell your data.'],
-  ['Deleting your data', 'Delete your account in Settings to remove your account and everything in it from our server and this device. Erase data on this device removes the copy kept here.'],
+  ['Deleting your data', 'Delete your account under Account and data in your profile to remove your account and everything in it from our server and this device. Erase data on this device removes the copy kept here.'],
 ];
 const TERMS: [string, string][] = [
   ['Training safely', 'The app gives general fitness information. It isn’t medical advice. Talk to a doctor before you start if you are pregnant, injured or have a health condition, and stop if something hurts.'],

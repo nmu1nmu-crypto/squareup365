@@ -1,0 +1,71 @@
+import { accountForTests } from './account-server';
+import { answerBackup, codeSignIn, needsWelcome, sendCode, signOut } from '@/lib/account';
+import { useStore } from '@/lib/store';
+import { sync } from '@/lib/sync';
+
+jest.mock('@/lib/supabase', () => ({ supabase: jest.requireActual('./account-server').accountForTests.client }));
+jest.mock('@/lib/health', () => ({ healthAvailable: () => false, connectHealth: async () => false }));
+jest.mock('@/lib/health-sync', () => ({ pullWeights: async () => undefined }));
+
+const profile = { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 5 } as const;
+const workout = { id: 'w1', title: 'Push', place: 'gym' as const, startedAt: 1, finishedAt: 2, exercises: [], updatedAt: 9 };
+beforeEach(() => {
+  accountForTests.clear();
+  useStore.getState().reset();
+});
+const signIn = () => codeSignIn('a@example.com', '123456');
+
+test('the welcome shows until it is finished, and again after signing out', () => {
+  expect(needsWelcome({ welcomed: false, signedIn: false }, true)).toBe(true);
+  expect(needsWelcome({ welcomed: false, signedIn: true }, true)).toBe(true);
+  expect(needsWelcome({ welcomed: true, signedIn: true }, true)).toBe(false);
+  expect(needsWelcome({ welcomed: true, signedIn: false }, true)).toBe(true);
+  expect(needsWelcome({ welcomed: true, signedIn: false }, false)).toBe(false);
+});
+
+test('losing the session, as with no signal, does not ask people to sign in again', async () => {
+  await signIn();
+  useStore.setState({ welcomed: true });
+  accountForTests.user = null;
+  await sync();
+  expect(needsWelcome(useStore.getState(), true)).toBe(false);
+});
+
+test('nothing is uploaded until the user agrees, or after they say no', async () => {
+  await signIn();
+  useStore.setState({ workouts: [workout], profile });
+  await sync();
+  await answerBackup(false);
+  await sync();
+  expect(accountForTests.uploads).toEqual([]);
+  await answerBackup(true);
+  expect(accountForTests.uploads.map((u) => u.table)).toEqual(['profiles', 'workouts']);
+});
+
+test('agreeing on a new phone brings the saved profile back', async () => {
+  accountForTests.profile = profile;
+  await signIn();
+  expect(useStore.getState().profile).toBeNull();
+  await answerBackup(true);
+  expect(useStore.getState().profile).toMatchObject({ goal: 'muscle' });
+});
+
+test('a second account cannot take over data that was never backed up', async () => {
+  await signIn();
+  await answerBackup(false);
+  useStore.setState({ workouts: [workout] });
+  await signOut();
+  accountForTests.next = 'someone-else';
+  await expect(signIn()).rejects.toThrow('another account');
+  expect(useStore.getState()).toMatchObject({ signedIn: false, accountId: 'me' });
+  expect(accountForTests.user).toBeNull();
+});
+
+test('email problems are reported in plain words', async () => {
+  accountForTests.error = { name: 'AuthRetryableFetchError' };
+  await expect(sendCode('a@example.com')).rejects.toThrow('Check your connection');
+  accountForTests.error = { name: 'AuthApiError', status: 429 };
+  await expect(sendCode('a@example.com')).rejects.toThrow('Too many tries');
+  accountForTests.error = { name: 'AuthApiError', status: 403, message: 'Token has expired or is invalid' };
+  await expect(signIn()).rejects.toThrow('That code didn’t work');
+});

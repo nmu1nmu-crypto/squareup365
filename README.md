@@ -2,7 +2,9 @@
 
 Gym and home workout app for iPhone, iPad, iPhone Duo, Samsung Galaxy Z Fold and other Android phones. Built with Expo (React Native) and TypeScript.
 
-The app works offline without an account: onboarding, plans, exercise demos, set logging, weight suggestions and stats all run on the device. Signing in adds backup.
+People sign in the first time they open the app, then stay signed in. After that everything works offline: plans, exercise demos, set logging, weight suggestions and stats all run on the device. Backup is a separate choice.
+
+The first open (`src/app/welcome.tsx`) is an animated introduction, sign-in, the privacy choice, Apple Health, then the setup questions. To make sign-in optional, set `SIGN_IN_REQUIRED` to `false` in `src/lib/account.ts`, which shows "Not now". Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account, so a required sign-in may be questioned in review.
 
 What's in it:
 
@@ -10,7 +12,7 @@ What's in it:
 - **Weekly plan** for 2 to 5 days, your own routines, ready-made routines and sharing by link.
 - **Your equipment** per place, including which dumbbells you own. Suggestions only use those.
 - **Progress**: goals, streaks, awards, weekly summary, body measures and charts.
-- **Apple Health** (`src/lib/health.ios.ts`): saves finished workouts and reads body weight, off until switched on in Settings. Health Connect for Android is not built yet.
+- **Apple Health** (`src/lib/health.ios.ts`): saves finished workouts and reads body weight, off until switched on in the first open or in the profile. Health Connect for Android is not built yet.
 - **Rest alert**: a local notification when rest ends. No push server.
 
 ## Run it

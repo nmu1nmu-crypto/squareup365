@@ -77,7 +77,7 @@ export default function Onboarding() {
       ) : (
         <>
           <T v="title" header>What do you have to train with?</T>
-          <T>Your plan only uses what’s here. You can set up each place later in Settings.</T>
+          <T>Your plan only uses what’s here. You can set up each place later in your profile.</T>
           <Columns>
             <>
               <T v="strong">Where do you train most?</T>

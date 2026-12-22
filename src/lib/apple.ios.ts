@@ -13,13 +13,13 @@ export async function signInWithApple(): Promise<boolean> {
     token = (await signInAsync({ requestedScopes: [AppleAuthenticationScope.EMAIL], nonce: hashed })).identityToken;
   } catch (e) {
     if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return false;
-    throw new Error('Apple sign-in didn’t work. Check you’re signed in to iCloud on this device, or use an email code.');
+    throw new Error('Apple sign-in didn’t work. Check you’re signed in to iCloud on this device, or use your email.');
   }
   if (!token) throw new Error('Apple sign-in didn’t finish. Try again.');
   const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token, nonce });
   if (error) {
     // The server's own wording is for developers. It stays in the server log.
-    throw new Error(error.name === 'AuthRetryableFetchError' ? 'Couldn’t reach the server. Check your connection and try again.' : 'Apple sign-in isn’t working right now. Try again later, or use an email code in Settings.');
+    throw new Error(error.name === 'AuthRetryableFetchError' ? 'Couldn’t reach the server. Check your connection and try again.' : 'Apple sign-in isn’t working right now. Try again later, or use your email.');
   }
   return true;
 }

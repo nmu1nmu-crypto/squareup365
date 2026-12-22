@@ -8,8 +8,8 @@ import { Swatches } from '@/components/swatches';
 import { Card, Columns, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
 import { BODY_LAYERS } from '@/data/body.generated';
 import { plural, shortDate } from '@/lib/format';
-import { connectHealth, healthAvailable } from '@/lib/health';
-import { pullWeights } from '@/lib/health-sync';
+import { turnOnHealth } from '@/lib/account';
+import { healthAvailable } from '@/lib/health';
 import { useLayout } from '@/lib/hooks';
 import { DAYS, EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
 import { awards, goalProgress } from '@/lib/progress';
@@ -108,6 +108,7 @@ function You() {
   const workouts = useStore((s) => s.workouts);
   const synced = useStore((s) => s.lastSyncedAt);
   const user = useUser();
+  const backup = useStore((s) => s.backup);
   const { two, wide } = useLayout();
   const week = goalProgress(workouts, profile)[0];
   const days = daysTrainedInYear(workouts);
@@ -125,8 +126,8 @@ function You() {
           </DashRing>
         )}
         <View style={{ flex: 1, gap: 2 }}>
-          <T v="heading">{user ? 'You’re backed up' : 'On this device only'}</T>
-          <T v="small">{user ? `${usesApple(user) ? 'Signed in with Apple' : 'Signed in'}${synced ? `. Last backup ${when}.` : ''}` : supabase ? 'Sign in to back up your workouts.' : 'Everything is saved here.'}</T>
+          <T v="heading">{user && backup ? 'You’re backed up' : 'On this device only'}</T>
+          <T v="small">{user ? `${usesApple(user) ? 'Signed in with Apple' : 'Signed in'}${!backup ? '. Backup is off.' : synced ? `. Last backup ${when}.` : ''}` : supabase ? 'Sign in to back up your workouts.' : 'Everything is saved here.'}</T>
         </View>
         <Icon name="chevron" size={18} color={t.muted} />
       </Pressable>
@@ -165,13 +166,7 @@ function Health() {
   const turn = async (next: boolean) => {
     setFailed(false);
     if (!next) return setHealth(false);
-    try {
-      if (!(await connectHealth())) return setFailed(true);
-      setHealth(true);
-      await pullWeights();
-    } catch {
-      setFailed(true);
-    }
+    if (!(await turnOnHealth())) setFailed(true);
   };
   return (
     <Row style={[styles.line, { paddingVertical: 8 }]}>

@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { AppleButton } from '@/components/apple-button';
 import { Button, Card, Columns, IconButton, Row, Screen, T } from '@/components/ui';
-import { signInWithApple } from '@/lib/apple';
+import { appleSignIn } from '@/lib/account';
 import { askCoach, coachAvailable, coachNotes, refreshPlan, type ChatMessage } from '@/lib/coach';
 import { useStore } from '@/lib/store';
-import { sync } from '@/lib/sync';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { FONT, useTheme } from '@/lib/theme';
 
@@ -14,7 +13,7 @@ export default function Coach() {
   const workouts = useStore((s) => s.workouts);
   const plan = useStore((s) => s.plan)!;
   const consent = useStore((s) => s.coachConsent);
-  const signedIn = useStore((s) => s.ownerId !== null);
+  const signedIn = useStore((s) => s.signedIn);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState<'chat' | 'plan' | null>(null);
@@ -42,7 +41,7 @@ export default function Coach() {
       setDraft('');
     });
 
-  const appleSignIn = () => run('chat', async () => { if (await signInWithApple()) await sync(); });
+  const signIn = () => run('chat', async () => void (await appleSignIn()));
 
   return (
     <Screen>
@@ -78,9 +77,9 @@ export default function Coach() {
             <T>Chat isn’t switched on yet. Weight suggestions and plans already work without it.</T>
           ) : !signedIn ? (
             <>
-              <T>Sign in {AppleButton ? '' : 'from Settings '}to chat with {TRAINER_NAME}.</T>
-              {AppleButton && <AppleButton onPress={() => void appleSignIn()} />}
-              {AppleButton && <T v="small" tone="muted">To use an email code instead, go to Settings.</T>}
+              <T>Sign in {AppleButton ? '' : 'from your profile '}to chat with {TRAINER_NAME}.</T>
+              {AppleButton && <AppleButton onPress={() => void signIn()} />}
+              {AppleButton && <T v="small" tone="muted">To use an email code instead, go to your profile.</T>}
             </>
           ) : !consent ? (
             <>

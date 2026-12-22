@@ -26,7 +26,7 @@ test('cancelling is not an error and never reaches the server', async () => {
 
 test('a failure at Apple or on the server is reported in plain words', async () => {
   apple.mockRejectedValueOnce({ code: 'ERR_REQUEST_FAILED' });
-  await expect(signInWithApple()).rejects.toThrow('email code');
+  await expect(signInWithApple()).rejects.toThrow('use your email');
   apple.mockResolvedValue({ identityToken: 'proof' } as never);
   server.mockResolvedValue({ error: new Error('Unacceptable audience in id_token') });
   await expect(signInWithApple()).rejects.toThrow('isn’t working right now');
