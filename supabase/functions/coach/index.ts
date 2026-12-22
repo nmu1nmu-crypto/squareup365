@@ -94,6 +94,7 @@ Deno.serve(async (req) => {
     const data = `<training_data>${context}</training_data>`;
     if (messages) {
       const res = await answer({ system: `${CHAT}\n\n${data}`, messages, maxTokens: 8000, effort: 'low' }, claude, backupKey);
+      console.log('GymPal chat answered by', res.by, res.end);
       if (res.end === 'refused') return json({ reply: 'I can’t help with that one. Ask me about your training, recovery or plan.' });
       if (!res.text) return fail(502, 'GymPal couldn’t finish that answer. Try again.');
       return json({ reply: res.text });
@@ -103,6 +104,7 @@ Deno.serve(async (req) => {
       claude,
       backupKey,
     );
+    console.log('GymPal plan written by', res.by, res.end);
     if (res.end !== 'done') return fail(502, 'GymPal couldn’t finish that plan. Try again.');
     // The app checks this again against its library, equipment and volume limits before using it.
     return json(JSON.parse(res.text));
