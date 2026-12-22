@@ -1,7 +1,7 @@
 import type { AuthError } from '@supabase/supabase-js';
 import { signInWithApple } from './apple';
 import { connectHealth } from './health';
-import { pullWeights } from './health-sync';
+import { healthAnswered, pullMeasures } from './health-sync';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { ownedBy, sync, WrongAccountError } from './sync';
@@ -80,12 +80,13 @@ export async function answerBackup(yes: boolean): Promise<void> {
   });
 }
 
-/** Shows Apple's permission sheet and brings in weights. False means it didn't connect. */
+/** Shows Apple's permission sheet and brings in body measurements. False means it didn't connect. */
 export async function turnOnHealth(): Promise<boolean> {
   try {
     if (!(await connectHealth())) return false;
     useStore.getState().setHealth(true);
-    await pullWeights().catch(() => undefined);
+    healthAnswered();
+    await pullMeasures().catch(() => undefined);
     return true;
   } catch {
     return false;

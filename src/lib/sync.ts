@@ -38,7 +38,7 @@ export function merge<X extends { id: string; updatedAt: number }>(local: X[], r
   return [...all.values()];
 }
 
-/** Everything the user made that is backed up. Weights from Apple Health stay on the device. */
+/** Everything the user made that is backed up. Measurements from Apple Health stay on the device. */
 export function recordsOf(s: { routines: Routine[]; customExercises: CustomExercise[]; measures: Measure[] }): { kind: Kind; data: RecordRow['data'] }[] {
   return [
     ...s.routines.map((data) => ({ kind: 'routine' as const, data })),

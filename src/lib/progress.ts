@@ -246,3 +246,6 @@ export function earnedIn(workout: Workout, workouts: Workout[], weekGoal: number
     awards: awards(workouts, weekGoal).filter((a) => a.earnedAt === workout.finishedAt),
   };
 }
+
+/** Whether NICE's "waist under half your height" guide applies. It is written for adults with a BMI below 35. */
+export const waistGuideApplies = (heightCm: number, kg?: number): boolean => kg === undefined || kg / (heightCm / 100) ** 2 < 35;

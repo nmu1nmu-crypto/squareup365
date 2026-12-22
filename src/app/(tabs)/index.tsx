@@ -8,6 +8,7 @@ import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { coachNotes } from '@/lib/coach';
 import { loadLabel, longDate, plural, shortDate, volumeShort } from '@/lib/format';
+import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { PLACES } from '@/lib/options';
 import { addWeeks, weekDays, weekSummary } from '@/lib/progress';
@@ -25,6 +26,7 @@ export default function Today() {
   const workouts = useStore((s) => s.workouts);
   const active = useStore((s) => s.active);
   const { start, updateProfile } = useStore.getState();
+  const recovery = useReadiness();
 
   const { session, index } = nextSession(plan, workouts);
   const days = daysTrainedInYear(workouts, now);
@@ -121,8 +123,9 @@ export default function Today() {
           )}
           <Card tinted>
             <T v="strong" tone="soft">{TRAINER_NAME}</T>
+            {recovery?.easy && <T v="small">An easier session might suit you today. {recovery.facts.join(' ')}</T>}
             {coachNotes(workouts, now).map((n) => <T key={n} v="small">{n}</T>)}
-            <Button kind="quiet" icon="spark" label="Build a different session" onPress={() => router.push('/trainer')} />
+            <Button kind="quiet" icon="spark" label={recovery?.easy ? 'Build an easier session' : 'Build a different session'} onPress={() => router.push('/trainer')} />
           </Card>
         </>
       </Columns>

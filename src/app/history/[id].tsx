@@ -2,10 +2,12 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { SetTable } from '@/components/set-table';
+import { HealthMore } from '@/components/health-more';
 import { Button, Card, Confirm, Row, Screen, T } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { getExercise } from '@/data/exercises';
 import { bestLabel, clock, longDate, plural, volume } from '@/lib/format';
+import { useWorkoutStats } from '@/lib/health-sync';
 import { useLayout } from '@/lib/hooks';
 import { earnedIn } from '@/lib/progress';
 import { goalsOf } from '@/lib/setup';
@@ -38,6 +40,7 @@ export default function WorkoutDetail() {
         <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Volume</T><T v="number">{volume(workoutVolume(workout), unit)}</T></Card>
         <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Logged</T><T v="number">{plural(sets, 'set')}</T></Card>
       </Row>
+      <Effort from={workout.startedAt} to={workout.finishedAt!} />
       {earned.awards.length + earned.bests.length > 0 && (
         <Card tinted>
           {earned.awards.map((a) => (
@@ -82,5 +85,34 @@ export default function WorkoutDetail() {
         action="Delete"
       />
     </Screen>
+  );
+}
+
+/** What a watch or heart rate strap measured during the workout. Nothing is shown when nothing was measured. */
+function Effort({ from, to }: { from: number; to: number }) {
+  const stats = useWorkoutStats(from, to);
+  return (
+    <>
+      {stats && (
+        <Card>
+          <Row>
+            <T style={{ flex: 1 }}>Average heart rate</T>
+            <T v="strong">{Math.round(stats.average)} bpm</T>
+          </Row>
+          <Row>
+            <T style={{ flex: 1 }}>Highest heart rate</T>
+            <T v="strong">{Math.round(stats.highest)} bpm</T>
+          </Row>
+          {stats.kcal !== null && (
+            <Row>
+              <T style={{ flex: 1 }}>Active calories</T>
+              <T v="strong">{Math.round(stats.kcal)} kcal</T>
+            </Row>
+          )}
+          <T v="small" tone="muted">From Apple Health. It stays on this device.</T>
+        </Card>
+      )}
+      <HealthMore text="Share heart rate and calories to see them here when you train with a watch." />
+    </>
   );
 }

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DashRing } from '@/components/charts';
+import { HealthMore } from '@/components/health-more';
 import { Icon } from '@/components/icon';
 import { Swatches } from '@/components/swatches';
 import { Card, Columns, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
@@ -61,6 +62,7 @@ export default function ProfileTab() {
             <LinkRow icon="trophy" title="Goals and awards" onPress={() => router.push('/goals')} />
             <LinkRow icon="ruler" title="Body measures" detail="Weight, waist and body fat" onPress={() => router.push('/measures')} />
           </Lines>
+          <HealthMore text="We can now show heart rate and calories for workouts, sync more body measures, and suggest easier days from your sleep." />
           <Lines>
             {healthAvailable() && <Health />}
             <Row style={styles.line}>
@@ -173,7 +175,7 @@ function Health() {
       <View style={{ flex: 1 }}>
         <T v="strong">Apple Health</T>
         <T v="small" tone={failed ? 'soft' : 'muted'}>
-          {failed ? 'Apple Health didn’t connect. Try again.' : on ? 'To change what’s shared, open the Health app, tap your picture, then Apps. Weights from Health stay on this device.' : 'Saves finished workouts and brings in your body weight.'}
+          {failed ? 'Apple Health didn’t connect. Try again.' : on ? 'To change what’s shared, open the Health app, tap your picture, then Apps. What we read from Health stays on this device.' : 'Saves workouts and body measures, and brings in measures, heart rate, calories and sleep.'}
         </T>
       </View>
       <Switchy label="Apple Health" value={on} onChange={(v) => void turn(v)} />

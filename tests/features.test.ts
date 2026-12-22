@@ -194,11 +194,11 @@ describe('store', () => {
     expect(item.exerciseId).not.toBe(mine.id);
     expect(getExercise(item.exerciseId)!.name).toBe(mine.name);
   });
-  it('never backs up weights from Apple Health, and imports each once', () => {
-    s().importWeights([{ id: 'h1', at: 1, kg: 80 }]);
-    s().importWeights([{ id: 'h1', at: 1, kg: 80 }]);
+  it('never backs up measurements from Apple Health, and imports each once', () => {
+    s().importMeasures([{ id: 'h1', at: 1, kg: 80 }, { id: 'h2', at: 1, bodyFat: 18 }]);
+    s().importMeasures([{ id: 'h1', at: 1, kg: 80 }]);
     s().addMeasure({ at: 2, kg: 79 });
-    expect(s().measures).toHaveLength(2);
+    expect(s().measures).toHaveLength(3);
     expect(recordsOf(s()).map((r) => (r.data as { kg?: number }).kg)).toEqual([79]);
   });
 });

@@ -2,11 +2,13 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { TrendChart } from '@/components/charts';
+import { HealthMore } from '@/components/health-more';
 import { Button, Card, Columns, Field, IconButton, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
 import { fromUnit, shortDate, toUnit } from '@/lib/format';
 import { healthAvailable } from '@/lib/health';
+import { logMeasure, removeMeasure, useHeight } from '@/lib/health-sync';
 import { useNow } from '@/lib/hooks';
-import { liveMeasures } from '@/lib/progress';
+import { liveMeasures, waistGuideApplies } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 
 type Kind = 'kg' | 'waistCm' | 'bodyFat';
@@ -19,6 +21,11 @@ const IN = 2.54;
 /** Sensible limits, so a slipped decimal point doesn't ruin the chart. */
 const LIMITS: Record<Kind, [number, number]> = { kg: [20, 400], waistCm: [30, 250], bodyFat: [2, 75] };
 
+const feet = (cm: number) => {
+  const inches = Math.round(cm / IN);
+  return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
+};
+
 const parse = (text: string) => {
   const n = Number(text.replace(',', '.'));
   return text.trim() && Number.isFinite(n) ? n : undefined;
@@ -28,7 +35,7 @@ export default function Measures() {
   const unit = useStore((s) => s.profile!.unit);
   const all = useStore((s) => s.measures);
   const health = useStore((s) => s.health);
-  const { addMeasure, deleteMeasure } = useStore.getState();
+  const height = useHeight();
   const [kind, setKind] = useState<Kind>('kg');
   const [draft, setDraft] = useState<Record<Kind, string>>({ kg: '', waistCm: '', bodyFat: '' });
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +51,8 @@ export default function Measures() {
   // One point a day: the latest entry.
   const daily = points.filter((p, i) => new Date(p.at).toDateString() !== (points[i + 1] && new Date(points[i + 1].at).toDateString()));
 
+  const latest = (k: Kind) => list.findLast((m) => m[k] !== undefined)?.[k];
+  const waistNow = latest('waistCm');
   const now = useNow(60_000);
   const save = () => {
     const kg = parse(draft.kg);
@@ -58,7 +67,7 @@ export default function Measures() {
       return draft[k.value].trim() !== '' && (v === undefined || v < LIMITS[k.value][0] || v > LIMITS[k.value][1]);
     });
     if (bad) return setError(`Check the ${bad.label.toLowerCase()}. It doesn’t look right.`);
-    addMeasure({ at: now, ...Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined)) });
+    logMeasure({ at: now, ...Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined)) });
     setDraft({ kg: '', waistCm: '', bodyFat: '' });
     setError(null);
   };
@@ -79,9 +88,26 @@ export default function Measures() {
             {error && <T v="small" tone="soft">{error}</T>}
             <Button label="Save" disabled={!Object.values(draft).some((v) => v.trim())} onPress={save} />
           </Card>
+          <HealthMore text="Add body fat, waist and height, and save what you enter here to Apple Health." />
+          {height !== null && (
+            <Card>
+              <Row>
+                <T v="strong" style={{ flex: 1 }}>Height</T>
+                <T v="number">{unit === 'kg' ? `${Math.round(height)} cm` : feet(height)}</T>
+              </Row>
+              {waistNow !== undefined && (
+                <Row>
+                  <T v="strong" style={{ flex: 1 }}>Waist compared with height</T>
+                  <T v="number">{Math.round((waistNow / height) * 100)}%</T>
+                </Row>
+              )}
+              {waistNow !== undefined && waistGuideApplies(height, latest('kg')) && <T v="small" tone="muted">A general guide for adults, from the UK’s NICE, is to keep it under 50%.</T>}
+              <T v="small" tone="muted">Height is from Apple Health.</T>
+            </Card>
+          )}
           {healthAvailable() && !health && (
             <Card style={{ paddingVertical: 6 }}>
-              <LinkRow icon="heart" title="Bring weight in from Apple Health" detail="Turn it on in Profile" onPress={() => router.navigate('/profile')} />
+              <LinkRow icon="heart" title="Sync with Apple Health" detail="Turn it on in Profile" onPress={() => router.navigate('/profile')} />
             </Card>
           )}
         </>
@@ -99,7 +125,7 @@ export default function Measures() {
                     <T v="strong">{KINDS.filter((k) => m[k.value] !== undefined).map((k) => show(k.value, m[k.value]!)).join(' · ')}</T>
                     <T v="small" tone="muted">{shortDate(m.at)}{m.fromHealth ? ' · Apple Health' : ''}</T>
                   </View>
-                  <IconButton icon="trash" label={`Delete entry from ${shortDate(m.at)}`} onPress={() => deleteMeasure(m.id)} />
+                  <IconButton icon="trash" label={`Delete entry from ${shortDate(m.at)}`} onPress={() => removeMeasure(m)} />
                 </Row>
               ))}
             </Card>

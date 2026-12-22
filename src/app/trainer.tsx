@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
+import { HealthMore } from '@/components/health-more';
 import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise, type BodyPart } from '@/data/exercises';
 import { loadLabel, plural } from '@/lib/format';
+import { useReadiness } from '@/lib/health-sync';
 import { toExercise } from '@/lib/library';
 import { PLACES } from '@/lib/options';
 import { useStore } from '@/lib/store';
@@ -32,7 +34,11 @@ export default function Trainer() {
   const hasHistory = workouts.some((w) => w.finishedAt && !w.deletedAt);
   const [parts, setParts] = useState<BodyPart[]>(hasHistory ? due : PRESETS[0].parts);
   const [minutes, setMinutes] = useState(30);
-  const [energy, setEnergy] = useState<Energy>('normal');
+  const [picked, setEnergy] = useState<Energy | null>(null);
+
+  // A short night or a raised resting heart rate suggests an easier session, until the person says how they feel.
+  const recovery = useReadiness();
+  const energy: Energy = picked ?? (recovery?.easy ? 'low' : 'normal');
 
   const [words, setWords] = useState('');
   const [heard, setHeard] = useState<string | null>(null);
@@ -104,6 +110,15 @@ export default function Trainer() {
           <Segmented label="Time" options={[...new Set([...MINUTES, minutes])].sort((a, b) => a - b).map((value) => ({ value, label: `${value} min` }))} value={minutes} onChange={setMinutes} />
           <T v="strong">How do you feel?</T>
           <Segmented label="Energy" options={ENERGY} value={energy} onChange={setEnergy} />
+          {recovery && (
+            <Card>
+              <T v="strong">{recovery.easy ? 'Maybe an easier one today' : 'Your sleep and heart rate'}</T>
+              {recovery.facts.map((f) => <T key={f} v="small">{f}</T>)}
+              {recovery.easy && <T v="small">{picked === null ? 'So I’ve picked Tired, which means fewer sets and more rest. Change it if you feel fine.' : 'You’ve said how you feel, so I’ll go with that.'}</T>}
+              <T v="small" tone="muted">From Apple Health. It stays on this device.</T>
+            </Card>
+          )}
+          <HealthMore text={`Share sleep and resting heart rate, and ${TRAINER_NAME} can suggest an easier session when you need one.`} />
           <T v="strong">Where are you?</T>
           <Segmented label="Place" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
           <Card>

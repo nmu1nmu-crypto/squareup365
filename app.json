@@ -62,8 +62,8 @@
         "@kingstinct/react-native-healthkit",
         {
           "background": false,
-          "NSHealthShareUsageDescription": "SquareUpGym reads your body weight so it can show your progress.",
-          "NSHealthUpdateUsageDescription": "SquareUpGym saves your finished workouts to Apple Health."
+          "NSHealthShareUsageDescription": "SquareUpGym shows your weight, body fat, waist and height in your body measures, adds heart rate and calories to your workout summaries, and uses sleep and resting heart rate to suggest easier days. What it reads stays on this device.",
+          "NSHealthUpdateUsageDescription": "SquareUpGym saves your finished workouts, and the weight, body fat and waist you enter, to Apple Health."
         }
       ]
     ],

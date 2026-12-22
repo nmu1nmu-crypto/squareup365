@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getExercise, setCustomExercises } from '@/data/exercises';
+import type { HealthMeasure } from './health';
 import { toExercise } from './library';
 import type { Entitlement } from './premium';
 import { DEFAULT_REST } from './setup';
@@ -86,10 +87,10 @@ type Actions = {
   /** Creates or updates one of the user's own exercises and returns its id. */
   saveExercise(e: Omit<CustomExercise, 'id' | 'updatedAt'> & { id?: string }): string;
   deleteExercise(id: string): void;
-  addMeasure(m: Pick<Measure, 'at' | 'kg' | 'waistCm' | 'bodyFat'>): void;
+  addMeasure(m: Pick<Measure, 'at' | 'kg' | 'waistCm' | 'bodyFat'>): Measure;
   deleteMeasure(id: string): void;
-  /** Adds weights read from Apple Health, skipping ones already here. */
-  importWeights(list: { id: string; at: number; kg: number }[]): void;
+  /** Adds measurements read from Apple Health, skipping ones already here. */
+  importMeasures(list: HealthMeasure[]): void;
   setHealth(on: boolean): void;
   reset(): void;
 };
@@ -247,9 +248,13 @@ export const useStore = create<State & Actions>()(
             customExercises: patch(s.customExercises, id, { deletedAt: Date.now() }),
             routines: s.routines.map((r) => (r.items.some((i) => i.exerciseId === id) ? { ...r, items: r.items.filter((i) => i.exerciseId !== id), updatedAt: Date.now() } : r)),
           })),
-        addMeasure: (m) => set((s) => ({ measures: [...s.measures, { ...m, id: newId(), updatedAt: Date.now() }] })),
+        addMeasure: (m) => {
+          const made: Measure = { ...m, id: newId(), updatedAt: Date.now() };
+          set((s) => ({ measures: [...s.measures, made] }));
+          return made;
+        },
         deleteMeasure: (id) => set((s) => ({ measures: patch(s.measures, id, { deletedAt: Date.now() }) })),
-        importWeights: (list) =>
+        importMeasures: (list) =>
           set((s) => {
             const have = new Set(s.measures.map((m) => m.id));
             const fresh = list.filter((x) => !have.has(x.id)).map((x) => ({ ...x, fromHealth: true, updatedAt: Date.now() }));

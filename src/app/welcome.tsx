@@ -129,7 +129,7 @@ export default function Welcome() {
           }>
           <Heading title="You decide what we keep" text="Agree, and we back up your workouts and any body measurements you add, so they’re there on your next phone." />
           <Point icon="lock" title="Private to you" text="Your backup is stored in London. We don’t sell it, and there are no adverts." />
-          {healthAvailable() && <Point icon="heart" title="Health data stays here" text="Weight read from Apple Health never leaves this device." />}
+          {healthAvailable() && <Point icon="heart" title="Health data stays here" text="Anything read from Apple Health never leaves this device." />}
           <Point icon="trash" title="Delete it any time" text="Deleting your account in your profile removes everything in it." />
           <Pressable accessibilityRole="link" onPress={() => router.push('/legal')} style={{ minHeight: 44, justifyContent: 'center' }}>
             <T style={styles.link}>Read the full Privacy Policy</T>
@@ -155,8 +155,9 @@ export default function Welcome() {
             <View style={[styles.tile, { backgroundColor: t.card, borderWidth: 1, borderColor: t.muted }]}><T v="heading" style={{ textAlign: 'center', fontSize: 19, lineHeight: 22 }}>{'Apple\nHealth'}</T></View>
           </View>
           <Heading title="Connect Apple Health" text="Apple asks you next, and you switch on only what you want." />
-          <Point icon="exercises" title="Your workouts go in" text="Finished workouts are saved to Apple Health." />
-          <Point icon="ruler" title="Your weight comes back" text="New weights show up in your body measures." />
+          <Point icon="exercises" title="Your workouts go in" text="So do the weight, body fat and waist you enter." />
+          <Point icon="ruler" title="Your measures come back" text="Weight, body fat, waist and height show up in your body measures." />
+          <Point icon="heart" title="Your effort and rest count" text="See heart rate and calories for each workout, and get an easier session after a short night." />
         </Page>
       )}
       {step === 'done' && (

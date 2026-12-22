@@ -5,7 +5,7 @@ import { sync } from '@/lib/sync';
 
 jest.mock('@/lib/supabase', () => ({ supabase: jest.requireActual('./account-server').accountForTests.client }));
 jest.mock('@/lib/health', () => ({ healthAvailable: () => false, connectHealth: async () => false }));
-jest.mock('@/lib/health-sync', () => ({ pullWeights: async () => undefined }));
+jest.mock('@/lib/health-sync', () => ({ healthAnswered: () => undefined, pullMeasures: async () => undefined }));
 
 const profile = { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 5 } as const;
 const workout = { id: 'w1', title: 'Push', place: 'gym' as const, startedAt: 1, finishedAt: 2, exercises: [], updatedAt: 9 };
