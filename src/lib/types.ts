@@ -1,17 +1,28 @@
-import type { Place } from '@/data/exercises';
+import type { BodyPart, Kit, Load, Place } from '@/data/exercises';
 import type { ThemeName } from './theme';
 
 export type Body = 'male' | 'female';
 export type Goal = 'strength' | 'muscle' | 'fitness';
 export type Unit = 'kg' | 'lb';
 
+export type Experience = 'new' | 'some' | 'experienced';
+export type Goals = { week: number; month: number; year: number };
+
 export type Profile = {
   body: Body;
   goal: Goal;
-  daysPerWeek: 2 | 3 | 4;
+  daysPerWeek: 2 | 3 | 4 | 5;
   place: Place;
   theme: ThemeName;
   unit: Unit;
+  // The rest are optional because profiles saved by the first version don't have them. Read them through src/lib/setup.ts.
+  experience?: Experience;
+  equipment?: Partial<Record<Place, Kit[]>>;
+  /** Dumbbells you own, in kg. Missing or empty means any weight is available. */
+  dumbbells?: Partial<Record<Place, number[]>>;
+  goals?: Goals;
+  restSeconds?: number;
+  hideQuotes?: boolean;
   updatedAt: number;
 };
 
@@ -33,6 +44,9 @@ export type Workout = {
   startedAt: number;
   finishedAt: number | null;
   exercises: WorkoutExercise[];
+  /** Set when it came from a routine, so it doesn't move the weekly plan on. */
+  routineId?: string;
+  restSeconds?: number;
   updatedAt: number;
   /** Tombstone, so a delete on one device reaches the others. */
   deletedAt?: number | null;
@@ -41,3 +55,16 @@ export type Workout = {
 export type PlanItem = { exerciseId: string; sets: number; reps: number };
 export type PlanSession = { title: string; note: string; items: PlanItem[] };
 export type Plan = { source: 'rules' | 'coach'; key: string; sessions: PlanSession[]; createdAt: number };
+
+/** Anything the user makes that syncs as one JSON record. */
+type Synced = { id: string; updatedAt: number; deletedAt?: number | null };
+export type Routine = Synced & { title: string; items: PlanItem[]; restSeconds: number };
+export type CustomExercise = Synced & { name: string; bodyPart: BodyPart; load: Load; perSide: boolean; notes: string };
+export type Measure = Synced & {
+  at: number;
+  kg?: number;
+  waistCm?: number;
+  bodyFat?: number;
+  /** Read from Apple Health. Kept on this device and never uploaded. */
+  fromHealth?: boolean;
+};

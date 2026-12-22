@@ -1,10 +1,12 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { TrendChart } from '@/components/charts';
 import { Demo, MuscleMap, TempoGuide } from '@/components/demo';
 import { Button, Card, Chip, Columns, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, EXERCISES, getExercise } from '@/data/exercises';
-import { loadLabel, shortDate } from '@/lib/format';
+import { loadLabel, shortDate, weight } from '@/lib/format';
+import { exerciseTrend } from '@/lib/progress';
 import { isLocked, useEntitlement } from '@/lib/premium';
 import { useStore } from '@/lib/store';
 import { historyFor, suggest, targetReps } from '@/lib/training';
@@ -19,10 +21,11 @@ export default function ExerciseScreen() {
   const [tab, setTab] = useState<'muscles' | 'cues'>('muscles');
 
   if (!exercise) return <Redirect href="/exercises" />;
-  if (isLocked(exercise, EXERCISES.indexOf(exercise), entitlement)) return <Redirect href="/premium" />;
+  if (!exercise.custom && isLocked(exercise, EXERCISES.indexOf(exercise), entitlement)) return <Redirect href="/premium" />;
 
+  const trend = exerciseTrend(exercise.id, workouts);
   const last = historyFor(exercise.id, workouts)[0];
-  const next = suggest(exercise, targetReps(exercise, profile.goal), workouts, profile.place);
+  const next = suggest(exercise, targetReps(exercise, profile.goal), workouts, profile);
   const lastSets = last?.entry.sets.filter((s) => s.done);
 
   return (
@@ -33,15 +36,17 @@ export default function ExerciseScreen() {
           <Demo exercise={exercise} />
           <View style={{ gap: 4 }}>
             <T v="title" header>{exercise.name}</T>
-            <T v="small" tone="muted">{BODY_PART_LABEL[exercise.bodyPart]} · {exercise.level} · {exercise.equipment}</T>
+            <T v="small" tone="muted">{BODY_PART_LABEL[exercise.bodyPart]} · {exercise.custom ? 'Yours' : exercise.level} · {exercise.equipment}</T>
           </View>
-          <TempoGuide exercise={exercise} />
+          {exercise.custom ? <Button kind="quiet" icon="edit" label="Edit exercise" onPress={() => router.push({ pathname: '/custom-exercise', params: { id: exercise.id } })} /> : <TempoGuide exercise={exercise} />}
         </>
         <>
-          <Segmented label="Details" value={tab} onChange={setTab} options={[{ value: 'muscles', label: 'Muscles worked' }, { value: 'cues', label: 'Form cues' }]} />
+          <Segmented label="Details" value={tab} onChange={setTab} options={[{ value: 'muscles', label: 'Muscles worked' }, { value: 'cues', label: exercise.custom ? 'Notes' : 'Form cues' }]} />
           <Card>
             {tab === 'muscles' ? (
               <MuscleMap exercise={exercise} />
+            ) : !exercise.cues.length ? (
+              <T v="small" tone="muted">No notes yet. Tap Edit exercise to add some.</T>
             ) : (
               exercise.cues.map((cue, i) => (
                 <View key={cue} style={{ flexDirection: 'row', gap: 12 }}>
@@ -51,6 +56,12 @@ export default function ExerciseScreen() {
               ))
             )}
           </Card>
+          {trend.length > 0 && (
+            <Card>
+              <T v="strong">{exercise.load === 'bodyweight' ? 'Most reps in a set' : 'Estimated one-rep max'}</T>
+              <TrendChart points={trend} format={(v) => (exercise.load === 'bodyweight' ? `${v} reps` : weight(v, profile.unit))} label={`${exercise.name} progress`} />
+            </Card>
+          )}
           <Card>
             <Row>
               <T v="strong">{last ? 'Last time' : 'Your first set'}</T>

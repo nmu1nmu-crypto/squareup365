@@ -1,14 +1,15 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { EquipmentPicker } from '@/components/equipment-picker';
 import { Button, Columns, Row, Screen, Segmented, T, Bar } from '@/components/ui';
 import type { Place } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
-import { DAYS, GOALS, PLACES, THEME_OPTIONS, UNITS } from '@/lib/options';
+import { DAYS, EXPERIENCE, GOALS, PLACES, THEME_OPTIONS, UNITS } from '@/lib/options';
 import { useLayout } from '@/lib/hooks';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import type { Body, Goal, Profile, Unit } from '@/lib/types';
+import type { Body, Experience, Goal, Profile, Unit } from '@/lib/types';
 
 export default function Onboarding() {
   const t = useTheme();
@@ -20,6 +21,8 @@ export default function Onboarding() {
   const [goal, setGoal] = useState<Goal>('muscle');
   const [days, setDays] = useState<Profile['daysPerWeek']>(3);
   const [place, setPlace] = useState<Place>('gym');
+  const [experience, setExperience] = useState<Experience>('some');
+  const [kit, setKit] = useState<Pick<Profile, 'equipment' | 'dumbbells'>>({});
   const [unit, setUnit] = useState<Unit>('kg');
 
   return (
@@ -27,15 +30,17 @@ export default function Onboarding() {
       tab
       footer={
         <Row>
-          {step > 0 && <Button kind="quiet" label="Back" onPress={() => setStep(0)} style={{ flex: 1 }} />}
+          {step > 0 && <Button kind="quiet" label="Back" onPress={() => setStep(step - 1)} style={{ flex: 1 }} />}
           {step === 0 ? (
             <Button label={body ? 'Continue' : 'Pick a body to continue'} disabled={!body} onPress={() => setStep(1)} style={{ flex: 1 }} />
+          ) : step === 1 ? (
+            <Button label="Continue" onPress={() => setStep(2)} style={{ flex: 2 }} />
           ) : (
-            <Button label="Build my plan" onPress={() => completeOnboarding({ body: body!, goal, daysPerWeek: days, place, unit, theme })} style={{ flex: 2 }} />
+            <Button label="Build my plan" onPress={() => completeOnboarding({ body: body!, goal, daysPerWeek: days, place, unit, theme, experience, ...kit })} style={{ flex: 2 }} />
           )}
         </Row>
       }>
-      <Bar fraction={(step + 1) / 2} height={6} />
+      <Bar fraction={(step + 1) / 3} height={6} />
       {step === 0 ? (
         <>
           <T v="title" header>Which body should your demos show?</T>
@@ -53,7 +58,7 @@ export default function Onboarding() {
           <T v="strong">Colour theme</T>
           <Segmented label="Colour theme" options={THEME_OPTIONS} value={theme} onChange={setDraftTheme} />
         </>
-      ) : (
+      ) : step === 1 ? (
         <>
           <T v="title" header>Set up your plan</T>
           <Columns>
@@ -69,14 +74,26 @@ export default function Onboarding() {
               </View>
             </>
             <>
-              <T v="strong">Where do you train?</T>
-              <Segmented label="Where you train" options={PLACES} value={place} onChange={setPlace} />
+              <T v="strong">How much have you lifted before?</T>
+              <Segmented label="Experience" options={EXPERIENCE} value={experience} onChange={setExperience} />
               <T v="strong">How many days a week?</T>
               <Segmented label="Days a week" options={DAYS} value={days} onChange={setDays} />
-              <T v="strong">Weights in</T>
-              <Segmented label="Weight unit" options={UNITS} value={unit} onChange={setUnit} />
               <T v="small" tone="muted">Talk to a doctor before starting if you have an injury or health condition.</T>
             </>
+          </Columns>
+        </>
+      ) : (
+        <>
+          <T v="title" header>What do you have to train with?</T>
+          <T>Your plan only uses what’s here. You can set up each place later in Settings.</T>
+          <Columns>
+            <>
+              <T v="strong">Where do you train most?</T>
+              <Segmented label="Where you train" options={PLACES} value={place} onChange={setPlace} />
+              <T v="strong">Weights in</T>
+              <Segmented label="Weight unit" options={UNITS} value={unit} onChange={setUnit} />
+            </>
+            <EquipmentPicker key={`${place}/${unit}`} place={place} unit={unit} value={kit} onChange={setKit} />
           </Columns>
         </>
       )}

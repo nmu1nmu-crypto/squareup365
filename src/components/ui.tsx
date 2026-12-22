@@ -1,5 +1,5 @@
 import { Children, type PropsWithChildren, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
 import { FONT, useTheme } from '@/lib/theme';
@@ -83,6 +83,65 @@ export function Segmented<V extends string | number>({ options, value, onChange,
   );
 }
 
+/** Buttons that can each be on or off, wrapping onto new lines. */
+export function Picks<V extends string | number>({ options, chosen, onToggle, label }: { options: { value: V; label: string }[]; chosen: readonly V[]; onToggle: (v: V) => void; label: string }) {
+  const t = useTheme();
+  return (
+    <View accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {options.map((o) => {
+        const on = chosen.includes(o.value);
+        return (
+          <Pressable key={o.value} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => onToggle(o.value)} style={[styles.pick, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line }]}>
+            <Text style={[VARIANTS.strong, { fontSize: 14, color: on ? t.onAccent : t.body }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Switchy({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const t = useTheme();
+  return <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.raised }} thumbColor={value ? t.onAccent : t.body} {...(Platform.OS === 'web' && { activeThumbColor: t.onAccent })} />;
+}
+
+/** A number with minus and plus buttons. */
+export function Stepper({ value, onChange, min, max, step = 1, label, suffix = '' }: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; label: string; suffix?: string }) {
+  const t = useTheme();
+  const move = (by: number) => onChange(Math.min(max, Math.max(min, value + by)));
+  return (
+    <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'increment' ? step : -step)} style={[styles.stepper, { backgroundColor: t.inset, borderColor: t.line }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Less ${label}`} disabled={value <= min} onPress={() => move(-step)} style={[styles.stepButton, { opacity: value <= min ? 0.35 : 1 }]}>
+        <Icon name="minus" size={18} color={t.body} />
+      </Pressable>
+      <T v="strong" style={{ minWidth: 30, textAlign: 'center' }}>{value}{suffix}</T>
+      <Pressable accessibilityRole="button" accessibilityLabel={`More ${label}`} disabled={value >= max} onPress={() => move(step)} style={[styles.stepButton, { opacity: value >= max ? 0.35 : 1 }]}>
+        <Icon name="plus" size={18} color={t.body} />
+      </Pressable>
+    </View>
+  );
+}
+
+export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
+  const t = useTheme();
+  return <TextInput accessibilityLabel={label} placeholderTextColor={t.muted} {...props} style={[styles.field, { color: t.text, backgroundColor: t.inset, borderColor: t.line }, props.multiline && { minHeight: 100, height: undefined, paddingVertical: 12, textAlignVertical: 'top' }, style]} />;
+}
+
+/** A row that opens another screen. */
+export function LinkRow({ icon, title, detail, onPress }: { icon?: IconName; title: string; detail?: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: pressed ? 0.7 : 1 })}>
+      {icon && <Icon name={icon} size={20} color={t.accent} />}
+      <View style={{ flex: 1 }}>
+        <T v="strong">{title}</T>
+        {detail && <T v="small" tone="muted">{detail}</T>}
+      </View>
+      <Icon name="chevron" size={18} color={t.muted} />
+    </Pressable>
+  );
+}
+
 /**
  * Page scaffold. `tab` screens have no header, so they clear the status bar themselves. Left and
  * right insets matter on iPhone Duo, where the system bars can sit on the side of the screen.
@@ -162,6 +221,10 @@ const styles = StyleSheet.create({
   chip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
   segmented: { flexDirection: 'row', gap: 4, borderRadius: 16, borderWidth: 1, padding: 4 },
   segment: { flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  pick: { minHeight: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1 },
+  stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  field: { height: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontFamily: FONT.body, fontSize: 16 },
   page: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: 32, gap: 16 },
   footer: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

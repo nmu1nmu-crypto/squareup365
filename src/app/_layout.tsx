@@ -8,8 +8,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { useStore } from '@/lib/store';
+import { useHealthSync } from '@/lib/health-sync';
+import { useRestAlert } from '@/lib/rest-alert';
 import { useAutoSync } from '@/lib/sync';
 import { FONT, useTheme } from '@/lib/theme';
+import { TRAINER_NAME } from '@/lib/trainer';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -19,6 +22,8 @@ export default function RootLayout() {
   const onboarded = useStore((s) => s.profile !== null);
   const t = useTheme();
   useAutoSync();
+  useRestAlert();
+  useHealthSync();
 
   const ready = hydrated && (fonts || !!fontError);
   useEffect(() => {
@@ -40,7 +45,19 @@ export default function RootLayout() {
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
           <Stack.Screen name="history/index" options={{ title: 'All workouts' }} />
           <Stack.Screen name="history/[id]" options={{ title: 'Workout' }} />
-          <Stack.Screen name="coach" options={{ title: 'Coach' }} />
+          <Stack.Screen name="coach" options={{ title: 'Training notes' }} />
+          <Stack.Screen name="trainer" options={{ title: TRAINER_NAME }} />
+          <Stack.Screen name="plan" options={{ title: 'Plan your week' }} />
+          <Stack.Screen name="new-routine" options={{ title: 'New workout' }} />
+          <Stack.Screen name="routine/[id]" options={{ title: 'Routine' }} />
+          <Stack.Screen name="ready/[id]" options={{ title: '' }} />
+          <Stack.Screen name="shared" options={{ title: 'Shared routine' }} />
+          <Stack.Screen name="custom-exercise" options={{ title: 'New exercise' }} />
+          <Stack.Screen name="equipment" options={{ title: 'Your equipment' }} />
+          <Stack.Screen name="goals" options={{ title: 'Goals and awards' }} />
+          <Stack.Screen name="measures" options={{ title: 'Body measures' }} />
+          <Stack.Screen name="week" options={{ title: 'Weekly summary' }} />
+          <Stack.Screen name="legal" options={{ title: 'Privacy and terms' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="premium" options={{ title: 'Premium', presentation: 'modal' }} />
           <Stack.Screen name="add-exercise" options={{ title: 'Add exercise', presentation: 'modal' }} />

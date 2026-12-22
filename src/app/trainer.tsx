@@ -1,0 +1,144 @@
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { BodyMap } from '@/components/body-map';
+import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, T } from '@/components/ui';
+import { BODY_PART_LABEL, BODY_PARTS, getExercise, type BodyPart } from '@/data/exercises';
+import { loadLabel, plural } from '@/lib/format';
+import { toExercise } from '@/lib/library';
+import { PLACES } from '@/lib/options';
+import { useStore } from '@/lib/store';
+import { useTheme } from '@/lib/theme';
+import { buildSession, overdue, PRESETS, readRequest, recentSets, TRAINER_NAME, type Energy } from '@/lib/trainer';
+import { suggest } from '@/lib/training';
+
+const MINUTES = [15, 30, 45, 60];
+const ENERGY: { value: Energy; label: string }[] = [
+  { value: 'low', label: 'Tired' },
+  { value: 'normal', label: 'Fine' },
+  { value: 'high', label: 'Fresh' },
+];
+const PART_OPTIONS = BODY_PARTS.map((value) => ({ value, label: BODY_PART_LABEL[value] }));
+
+/** Four questions, one session: which muscles, how long, how fresh, and where. */
+export default function Trainer() {
+  const t = useTheme();
+  const profile = useStore((s) => s.profile)!;
+  const workouts = useStore((s) => s.workouts);
+  const custom = useStore((s) => s.customExercises);
+  const active = useStore((s) => s.active);
+  const { start, createRoutine, updateProfile } = useStore.getState();
+  const due = useMemo(() => overdue(workouts), [workouts]);
+  const hasHistory = workouts.some((w) => w.finishedAt && !w.deletedAt);
+  const [parts, setParts] = useState<BodyPart[]>(hasHistory ? due : PRESETS[0].parts);
+  const [minutes, setMinutes] = useState(30);
+  const [energy, setEnergy] = useState<Energy>('normal');
+
+  const [words, setWords] = useState('');
+  const [heard, setHeard] = useState<string | null>(null);
+
+  const listen = () => {
+    const r = readRequest(words);
+    if (r.parts) setParts(r.parts);
+    if (r.minutes) setMinutes(r.minutes);
+    if (r.energy) setEnergy(r.energy);
+    if (r.place) updateProfile({ place: r.place });
+    const got = [
+      r.parts?.map((p) => BODY_PART_LABEL[p].toLowerCase()).join(', '),
+      r.minutes && `${r.minutes} minutes`,
+      r.energy && `feeling ${ENERGY.find((e) => e.value === r.energy)!.label.toLowerCase()}`,
+      r.place && { gym: 'at the gym', home: 'at home', travel: 'travelling' }[r.place],
+    ].filter(Boolean);
+    setHeard(got.length ? `Got it: ${got.join(', ')}.` : 'I didn’t catch a muscle, a time or how you feel. Try “30 minutes, chest and back”.');
+    if (got.length) setWords('');
+  };
+
+  const own = useMemo(() => custom.filter((c) => !c.deletedAt).map(toExercise), [custom]);
+  const session = useMemo(() => (parts.length ? buildSession({ parts, minutes, energy }, profile, workouts, own) : null), [parts, minutes, energy, profile, workouts, own]);
+  const recent = useMemo(() => recentSets(workouts), [workouts]);
+  const toggle = (p: BodyPart) => setParts((now) => (now.includes(p) ? now.filter((x) => x !== p) : [...now, p]));
+
+  const presets = [...(hasHistory ? [{ label: 'What’s due', parts: due }] : []), ...PRESETS];
+  const same = (a: BodyPart[], b: BodyPart[]) => a.length === b.length && a.every((p) => b.includes(p));
+
+  return (
+    <Screen
+      footer={
+        <Row>
+          <Button kind="quiet" label="Save" disabled={!session} style={{ flex: 1 }} onPress={() => session && router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: session.title, items: session.items, restSeconds: session.restSeconds }) } })} />
+          <Button
+            icon="play"
+            label={active ? 'Finish your current workout first' : 'Start'}
+            disabled={!session || !!active}
+            style={{ flex: 2 }}
+            onPress={() => {
+              if (!session) return;
+              // Marked as a routine so it doesn't move the weekly plan on.
+              start({ ...session, routineId: 'trainer' });
+              router.dismissTo('/workout');
+            }}
+          />
+        </Row>
+      }>
+      <View style={{ gap: 4 }}>
+        <T v="title" header>What are we working on?</T>
+        <T>Tap the muscles. {TRAINER_NAME} fits the rest around your time, energy and equipment.</T>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Field label="Say what you want" placeholder="Or say it: 20 minutes, legs, tired" value={words} onChangeText={setWords} onSubmitEditing={listen} returnKeyType="go" maxLength={200} style={{ flex: 1, minWidth: 0 }} />
+        <Button label="Go" disabled={!words.trim()} onPress={listen} style={{ minHeight: 50 }} />
+      </View>
+      {heard && <T v="small" tone="soft">{heard}</T>}
+      <Columns>
+        <>
+          <Card style={{ backgroundColor: '#000' }}>
+            <BodyMap levels={Object.fromEntries(parts.map((p) => [p, 1]))} onToggle={toggle} height={330} />
+          </Card>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {presets.map((p) => <Button key={p.label} kind={same(p.parts, parts) ? 'primary' : 'quiet'} label={p.label} onPress={() => setParts(p.parts)} style={{ minHeight: 44, paddingHorizontal: 14 }} />)}
+          </View>
+          <Picks label="Muscles" options={PART_OPTIONS} chosen={parts} onToggle={toggle} />
+        </>
+        <>
+          <T v="strong">How long have you got?</T>
+          <Segmented label="Time" options={[...new Set([...MINUTES, minutes])].sort((a, b) => a - b).map((value) => ({ value, label: `${value} min` }))} value={minutes} onChange={setMinutes} />
+          <T v="strong">How do you feel?</T>
+          <Segmented label="Energy" options={ENERGY} value={energy} onChange={setEnergy} />
+          <T v="strong">Where are you?</T>
+          <Segmented label="Place" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
+          <Card>
+            {session ? (
+              <>
+                <Row style={{ alignItems: 'baseline' }}>
+                  <T v="heading" header style={{ flex: 1 }}>{session.title}</T>
+                  <T v="small" tone="muted">about {session.minutes} min</T>
+                </Row>
+                <T v="small">{session.note}</T>
+                {session.items.map((i) => {
+                  const ex = getExercise(i.exerciseId)!;
+                  const s = suggest(ex, i.reps, workouts, profile);
+                  return (
+                    <View key={i.exerciseId} style={[styles.line, { borderColor: t.line }]}>
+                      <T v="strong">{ex.name}</T>
+                      <T v="small">{i.sets} × {s.reps} · {loadLabel(ex, s.kg, profile.unit)}</T>
+                      <T v="small" tone="muted">{session.why[i.exerciseId]}</T>
+                    </View>
+                  );
+                })}
+              </>
+            ) : (
+              <T>{parts.length ? 'Nothing in the library works these muscles with your equipment here. Pick another muscle or change your equipment.' : 'Pick at least one muscle.'}</T>
+            )}
+          </Card>
+          {hasHistory && <T v="small" tone="muted">Last two weeks: {BODY_PARTS.map((p) => `${BODY_PART_LABEL[p].toLowerCase()} ${plural(Math.round(recent[p]), 'set')}`).join(', ')}.</T>}
+          <Card style={{ paddingVertical: 6 }}>
+            <LinkRow icon="exercises" title="Change your equipment" onPress={() => router.push('/equipment')} />
+            <LinkRow icon="spark" title="Notes on your training" onPress={() => router.push('/coach')} />
+          </Card>
+        </>
+      </Columns>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({ line: { borderTopWidth: 1, paddingTop: 12, gap: 2 } });

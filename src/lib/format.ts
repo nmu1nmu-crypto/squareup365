@@ -34,6 +34,9 @@ export function clock(ms: number): string {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
+/** "42 kg est. 1RM" or "18 reps" */
+export const bestLabel = (b: { kind: 'max' | 'reps'; value: number }, unit: Unit) => (b.kind === 'reps' ? `${b.value} reps` : `${weight(b.value, unit)} est. 1RM`);
+
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

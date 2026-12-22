@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { BodyMap } from '@/components/body-map';
+import { BarChart } from '@/components/charts';
 import { WorkoutRow } from '@/components/workout-row';
-import { Bar, Button, Card, Columns, IconButton, Row, Screen, T } from '@/components/ui';
+import { Bar, Button, Card, Columns, IconButton, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, getExercise } from '@/data/exercises';
-import { MONTHS, plural, volume, weight } from '@/lib/format';
+import { MONTHS, plural, shortDate, volume, weight } from '@/lib/format';
+import { monthBuckets, weekBuckets } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { finished, monthStats } from '@/lib/training';
@@ -15,6 +18,9 @@ export default function Stats() {
   const workouts = useStore((s) => s.workouts);
   const today = new Date();
   const [offset, setOffset] = useState(0);
+  const [range, setRange] = useState<'weeks' | 'months'>('weeks');
+  const [measure, setMeasure] = useState<'volume' | 'minutes' | 'count'>('volume');
+  const buckets = range === 'weeks' ? weekBuckets(workouts) : monthBuckets(workouts);
   const shown = new Date(today.getFullYear(), today.getMonth() - offset, 1);
   const s = monthStats(workouts, shown.getFullYear(), shown.getMonth());
   const previous = MONTHS[(shown.getMonth() + 11) % 12];
@@ -69,6 +75,11 @@ export default function Stats() {
         <>
           <Card>
             <T v="strong">Muscles trained most</T>
+            {s.parts.length > 0 && (
+              <View style={{ backgroundColor: '#000', borderRadius: 14, paddingVertical: 8 }}>
+                <BodyMap levels={Object.fromEntries(s.parts.map((p) => [p.part, p.sets / top]))} height={250} />
+              </View>
+            )}
             {s.parts.length === 0 && <T v="small" tone="muted">Finish a workout to see your balance here.</T>}
             {s.parts.map((p) => (
               <View key={p.part} style={{ gap: 5 }}>
@@ -80,6 +91,26 @@ export default function Stats() {
               </View>
             ))}
             {s.parts.length > 0 && <T v="small" tone="muted">Helper muscles count as half a set.</T>}
+          </Card>
+          <Card>
+            <T v="strong">Over time</T>
+            <Segmented label="Range" value={range} onChange={setRange} options={[{ value: 'weeks', label: '12 weeks' }, { value: 'months', label: '12 months' }]} />
+            <Segmented label="Measure" value={measure} onChange={setMeasure} options={[{ value: 'volume', label: 'Volume' }, { value: 'minutes', label: 'Time' }, { value: 'count', label: 'Workouts' }]} />
+            <BarChart
+              key={range}
+              label="Training over time"
+              bars={buckets.map((b) => ({ key: b.from, value: b[measure], short: range === 'weeks' ? shortDate(b.from).slice(4) : MONTHS[new Date(b.from).getMonth()].slice(0, 3) }))}
+              summary={(i) => {
+                const b = buckets[i];
+                const when = range === 'weeks' ? `Week of ${shortDate(b.from).slice(4)}` : MONTHS[new Date(b.from).getMonth()];
+                return `${when}: ${measure === 'volume' ? volume(b.volume, unit) : measure === 'minutes' ? plural(b.minutes, 'minute') : plural(b.count, 'workout')}`;
+              }}
+            />
+          </Card>
+          <Card style={{ paddingVertical: 6, gap: 4 }}>
+            <LinkRow icon="stats" title="Weekly summary" onPress={() => router.push('/week')} />
+            <LinkRow icon="ruler" title="Body measures" detail="Weight, waist and body fat" onPress={() => router.push('/measures')} />
+            <LinkRow icon="trophy" title="Goals and awards" onPress={() => router.push('/goals')} />
           </Card>
           {recent.length > 0 && (
             <Card style={{ gap: 6 }}>

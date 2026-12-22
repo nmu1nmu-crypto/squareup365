@@ -3,10 +3,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { SetTable } from '@/components/set-table';
 import { Button, Card, Confirm, Row, Screen, T } from '@/components/ui';
+import { Icon } from '@/components/icon';
 import { getExercise } from '@/data/exercises';
-import { clock, longDate, plural, volume } from '@/lib/format';
+import { bestLabel, clock, longDate, plural, volume } from '@/lib/format';
 import { useLayout } from '@/lib/hooks';
+import { earnedIn } from '@/lib/progress';
+import { goalsOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
+import { useTheme } from '@/lib/theme';
 import { workoutVolume } from '@/lib/training';
 
 /** Summary after finishing, and the editor for past workouts. */
@@ -14,9 +18,13 @@ export default function WorkoutDetail() {
   const { id, done } = useLocalSearchParams<{ id: string; done?: string }>();
   const { two } = useLayout();
   const workout = useStore((s) => s.workouts.find((w) => w.id === id && !w.deletedAt));
-  const unit = useStore((s) => s.profile!.unit);
+  const t = useTheme();
+  const workouts = useStore((s) => s.workouts);
+  const profile = useStore((s) => s.profile)!;
+  const { unit } = profile;
   const [asking, setAsking] = useState(false);
   if (!workout) return <Redirect href="/stats" />;
+  const earned = earnedIn(workout, workouts, goalsOf(profile).week);
   const sets = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 
   return (
@@ -30,6 +38,25 @@ export default function WorkoutDetail() {
         <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Volume</T><T v="number">{volume(workoutVolume(workout), unit)}</T></Card>
         <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Logged</T><T v="number">{plural(sets, 'set')}</T></Card>
       </Row>
+      {earned.awards.length + earned.bests.length > 0 && (
+        <Card tinted>
+          {earned.awards.map((a) => (
+            <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Icon name="trophy" size={24} color={t.accent} />
+              <View style={{ flex: 1 }}>
+                <T v="strong">{a.title}</T>
+                <T v="small">{a.detail}</T>
+              </View>
+            </View>
+          ))}
+          {earned.bests.map((b) => (
+            <Row key={b.exerciseId}>
+              <T style={{ flex: 1 }}>New best: {getExercise(b.exerciseId)?.name}</T>
+              <T v="strong">{bestLabel(b, unit)}</T>
+            </Row>
+          ))}
+        </Card>
+      )}
       <T v="small" tone="muted">Something wrong? Edit any set below and your stats update.</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -8 }}>
         {workout.exercises.map((e, i) => {

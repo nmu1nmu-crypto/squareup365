@@ -1,13 +1,14 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { getExercise } from '@/data/exercises';
+import { getExercise, setCustomExercises } from '@/data/exercises';
+import { toExercise } from './library';
 import type { Entitlement } from './premium';
+import { DEFAULT_REST } from './setup';
+import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
-import { buildPlan, makeSets, newId, nextSession, planKey, startWorkout, suggest, targetReps } from './training';
-import type { Plan, PlanSession, Profile, SetEntry, Workout } from './types';
-
-export const REST_SECONDS = 90;
+import { buildPlan, makeSets, newId, nextSession, planKey, startWorkout, suggest, targetReps, type Session } from './training';
+import type { CustomExercise, Measure, Plan, PlanItem, Profile, Routine, SetEntry, Workout } from './types';
 
 type State = {
   hydrated: boolean;
@@ -17,6 +18,11 @@ type State = {
   active: Workout | null;
   restEndsAt: number | null;
   workouts: Workout[];
+  routines: Routine[];
+  customExercises: CustomExercise[];
+  measures: Measure[];
+  /** Apple Health is connected on this device. */
+  health: boolean;
   entitlement: Entitlement;
   /** The account the local data belongs to. Data is never uploaded to a different account. */
   ownerId: string | null;
@@ -24,6 +30,7 @@ type State = {
   lastSyncedAt: number;
   /** Newest server row already pulled. */
   pullCursor: string | null;
+  recordCursor: string | null;
   /** The user agreed to send training data to the AI coach. */
   coachConsent: boolean;
 };
@@ -33,7 +40,7 @@ type Actions = {
   completeOnboarding(p: Omit<Profile, 'updatedAt'>): void;
   updateProfile(p: Partial<Omit<Profile, 'updatedAt'>>): void;
   setPlan(p: Plan): void;
-  start(session?: PlanSession): void;
+  start(session?: Session): void;
   addExercise(exerciseId: string): void;
   removeExercise(index: number): void;
   finish(): Workout | null;
@@ -45,6 +52,21 @@ type Actions = {
   addSet(workoutId: string | null, exercise: number): void;
   removeSet(workoutId: string | null, exercise: number): void;
   deleteWorkout(id: string): void;
+  /** Saves a new routine and returns its id. */
+  createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): string;
+  updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): void;
+  deleteRoutine(id: string): void;
+  addToRoutine(id: string, exerciseId: string): void;
+  /** Saves someone else's routine, along with any exercises they made for it. */
+  importRoutine(shared: Shared): string;
+  /** Creates or updates one of the user's own exercises and returns its id. */
+  saveExercise(e: Omit<CustomExercise, 'id' | 'updatedAt'> & { id?: string }): string;
+  deleteExercise(id: string): void;
+  addMeasure(m: Pick<Measure, 'at' | 'kg' | 'waistCm' | 'bodyFat'>): void;
+  deleteMeasure(id: string): void;
+  /** Adds weights read from Apple Health, skipping ones already here. */
+  importWeights(list: { id: string; at: number; kg: number }[]): void;
+  setHealth(on: boolean): void;
   reset(): void;
 };
 
@@ -55,12 +77,25 @@ const initial: Omit<State, 'hydrated'> = {
   active: null,
   restEndsAt: null,
   workouts: [],
+  routines: [],
+  customExercises: [],
+  measures: [],
+  health: false,
   entitlement: 'free',
   ownerId: null,
   lastSyncedAt: 0,
   pullCursor: null,
+  recordCursor: null,
   coachConsent: false,
 };
+
+/** Keeps exercise lookups in step with the user's own exercises. Subscribed before any screen, so screens always see the new list. */
+let known: CustomExercise[] | null = null;
+function publishExercises({ customExercises }: { customExercises: CustomExercise[] }) {
+  if (customExercises === known) return;
+  known = customExercises;
+  setCustomExercises(customExercises.map(toExercise));
+}
 
 export const useStore = create<State & Actions>()(
   persist(
@@ -72,6 +107,8 @@ export const useStore = create<State & Actions>()(
       };
       const editSets = (workoutId: string | null, exercise: number, fn: (sets: SetEntry[]) => SetEntry[]) =>
         edit(workoutId, (w) => ({ ...w, exercises: w.exercises.map((e, i) => (i === exercise ? { ...e, sets: fn(e.sets) } : e)) }));
+
+      const patch = <X extends Routine | CustomExercise | Measure>(list: X[], id: string, change: Partial<X>): X[] => list.map((x) => (x.id === id ? { ...x, ...change, updatedAt: Date.now() } : x));
 
       return {
         ...initial,
@@ -91,13 +128,13 @@ export const useStore = create<State & Actions>()(
         start: (session) => {
           const { active, plan, profile, workouts } = get();
           if (active || !profile || !plan) return;
-          set({ active: startWorkout(session ?? nextSession(plan, workouts).session, profile.place, workouts), restEndsAt: null });
+          set({ active: startWorkout(session ?? nextSession(plan, workouts).session, profile, workouts), restEndsAt: null });
         },
         addExercise: (exerciseId) => {
           const ex = getExercise(exerciseId);
           const { profile, workouts } = get();
           if (!ex || !profile) return;
-          const s = suggest(ex, targetReps(ex, profile.goal), workouts, get().active?.place ?? profile.place);
+          const s = suggest(ex, targetReps(ex, profile.goal), workouts, { ...profile, place: get().active?.place ?? profile.place });
           edit(null, (w) => ({ ...w, exercises: [...w.exercises, { exerciseId, targetReps: s.reps, sets: makeSets(3, s.kg, s.reps) }] }));
         },
         removeExercise: (index) => edit(null, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== index) })),
@@ -113,7 +150,7 @@ export const useStore = create<State & Actions>()(
           return done;
         },
         discard: () => set({ active: null, restEndsAt: null }),
-        startRest: () => set({ restEndsAt: Date.now() + REST_SECONDS * 1000 }),
+        startRest: () => set((s) => ({ restEndsAt: Date.now() + (s.active?.restSeconds ?? s.profile?.restSeconds ?? DEFAULT_REST) * 1000 })),
         setRest: (restEndsAt) => set({ restEndsAt }),
         editSet: (id, exercise, index, change) => editSets(id, exercise, (sets) => sets.map((s, i) => (i === index ? { ...s, ...change } : s))),
         addSet: (id, exercise) =>
@@ -123,6 +160,51 @@ export const useStore = create<State & Actions>()(
           }),
         removeSet: (id, exercise) => editSets(id, exercise, (sets) => (sets.length > 1 ? sets.slice(0, -1) : sets)),
         deleteWorkout: (id) => edit(id, (w) => ({ ...w, deletedAt: Date.now() })),
+        createRoutine: (from) => {
+          const routine: Routine = { id: newId(), title: '', items: [], restSeconds: get().profile?.restSeconds ?? DEFAULT_REST, ...from, updatedAt: Date.now() };
+          set((s) => ({ routines: [routine, ...s.routines] }));
+          return routine.id;
+        },
+        updateRoutine: (id, change) => set((s) => ({ routines: patch<Routine>(s.routines, id, change) })),
+        deleteRoutine: (id) => set((s) => ({ routines: patch(s.routines, id, { deletedAt: Date.now() }) })),
+        addToRoutine: (id, exerciseId) => {
+          const ex = getExercise(exerciseId);
+          const routine = get().routines.find((r) => r.id === id);
+          if (!ex || !routine) return;
+          const item: PlanItem = { exerciseId, sets: 3, reps: targetReps(ex, get().profile?.goal ?? 'muscle') };
+          get().updateRoutine(id, { items: [...routine.items, item] });
+        },
+        importRoutine: ({ title, items, restSeconds, custom }) => {
+          // Copies get new ids, because two accounts can't share one record.
+          const ids = new Map(custom.map((c) => [c.id, newId()]));
+          const now = Date.now();
+          set((s) => ({ customExercises: [...custom.map((c) => ({ ...c, id: ids.get(c.id)!, updatedAt: now })), ...s.customExercises] }));
+          return get().createRoutine({ title, restSeconds, items: items.map((i) => ({ ...i, exerciseId: ids.get(i.exerciseId) ?? i.exerciseId })) });
+        },
+        saveExercise: ({ id, ...e }) => {
+          if (id) {
+            set((s) => ({ customExercises: patch(s.customExercises, id, e) }));
+            return id;
+          }
+          const made: CustomExercise = { ...e, id: newId(), updatedAt: Date.now() };
+          set((s) => ({ customExercises: [made, ...s.customExercises] }));
+          return made.id;
+        },
+        // Past workouts still need its name, so it is only hidden from lists and taken out of routines.
+        deleteExercise: (id) =>
+          set((s) => ({
+            customExercises: patch(s.customExercises, id, { deletedAt: Date.now() }),
+            routines: s.routines.map((r) => (r.items.some((i) => i.exerciseId === id) ? { ...r, items: r.items.filter((i) => i.exerciseId !== id), updatedAt: Date.now() } : r)),
+          })),
+        addMeasure: (m) => set((s) => ({ measures: [...s.measures, { ...m, id: newId(), updatedAt: Date.now() }] })),
+        deleteMeasure: (id) => set((s) => ({ measures: patch(s.measures, id, { deletedAt: Date.now() }) })),
+        importWeights: (list) =>
+          set((s) => {
+            const have = new Set(s.measures.map((m) => m.id));
+            const fresh = list.filter((x) => !have.has(x.id)).map((x) => ({ ...x, fromHealth: true, updatedAt: Date.now() }));
+            return fresh.length ? { measures: [...s.measures, ...fresh] } : s;
+          }),
+        setHealth: (health) => set({ health }),
         reset: () => set({ ...initial }),
       };
     },
@@ -147,3 +229,6 @@ export const useStore = create<State & Actions>()(
     },
   ),
 );
+
+useStore.subscribe(publishExercises);
+publishExercises(useStore.getState());

@@ -1,0 +1,180 @@
+import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type BodyPart, type Exercise } from '@/data/exercises';
+import { fits, unloaded, DEFAULT_REST } from './setup';
+import { estimateMinutes, finished, historyFor, targetReps } from './training';
+import type { PlanItem, Profile, Workout } from './types';
+
+/** The name people see for the built-in trainer. */
+export const TRAINER_NAME = 'GymPal';
+
+export type Energy = 'low' | 'normal' | 'high';
+export type TrainerRequest = { parts: BodyPart[]; minutes: number; energy: Energy };
+export type TrainerSession = { title: string; items: PlanItem[]; restSeconds: number; minutes: number; why: Record<string, string>; note: string };
+
+const DAY = 86_400_000;
+const UPPER: BodyPart[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps'];
+const LOWER: BodyPart[] = ['quads', 'glutes'];
+export const PRESETS: { label: string; parts: BodyPart[] }[] = [
+  { label: 'Full body', parts: ['quads', 'chest', 'back', 'glutes', 'shoulders', 'core'] },
+  { label: 'Upper', parts: UPPER },
+  { label: 'Lower', parts: [...LOWER, 'core'] },
+];
+
+/** Sets per body part over the last two weeks. Helpers count for half, as in Stats. */
+export function recentSets(workouts: Workout[], now = Date.now(), days = 14): Record<BodyPart, number> {
+  const sets = Object.fromEntries(BODY_PARTS.map((p) => [p, 0])) as Record<BodyPart, number>;
+  for (const w of finished(workouts)) {
+    if (w.finishedAt! < now - days * DAY) break;
+    for (const e of w.exercises) {
+      const ex = getExercise(e.exerciseId);
+      const done = e.sets.filter((s) => s.done).length;
+      if (!ex || !done) continue;
+      for (const part of new Set(ex.muscles.map((m) => m.part))) sets[part] += done * (part === ex.bodyPart ? 1 : 0.5);
+    }
+  }
+  return sets;
+}
+
+/** The three body parts trained least, skipping any you worked in the last two days so they can recover. */
+export function overdue(workouts: Workout[], now = Date.now()): BodyPart[] {
+  const sets = recentSets(workouts, now);
+  const tired = recentSets(workouts, now, 2);
+  const rested = BODY_PARTS.filter((p) => tired[p] < 3);
+  return [...(rested.length >= 3 ? rested : BODY_PARTS)].sort((a, b) => sets[a] - sets[b]).slice(0, 3);
+}
+
+/** How hard a list of exercises works each body part, from 0 to 1. Drives the body map. */
+export function partLevels(items: PlanItem[]): Partial<Record<BodyPart, number>> {
+  const weight = { main: 1, strong: 0.6, light: 0.3 };
+  const load = new Map<BodyPart, number>();
+  for (const i of items) {
+    const share = new Map<BodyPart, number>();
+    for (const m of getExercise(i.exerciseId)?.muscles ?? []) share.set(m.part, Math.max(share.get(m.part) ?? 0, weight[m.effort]));
+    for (const [part, w] of share) load.set(part, (load.get(part) ?? 0) + w * i.sets);
+  }
+  const top = Math.max(1, ...load.values());
+  return Object.fromEntries([...load].map(([part, v]) => [part, v / top]));
+}
+
+/**
+ * Builds one session for today. Plain rules, so it is instant, free and works offline:
+ *  - the body parts you've trained least come first
+ *  - within a body part, the exercise you've left longest comes first
+ *  - only exercises your equipment allows, and only as many sets as the time allows
+ * Weights come later, from the same progression rules as every other workout.
+ */
+export function buildSession(req: TrainerRequest, profile: Profile, workouts: Workout[], own: Exercise[] = [], now = Date.now()): TrainerSession | null {
+  const recent = recentSets(workouts, now);
+  const parts = [...new Set(req.parts)].sort((a, b) => recent[a] - recent[b]);
+  const newcomer = profile.experience === 'new';
+  const pools = parts.map((part) => {
+    const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && fits(e, profile));
+    const last = (e: Exercise) => historyFor(e.id, workouts)[0]?.at ?? 0;
+    return pool.sort((a, b) => (newcomer ? Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner') : 0) || last(a) - last(b));
+  });
+  if (!pools.some((p) => p.length)) return null;
+
+  const restSeconds = Math.max(45, (profile.restSeconds ?? DEFAULT_REST) + (req.energy === 'low' ? 15 : 0));
+  const minSets = req.energy === 'low' ? 2 : req.minutes <= 20 ? 2 : 3;
+  const maxSets = req.energy === 'low' ? 2 : req.energy === 'high' && !newcomer ? 5 : 4;
+  const budget = req.minutes * 60;
+  const cost = (sets: number) => sets * (40 + restSeconds) + 60;
+  const items: PlanItem[] = [];
+  const why: Record<string, string> = {};
+  let used = 0;
+  // One exercise per body part, then a second round if there is still time.
+  for (let round = 0; round < 3; round++) {
+    pools.forEach((pool, i) => {
+      const ex = pool[round];
+      if (!ex || (items.length && used + cost(minSets) > budget)) return;
+      items.push({ exerciseId: ex.id, sets: minSets, reps: unloaded(ex, profile) ? Math.max(10, targetReps(ex, profile.goal)) : targetReps(ex, profile.goal) });
+      used += cost(minSets);
+      why[ex.id] = reason(ex, parts[i], items.length === 1 && parts.length > 1, recent[parts[i]], workouts, now);
+    });
+  }
+  // Spend what is left on extra sets, hardest-hit body parts last.
+  for (let added = true; added; ) {
+    added = false;
+    for (const item of items) {
+      if (item.sets < maxSets && used + 40 + restSeconds <= budget) {
+        item.sets++;
+        used += 40 + restSeconds;
+        added = true;
+      }
+    }
+  }
+  return { title: titleFor(parts), items, restSeconds, minutes: estimateMinutes(items, restSeconds), why, note: NOTES[req.energy] };
+}
+
+const NOTES: Record<Energy, string> = {
+  low: 'Fewer sets and a little more rest. Stop each set with 3 good reps left.',
+  normal: 'Stop each set with about 2 good reps left.',
+  high: 'Extra sets where the time allows. Keep 1 good rep in reserve.',
+};
+
+function reason(ex: Exercise, part: BodyPart, first: boolean, sets: number, workouts: Workout[], now: number): string {
+  const label = BODY_PART_LABEL[part];
+  const at = historyFor(ex.id, workouts)[0]?.at;
+  const days = at ? Math.floor((now - at) / DAY) : null;
+  if (first && workouts.length) return sets ? `First up: ${label} got the least work of these in the last two weeks.` : `First up: no ${label.toLowerCase()} work in the last two weeks.`;
+  if (days === null) return `Works your ${label.toLowerCase()}, and it’s new to you.`;
+  return days >= 7 ? `You last did this ${days} days ago.` : `Works your ${label.toLowerCase()} with what you have here.`;
+}
+
+function titleFor(parts: BodyPart[]): string {
+  const has = (list: BodyPart[]) => list.some((p) => parts.includes(p));
+  if (parts.length <= 2) return parts.map((p) => BODY_PART_LABEL[p]).join(' and ').replace('Glutes & hamstrings and ', 'Glutes and ').replace(' and Glutes & hamstrings', ' and glutes');
+  if (has(UPPER) && has(LOWER)) return ['chest', 'back'].every((p) => parts.includes(p as BodyPart)) ? 'Full body' : 'Mixed session';
+  return has(UPPER) ? 'Upper body' : 'Lower body';
+}
+
+// ---------------------------------------------------------------- "just say it"
+
+const WORDS: [RegExp, BodyPart[]][] = [
+  [/\b(full|whole|total)[ -]?body\b/, PRESETS[0].parts],
+  [/\bupper([ -]?body)?\b/, UPPER],
+  [/\blower([ -]?body)?\b/, [...LOWER, 'core']],
+  [/\bpush\b(?![ -]?ups?\b)/, ['chest', 'shoulders', 'triceps']],
+  [/\bpull\b(?![ -]?downs?\b)/, ['back', 'biceps']],
+  [/\blegs?\b/, LOWER],
+  [/\barms?\b/, ['biceps', 'triceps']],
+  [/\b(chest|pecs?)\b/, ['chest']],
+  [/\b(back|lats?)\b/, ['back']],
+  [/\b(shoulders?|delts?)\b/, ['shoulders']],
+  [/\bbiceps?\b/, ['biceps']],
+  [/\btriceps?\b/, ['triceps']],
+  [/\b(quads?|thighs?)\b/, ['quads']],
+  [/\b(glutes?|bum|butt|hamstrings?|hammies)\b/, ['glutes']],
+  [/\b(core|abs?|abdominals?|stomach)\b/, ['core']],
+];
+const NUMBERS: Record<string, number> = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty five': 45, 'forty-five': 45, sixty: 60 };
+
+/** Picks the four answers out of a typed or dictated sentence. Anything it can't find is left out. */
+export function readRequest(sentence: string): Partial<TrainerRequest> & { place?: Profile['place'] } {
+  // "Come back", "back home" and the like aren't about the back muscles.
+  const s = ` ${sentence.toLowerCase().replace(/\b(just|got|get|am|i'm|i’m|be|come|came) back\b|(?<!and |, |& )\bback (home|from)\b/g, ' $2 ')} `;
+  const out: ReturnType<typeof readRequest> = {};
+  // "no legs" or "not chest" takes that away again.
+  const said = (re: RegExp) => re.test(s);
+  const refused = (re: RegExp) => new RegExp(`\\b(no|not|skip|without|except|avoid)\\s+(my\\s+|any\\s+)?(${re.source.replace(/\\b/g, '')})\\b`).test(s);
+  const wanted = WORDS.filter(([re]) => said(re) && !refused(re)).flatMap(([, p]) => p);
+  const skipped = WORDS.filter(([re]) => refused(re)).flatMap(([, p]) => p);
+  const from = wanted.length ? wanted : skipped.length ? PRESETS[0].parts : [];
+  const parts = BODY_PARTS.filter((p) => from.includes(p) && !skipped.includes(p));
+  if (parts.length) out.parts = parts;
+
+  const digits = /(\d{1,3})\s*-?\s*(m|mins?|minutes?)\b/.exec(s);
+  const word = Object.keys(NUMBERS).filter((w) => new RegExp(`\\b${w}\\s+min`).test(s)).sort((a, b) => b.length - a.length)[0];
+  if (digits) out.minutes = Number(digits[1]);
+  else if (word) out.minutes = NUMBERS[word];
+  else if (/half (an )?hour/.test(s)) out.minutes = 30;
+  else if (/\b(an|1|one) hour\b/.test(s)) out.minutes = 60;
+  else if (/\b(quick|short)\b/.test(s)) out.minutes = 15;
+  if (out.minutes) out.minutes = Math.min(90, Math.max(10, out.minutes));
+
+  if (/\b(tired|knackered|exhausted|sore|low energy|slept badly|easy|light)\b/.test(s) && !/\bnot (tired|sore)\b/.test(s)) out.energy = 'low';
+  else if (/\b(fresh|great|energi[sz]ed|full of energy|strong|hard)\b/.test(s)) out.energy = 'high';
+  if (/\bgym\b/.test(s)) out.place = 'gym';
+  else if (/\b(hotel|travel(l?ing)?|away)\b/.test(s)) out.place = 'travel';
+  else if (/\b(home|house|garage)\b/.test(s)) out.place = 'home';
+  return out;
+}

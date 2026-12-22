@@ -1,4 +1,5 @@
 import { EXERCISES, getExercise, type BodyPart, type Exercise, type Place } from '@/data/exercises';
+import { experienceOf, fits, unloaded, weightsFor, type Setup } from './setup';
 import type { Goal, Plan, PlanItem, PlanSession, Profile, SetEntry, Workout, WorkoutExercise } from './types';
 
 export function newId(): string {
@@ -33,6 +34,13 @@ const SPLITS: Record<Profile['daysPerWeek'], Split[]> = {
     { title: 'Upper body B', parts: ['back', 'chest', 'shoulders', 'triceps', 'biceps'] },
     { title: 'Lower body B', parts: ['glutes', 'quads', 'glutes', 'core'] },
   ],
+  5: [
+    { title: 'Push', parts: ['chest', 'shoulders', 'chest', 'triceps'] },
+    { title: 'Pull', parts: ['back', 'biceps', 'back', 'core'] },
+    { title: 'Legs', parts: ['quads', 'glutes', 'quads', 'glutes'] },
+    { title: 'Upper body', parts: ['chest', 'back', 'shoulders', 'biceps', 'triceps'] },
+    { title: 'Lower body and core', parts: ['glutes', 'quads', 'core', 'core'] },
+  ],
 };
 
 export function targetReps(ex: Exercise, goal: Goal): number {
@@ -40,14 +48,27 @@ export function targetReps(ex: Exercise, goal: Goal): number {
   return ex.load === 'bodyweight' ? Math.max(10, DOSE[goal].reps) : DOSE[goal].reps;
 }
 
-export function planKey(p: Pick<Profile, 'goal' | 'daysPerWeek' | 'place'>): string {
-  return `${p.goal}/${p.daysPerWeek}/${p.place}`;
+type PlanInput = Pick<Profile, 'goal' | 'daysPerWeek'> & Setup;
+
+/** Changes when the plan would. Parts left at their defaults add nothing, so plans from the first version keep their key. */
+export function planKey(p: PlanInput): string {
+  const kit = p.equipment?.[p.place];
+  return [p.goal, p.daysPerWeek, p.place, ...(p.experience && p.experience !== 'some' ? [p.experience] : []), ...(kit ? [[...kit].sort().join('+')] : [])].join('/');
+}
+
+/** People new to training do one set fewer. Experienced ones do one more, except on heavy strength work. */
+function setsFor(p: PlanInput): number {
+  const level = experienceOf(p);
+  return DOSE[p.goal].sets + (level === 'new' ? -1 : level === 'experienced' && p.goal !== 'strength' ? 1 : 0);
 }
 
 /** Deterministic plan from plain rules. It works offline and is the fallback when the coach is unavailable. */
-export function buildPlan(p: Pick<Profile, 'goal' | 'daysPerWeek' | 'place'>, now = Date.now()): Plan {
+export function buildPlan(p: PlanInput, now = Date.now()): Plan {
   const used: Partial<Record<BodyPart, number>> = {};
-  const available = EXERCISES.filter((e) => e.places.includes(p.place));
+  const available = EXERCISES.filter((e) => fits(e, p));
+  // Easier movements come first for people new to training.
+  if (experienceOf(p) === 'new') available.sort((a, b) => Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner'));
+  const sets = setsFor(p);
   const sessions = SPLITS[p.daysPerWeek].map((split): PlanSession => {
     const items: PlanItem[] = [];
     for (const part of split.parts) {
@@ -57,7 +78,7 @@ export function buildPlan(p: Pick<Profile, 'goal' | 'daysPerWeek' | 'place'>, no
         const pick = pool[(used[part] ?? 0) % pool.length];
         used[part] = (used[part] ?? 0) + 1;
         if (!items.some((i) => i.exerciseId === pick.id)) {
-          items.push({ exerciseId: pick.id, sets: DOSE[p.goal].sets, reps: targetReps(pick, p.goal) });
+          items.push({ exerciseId: pick.id, sets, reps: targetReps(pick, p.goal) });
           break;
         }
       }
@@ -65,9 +86,9 @@ export function buildPlan(p: Pick<Profile, 'goal' | 'daysPerWeek' | 'place'>, no
     // With few exercises (travel), top up so no session is too short.
     for (const e of available) {
       if (items.length >= 4) break;
-      if (!items.some((i) => i.exerciseId === e.id)) items.push({ exerciseId: e.id, sets: DOSE[p.goal].sets, reps: targetReps(e, p.goal) });
+      if (!items.some((i) => i.exerciseId === e.id)) items.push({ exerciseId: e.id, sets, reps: targetReps(e, p.goal) });
     }
-    return { title: split.title, note: PLACE_NOTE[p.place], items };
+    return { title: split.title, note: p.equipment?.[p.place] ? 'Built around the equipment you picked.' : PLACE_NOTE[p.place], items };
   });
   return { source: 'rules', key: planKey(p), sessions, createdAt: now };
 }
@@ -82,7 +103,7 @@ const PLACE_NOTE: Record<Place, string> = {
  * Checks a plan written by the AI coach. Anything outside the library, the user's equipment or safe
  * volume is dropped or clamped; returns null when too little survives, so the caller keeps the rules plan.
  */
-export function validateCoachPlan(raw: unknown, p: Pick<Profile, 'goal' | 'daysPerWeek' | 'place'>, now = Date.now()): Plan | null {
+export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()): Plan | null {
   const sessions = (raw as { sessions?: unknown } | null)?.sessions;
   if (!Array.isArray(sessions) || sessions.length < p.daysPerWeek) return null;
   const clean: PlanSession[] = [];
@@ -91,7 +112,7 @@ export function validateCoachPlan(raw: unknown, p: Pick<Profile, 'goal' | 'daysP
     const items: PlanItem[] = [];
     for (const i of s.items) {
       const ex = getExercise(String(i?.exerciseId));
-      if (!ex || !ex.places.includes(p.place) || items.some((x) => x.exerciseId === ex.id)) continue;
+      if (!ex || !fits(ex, p) || items.some((x) => x.exerciseId === ex.id)) continue;
       if (!Number.isFinite(i.sets) || !Number.isFinite(i.reps)) continue;
       items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, 5), reps: clamp(Math.round(i.reps), 5, 20) });
       if (items.length === 7) break;
@@ -106,15 +127,15 @@ const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n
 
 /** Sessions run in order, whatever day you train, so a missed day never skips a workout. */
 export function nextSession(plan: Plan, workouts: Workout[]): { session: PlanSession; index: number } {
-  const doneSincePlan = finished(workouts).filter((w) => w.finishedAt! > plan.createdAt && plan.sessions.some((s) => s.title === w.title));
+  const doneSincePlan = finished(workouts).filter((w) => w.finishedAt! > plan.createdAt && !w.routineId && plan.sessions.some((s) => s.title === w.title));
   const last = doneSincePlan[0];
   const index = last ? (plan.sessions.findIndex((s) => s.title === last.title) + 1) % plan.sessions.length : 0;
   return { session: plan.sessions[index], index };
 }
 
-/** Rough length: 40 seconds a set plus 80 seconds rest, plus a minute to set up each exercise. */
-export function estimateMinutes(items: PlanItem[]): number {
-  const seconds = items.reduce((t, i) => t + i.sets * 120 + 60, 0);
+/** Rough length: 40 seconds a set plus the rest, plus a minute to set up each exercise. */
+export function estimateMinutes(items: PlanItem[], restSeconds = 80): number {
+  const seconds = items.reduce((t, i) => t + i.sets * (40 + restSeconds) + 60, 0);
   return Math.max(5, Math.round(seconds / 300) * 5);
 }
 
@@ -137,20 +158,29 @@ export type Suggestion = { kg: number; reps: number; reason: string; change: 'fi
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+const FIRST: Record<NonNullable<Profile['experience']>, number> = { new: 1, some: 1, experienced: 1.5 };
+/** With no heavier dumbbell, or a big jump to the next one, reps build up first. */
+const EXTRA_REPS = 4;
+const MAX_REPS = 20;
+
 /**
  * Next weight and reps, in plain code so it stays predictable:
  *  - every set hit the target at RPE 8 or below: go up one step
  *  - missed the target twice in a row at the same weight: drop 10%
  *  - anything else: repeat
+ * If you listed your dumbbells, it only ever picks one you have.
  */
-export function suggest(ex: Exercise, target: number, workouts: Workout[], place: Place = 'gym'): Suggestion {
-  // Travel sessions have no weights, so they never raise or lower what you lift at the gym or at home.
-  const travelling = place === 'travel';
-  const history = historyFor(ex.id, ex.load === 'bodyweight' ? workouts : workouts.filter((w) => (w.place === 'travel') === travelling));
-  if (travelling && ex.load !== 'bodyweight') return { kg: 0, reps: Math.max(target, 10), change: 'hold', reason: 'No weights while travelling. Slow the lowering phase to make it harder.' };
+export function suggest(ex: Exercise, target: number, workouts: Workout[], setup: Setup = { place: 'gym' }): Suggestion {
+  // Sessions without weights never raise or lower what you lift at the gym or at home.
+  const light = ex.load !== 'bodyweight' && unloaded(ex, setup);
+  if (light) return { kg: 0, reps: Math.max(target, 10), change: 'hold', reason: `No weights ${setup.place === 'travel' ? 'while travelling' : 'here'}. Slow the lowering phase to make it harder.` };
+  const history = historyFor(ex.id, ex.load === 'bodyweight' ? workouts : workouts.filter((w) => w.place !== 'travel'));
+  const rack = weightsFor(ex, setup);
+  /** The heaviest one you have that is no heavier than kg, or your lightest. */
+  const pick = (kg: number) => (rack && kg > 0 ? (rack.findLast((w) => w <= kg + 0.05) ?? rack[0]) : round(kg));
   if (!history.length) {
     return {
-      kg: ex.startKg,
+      kg: pick(Math.round((ex.startKg * FIRST[experienceOf(setup)]) / (ex.stepKg || 1)) * (ex.stepKg || 1)),
       reps: target,
       change: 'first',
       reason: ex.load === 'bodyweight' || ex.startKg === 0 ? 'First time. Stop each set with 2 or 3 good reps left.' : 'First time. Start light and change the weight if you have more than 3 reps left.',
@@ -162,7 +192,6 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], place
     const top = sets.filter((s) => s.kg === kg);
     return {
       kg,
-      minReps: Math.min(...top.map((s) => s.reps)),
       hit: e.sets.every((s) => s.done) && top.every((s) => s.reps >= e.targetReps),
       easy: top.every((s) => (s.rpe ?? 8) <= 8),
       target: e.targetReps,
@@ -172,22 +201,36 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], place
 
   if (ex.load === 'bodyweight') {
     const base = Math.max(target, last.target);
-    if (last.hit && last.easy && base < 20) return { kg: 0, reps: base + 1, change: 'up', reason: `You hit every set, so aim for ${base + 1} reps.` };
+    if (last.hit && last.easy && base < MAX_REPS) return { kg: 0, reps: base + 1, change: 'up', reason: `You hit every set, so aim for ${base + 1} reps.` };
     return { kg: 0, reps: base, change: 'hold', reason: last.hit ? 'Same again. Slow the lowering phase to make it harder.' : `Work up to ${base} reps on every set.` };
   }
+  const heavier = rack ? rack.find((w) => w > last.kg + 0.05) : round(last.kg + ex.stepKg);
+  const owned = !rack || rack.some((w) => Math.abs(w - last.kg) < 0.05);
+  // Reps already being built up at this weight. Only happens with a dumbbell list.
+  const building = rack && owned && last.target > target && last.target <= MAX_REPS ? last.target : target;
+  const bigJump = rack !== null && heavier !== undefined && last.kg > 0 && heavier - last.kg > Math.max(ex.stepKg, last.kg * 0.2) + 0.05;
   if (last.hit && last.easy && last.target >= target) {
-    return { kg: round(last.kg + ex.stepKg), reps: target, change: 'up', reason: 'You hit every set last time with reps to spare, so go up.' };
+    if (rack && owned) {
+      const limit = heavier === undefined ? MAX_REPS : target + EXTRA_REPS;
+      if ((heavier === undefined || bigJump) && last.target < limit) {
+        return { kg: last.kg, reps: last.target + 1, change: 'up', reason: heavier === undefined ? 'This is your heaviest dumbbell, so add a rep.' : 'Your next dumbbell is a big jump, so add a rep first.' };
+      }
+      if (heavier === undefined) return { kg: last.kg, reps: building, change: 'hold', reason: 'You’ve outgrown your heaviest dumbbell. Slow each rep down, or add a heavier one.' };
+    }
+    if (heavier !== undefined && (owned || !bigJump)) return { kg: heavier, reps: target, change: 'up', reason: 'You hit every set last time with reps to spare, so go up.' };
   }
   const prev = history[1] && read(history[1].entry);
   if (!last.hit && prev && !prev.hit && prev.kg === last.kg && last.kg > 0) {
-    const kg = Math.max(0, Math.min(last.kg - ex.stepKg, Math.floor((last.kg * 0.9) / ex.stepKg) * ex.stepKg));
-    return { kg: round(kg), reps: target, change: 'down', reason: 'You missed reps twice at this weight. Drop a little and build back up.' };
+    const step = ex.stepKg || 1;
+    const kg = Math.max(0, Math.min(last.kg - step, Math.floor((last.kg * 0.9) / step) * step));
+    return { kg: pick(kg), reps: target, change: 'down', reason: 'You missed reps twice at this weight. Drop a little and build back up.' };
   }
+  const kg = pick(last.kg);
   return {
-    kg: last.kg,
-    reps: target,
+    kg,
+    reps: building,
     change: 'hold',
-    reason: last.hit ? 'Last time was hard. Stay here until it feels easier.' : 'Stay at this weight until you hit every set.',
+    reason: kg !== last.kg ? 'This is the closest dumbbell you have here to last time’s weight.' : last.hit ? 'Last time was hard. Stay here until it feels easier.' : 'Stay at this weight until you hit every set.',
   };
 }
 
@@ -197,17 +240,23 @@ export function makeSets(count: number, kg: number, reps: number): SetEntry[] {
   return Array.from({ length: count }, () => ({ id: newId(), kg, reps, rpe: null, done: false }));
 }
 
-export function startWorkout(session: PlanSession, place: Place, workouts: Workout[], now = Date.now()): Workout {
+export type Session = Pick<PlanSession, 'title' | 'items'> & { routineId?: string; restSeconds?: number };
+
+export function startWorkout(session: Session, setup: Setup, workouts: Workout[], now = Date.now()): Workout {
   return {
     id: newId(),
     title: session.title,
-    place,
+    place: setup.place,
     startedAt: now,
     finishedAt: null,
     updatedAt: now,
-    exercises: session.items.map((i) => {
-      const s = suggest(getExercise(i.exerciseId)!, i.reps, workouts, place);
-      return { exerciseId: i.exerciseId, targetReps: s.reps, sets: makeSets(i.sets, s.kg, s.reps) };
+    ...(session.routineId && { routineId: session.routineId }),
+    ...(session.restSeconds && { restSeconds: session.restSeconds }),
+    exercises: session.items.flatMap((i) => {
+      const ex = getExercise(i.exerciseId);
+      if (!ex) return [];
+      const s = suggest(ex, i.reps, workouts, setup);
+      return [{ exerciseId: i.exerciseId, targetReps: s.reps, sets: makeSets(i.sets, s.kg, s.reps) }];
     }),
   };
 }
@@ -239,7 +288,7 @@ export function daysTrainedInYear(workouts: Workout[], now = Date.now()): number
   return new Set(finished(workouts).filter((w) => new Date(w.finishedAt!).getFullYear() === year).map((w) => dayKey(w.finishedAt!))).size;
 }
 
-function weekStart(t: number): Date {
+export function weekStart(t: number): Date {
   const d = new Date(t);
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));

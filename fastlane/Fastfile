@@ -38,6 +38,15 @@ platform :ios do
       Spaceship::ConnectAPI::BundleId.create(name: APP_NAME, identifier: BUNDLE_ID, platform: "IOS")
       UI.success("Registered bundle ID #{BUNDLE_ID}")
     end
+    # Saving workouts to Apple Health needs this switched on for the app ID. It only affects this app.
+    bundle = Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
+    health = Spaceship::ConnectAPI::BundleIdCapability::Type::HEALTHKIT
+    if bundle.get_capabilities.any? { |c| c.capability_type == health }
+      UI.message("HealthKit is on")
+    else
+      bundle.create_capability(health)
+      UI.success("Turned on HealthKit")
+    end
     unless Spaceship::ConnectAPI::App.find(BUNDLE_ID)
       UI.user_error!(
         "No app in App Store Connect uses #{BUNDLE_ID} yet. Create it once (App Store Connect > Apps > + > " \

@@ -1,12 +1,13 @@
 // Runs the real migration in an in-process Postgres and checks row-level security.
 import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
 const W = '00000000-0000-4000-8000-000000000001';
+const MIGRATIONS = new URL('../supabase/migrations/', import.meta.url);
 
 test('users only reach their own rows', async () => {
   const db = new PGlite();
@@ -16,7 +17,7 @@ test('users only reach their own rows', async () => {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
     insert into auth.users values ('${A}'), ('${B}');`);
-  await db.exec(readFileSync(new URL('../supabase/migrations/20261221200000_init.sql', import.meta.url), 'utf8'));
+  for (const file of readdirSync(MIGRATIONS).sort()) await db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
   const as = async (uid, sql, role = 'authenticated') => {
     await db.exec(`reset role; set app.uid = '${uid}'; set role ${role};`);
     try { return await db.query(sql); } finally { await db.exec('reset role'); }
@@ -47,6 +48,17 @@ test('users only reach their own rows', async () => {
   assert.equal((await as(B, 'select bump_coach_usage() n')).rows[0].n, 1);
   await assert.rejects(as('', 'select bump_coach_usage()', 'anon'));
 
+  const record = (uid, kind, ms) => as(uid, `insert into records (id, user_id, kind, data, updated_ms) values ('${W}', '${uid}', '${kind}', '{"v":${ms}}', ${ms})
+    on conflict (id) do update set data = excluded.data, updated_ms = excluded.updated_ms`);
+  await record(A, 'routine', 10);
+  await record(A, 'routine', 5);
+  assert.equal((await as(A, 'select data from records')).rows[0].data.v, 10, 'a late, older edit is ignored');
+  assert.equal((await as(B, 'select * from records')).rows.length, 0);
+  await assert.rejects(record(B, 'routine', 99), 'another user cannot take over a record id');
+  await assert.rejects(as(A, `insert into records (id, user_id, kind, data, updated_ms) values (gen_random_uuid(), '${A}', 'other', '{}', 1)`));
+  await assert.rejects(as('', 'select * from records', 'anon'));
+
   await db.exec(`delete from auth.users where id = '${A}'`);
   assert.equal((await db.query('select * from workouts')).rows.length, 0, 'deleting the account deletes its data');
+  assert.equal((await db.query('select * from records')).rows.length, 0);
 });

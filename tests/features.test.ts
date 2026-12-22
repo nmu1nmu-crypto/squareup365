@@ -1,0 +1,204 @@
+import { EXERCISES, getExercise } from '@/data/exercises';
+import { READY_ROUTINES } from '@/data/routines';
+import { addWeeks, awards, exerciseTrend, goalProgress, monthBuckets, personalBests, weekBuckets, weekSummary } from '@/lib/progress';
+import { fits, goalsOf } from '@/lib/setup';
+import { readShared, shareText } from '@/lib/share';
+import { useStore } from '@/lib/store';
+import { recordsOf } from '@/lib/sync';
+import { buildSession, overdue, partLevels, readRequest, type Energy } from '@/lib/trainer';
+import { buildPlan, estimateMinutes, planKey, suggest } from '@/lib/training';
+import type { CustomExercise, Profile, SetEntry, Workout } from '@/lib/types';
+
+const press = getExercise('incline-press')!;
+const curl = getExercise('dumbbell-curl')!;
+const profile: Profile = { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 1 };
+let n = 0;
+const set = (kg: number, reps: number, done = true): SetEntry => ({ id: `${n++}`, kg, reps, rpe: 8, done });
+const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntry[], extra: Partial<Workout> = {}): Workout => {
+  const at = new Date(when).getTime();
+  return { id: `w${n++}`, title: 'X', place: 'gym', startedAt: at - 1800e3, finishedAt: at, updatedAt: at, exercises: [{ exerciseId, targetReps, sets }], ...extra };
+};
+const mine: CustomExercise = { id: '00000000-0000-4000-8000-0000000000aa', name: 'Cable fly – élan 💪', bodyPart: 'chest', load: 'machine', perSide: false, notes: 'Slow', updatedAt: 1 };
+
+describe('equipment', () => {
+  it('only plans what the equipment allows', () => {
+    const p = { ...profile, place: 'home' as const, equipment: { home: [] } };
+    const plan = buildPlan(p);
+    for (const s of plan.sessions) {
+      expect(s.items.length).toBeGreaterThanOrEqual(4);
+      for (const i of s.items) expect(fits(getExercise(i.exerciseId)!, p)).toBe(true);
+    }
+    expect(buildPlan({ ...profile, place: 'home', equipment: { home: ['cable', 'dumbbells', 'chair'] } }).sessions.flatMap((s) => s.items).some((i) => i.exerciseId === 'lat-pulldown')).toBe(true);
+  });
+  it('keeps the first version’s plan key for untouched profiles', () => {
+    expect(planKey(profile)).toBe('muscle/3/gym');
+    expect(planKey({ ...profile, experience: 'some' })).toBe('muscle/3/gym');
+    expect(planKey({ ...profile, experience: 'new' })).not.toBe('muscle/3/gym');
+  });
+  it('gives newcomers fewer sets and experienced lifters more', () => {
+    const sets = (experience: Profile['experience']) => buildPlan({ ...profile, experience }).sessions[0].items[0].sets;
+    expect([sets('new'), sets('some'), sets('experienced')]).toEqual([2, 3, 4]);
+  });
+});
+
+describe('the dumbbells you own', () => {
+  const at = (dumbbells: number[]) => ({ place: 'gym' as const, dumbbells: { gym: dumbbells } });
+  it('starts on one you have', () => {
+    expect(suggest(press, 10, [], at([5, 7.5, 10])).kg).toBe(7.5);
+    expect(suggest(press, 10, [], at([12, 14])).kg).toBe(12);
+  });
+  it('goes up to the next one, and builds reps first before a big jump', () => {
+    const ten = log('2026-12-10', 'incline-press', 10, [set(10, 10)]);
+    expect(suggest(press, 10, [ten], at([8, 10, 12]))).toMatchObject({ kg: 12, reps: 10, change: 'up' });
+    expect(suggest(press, 10, [ten], at([10, 20]))).toMatchObject({ kg: 10, reps: 11, change: 'up' });
+    expect(suggest(press, 10, [log('2026-12-12', 'incline-press', 14, [set(10, 14)])], at([10, 20]))).toMatchObject({ kg: 20, reps: 10 });
+  });
+  it('adds reps on the heaviest one, up to 20', () => {
+    expect(suggest(curl, 10, [log('2026-12-10', 'dumbbell-curl', 12, [set(10, 12)])], at([8, 10]))).toMatchObject({ kg: 10, reps: 13 });
+    expect(suggest(curl, 10, [log('2026-12-10', 'dumbbell-curl', 20, [set(10, 20)])], at([8, 10]))).toMatchObject({ kg: 10, reps: 20, change: 'hold' });
+  });
+  it('keeps built-up reps after a missed set, and never suggests a weight you lack', () => {
+    expect(suggest(curl, 10, [log('2026-12-10', 'dumbbell-curl', 13, [set(10, 11)])], at([8, 10]))).toMatchObject({ kg: 10, reps: 13, change: 'hold' });
+    const heavy = log('2026-12-10', 'incline-press', 10, [set(22, 10)]);
+    expect(suggest(press, 10, [heavy], at([6, 10, 40])).kg).toBe(10);
+    const miss = (d: string) => log(d, 'incline-press', 10, [set(20, 6)]);
+    expect(suggest(press, 10, [miss('2026-12-10'), miss('2026-12-07')], at([10, 15, 20]))).toMatchObject({ kg: 15, change: 'down' });
+  });
+});
+
+describe('trainer', () => {
+  it('stays inside the time, the equipment and the muscles asked for', () => {
+    for (const minutes of [15, 30, 45, 60])
+      for (const energy of ['low', 'normal', 'high'] as Energy[])
+        for (const place of ['gym', 'home', 'travel'] as const) {
+          const p = { ...profile, place };
+          const s = buildSession({ parts: ['quads', 'chest', 'back', 'core'], minutes, energy }, p, [])!;
+          expect(s.items.length).toBeGreaterThan(0);
+          expect(estimateMinutes(s.items, s.restSeconds)).toBeLessThanOrEqual(minutes + 5);
+          expect(new Set(s.items.map((i) => i.exerciseId)).size).toBe(s.items.length);
+          for (const i of s.items) {
+            expect(fits(getExercise(i.exerciseId)!, p)).toBe(true);
+            expect(['quads', 'chest', 'back', 'core']).toContain(getExercise(i.exerciseId)!.bodyPart);
+            expect(s.why[i.exerciseId]).toBeTruthy();
+          }
+        }
+  });
+  it('puts the least trained muscle first and does less when you are tired', () => {
+    const now = new Date('2026-12-21T12:00').getTime();
+    const past = [log('2026-12-18', 'push-up', 10, [set(0, 10), set(0, 10), set(0, 10)])];
+    const ask = (energy: Energy) => buildSession({ parts: ['chest', 'quads'], minutes: 45, energy }, profile, past, [], now)!;
+    expect(getExercise(ask('normal').items[0].exerciseId)!.bodyPart).toBe('quads');
+    const total = (e: Energy) => ask(e).items.reduce((t, i) => t + i.sets, 0);
+    expect(total('low')).toBeLessThan(total('high'));
+  });
+  it.each([
+    ['20 minutes, legs, feeling tired', { parts: ['quads', 'glutes'], minutes: 20, energy: 'low' }],
+    ['Half an hour of chest and back at home', { parts: ['chest', 'back'], minutes: 30, place: 'home' }],
+    ['full body but no legs', { parts: ['chest', 'back', 'shoulders', 'core'] }],
+    ['forty five minutes push day, I feel great', { parts: ['chest', 'shoulders', 'triceps'], minutes: 45, energy: 'high' }],
+    ['I just got back home, quick arms', { parts: ['biceps', 'triceps'], minutes: 15, place: 'home' }],
+    ['hello', {}],
+  ])('understands “%s”', (text, want) => expect(readRequest(text)).toEqual(want));
+  it('returns nothing when no exercise fits', () => {
+    expect(buildSession({ parts: ['biceps'], minutes: 30, energy: 'normal' }, { ...profile, place: 'travel' }, [])).toBeNull();
+  });
+  it('leaves yesterday’s muscles to recover', () => {
+    const now = new Date('2026-12-21T12:00').getTime();
+    const yesterday = log('2026-12-20T18:00', 'incline-press', 10, [set(10, 10), set(10, 10), set(10, 10)]);
+    expect(overdue([yesterday], now)).not.toContain('chest');
+  });
+});
+
+describe('ready-made routines', () => {
+  it('use real exercises and light the body map', () => {
+    for (const r of READY_ROUTINES) {
+      for (const i of r.items) expect(EXERCISES.some((e) => e.id === i.exerciseId)).toBe(true);
+      expect(Math.max(...Object.values(partLevels(r.items)))).toBe(1);
+    }
+  });
+});
+
+describe('sharing', () => {
+  const routine = { title: 'Lunch – été', restSeconds: 60, items: [{ exerciseId: 'push-up', sets: 3, reps: 12 }, { exerciseId: mine.id, sets: 2, reps: 15 }] };
+  it('survives a round trip inside a chat message, with your own exercises', () => {
+    const back = readShared(`Hey, try this!\n${shareText(routine, [mine])}\nSee you`)!;
+    expect(back).toMatchObject({ title: routine.title, restSeconds: 60, items: routine.items });
+    expect(back.custom).toEqual([{ id: mine.id, name: mine.name, bodyPart: 'chest', load: 'machine', perSide: false, notes: 'Slow' }]);
+  });
+  it('drops nonsense', () => {
+    const pack = (x: unknown) => `?d=${btoa(JSON.stringify(x)).replace(/=+$/, '')}`;
+    expect(readShared('hello there')).toBeNull();
+    expect(readShared('?d=%%%')).toBeNull();
+    expect(readShared(pack({ v: 1, t: 'A', i: [['nope', 3, 10]] }))).toBeNull();
+    expect(readShared(pack({ v: 1, t: 5, r: 7, i: [['push-up', 999, 'x'], null], x: [null, { id: '../x' }] }))).toMatchObject({ title: 'Shared routine', restSeconds: 90, items: [{ sets: 10, reps: 1 }], custom: [] });
+  });
+});
+
+describe('progress', () => {
+  const list = [log('2026-12-02T10:00', 'incline-press', 10, [set(20, 10)]), log('2026-12-09T10:00', 'incline-press', 10, [set(22, 10)]), log('2026-12-16T10:00', 'incline-press', 10, [set(22, 9)])];
+  const now = new Date('2026-12-17T12:00').getTime();
+  it('counts a best only when an old one is beaten', () => {
+    expect(personalBests(list).map((b) => b.workoutId)).toEqual([list[1].id]);
+    expect(exerciseTrend('incline-press', list)).toHaveLength(3);
+  });
+  it('tracks goals, with sensible defaults', () => {
+    expect(goalsOf(profile)).toEqual({ week: 3, month: 13, year: 156 });
+    expect(goalProgress(list, profile, now).map((g) => g.done)).toEqual([1, 3, 3]);
+  });
+  it('sums up a week', () => {
+    const s = weekSummary(list, addWeeks(now, -1));
+    expect(s).toMatchObject({ count: 1, previousCount: 1, minutes: 30, sets: 1, volume: 440 });
+    expect(s.bests).toHaveLength(1);
+    expect(s.trained).toEqual(['chest']);
+  });
+  it('gives awards for what was done and dates them', () => {
+    const got = awards(list, 1).filter((a) => a.earnedAt);
+    expect(got.map((a) => a.id)).toEqual(['first', 'b1', 'goal']);
+    expect(got[0].earnedAt).toBe(list[0].finishedAt);
+    expect(awards([{ ...list[0], deletedAt: 1 }], 1).every((a) => !a.earnedAt)).toBe(true);
+    expect(awards(list, 1).find((a) => a.id === 's4')!.done).toBe(3);
+  });
+  it('fills 12 weeks and 12 months, this one last', () => {
+    expect(weekBuckets(list, now).map((b) => b.count)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
+    const months = monthBuckets(list, now);
+    expect(months).toHaveLength(12);
+    expect(months[11].count).toBe(3);
+  });
+});
+
+describe('store', () => {
+  const s = () => useStore.getState();
+  beforeEach(() => {
+    s().reset();
+    s().completeOnboarding(profile);
+  });
+  it('uses your own exercise in a routine and a workout, and remembers it after deletion', () => {
+    const ex = s().saveExercise({ name: 'Cable fly', bodyPart: 'chest', load: 'machine', perSide: false, notes: '' });
+    const id = s().createRoutine({ title: 'Mine' });
+    s().addToRoutine(id, ex);
+    s().addToRoutine(id, 'push-up');
+    const routine = () => s().routines.find((r) => r.id === id)!;
+    s().start({ ...routine(), routineId: id });
+    expect(s().active!.exercises).toHaveLength(2);
+    s().editSet(null, 0, 0, { done: true });
+    s().startRest();
+    expect(s().restEndsAt! - Date.now()).toBeGreaterThan(80_000);
+    const done = s().finish()!;
+    s().deleteExercise(ex);
+    expect(routine().items.map((i) => i.exerciseId)).toEqual(['push-up']);
+    expect(getExercise(done.exercises[0].exerciseId)!.name).toBe('Cable fly');
+  });
+  it('gives imported exercises new ids', () => {
+    const id = s().importRoutine({ title: 'Theirs', restSeconds: 60, items: [{ exerciseId: mine.id, sets: 3, reps: 10 }], custom: [mine] });
+    const item = s().routines.find((r) => r.id === id)!.items[0];
+    expect(item.exerciseId).not.toBe(mine.id);
+    expect(getExercise(item.exerciseId)!.name).toBe(mine.name);
+  });
+  it('never backs up weights from Apple Health, and imports each once', () => {
+    s().importWeights([{ id: 'h1', at: 1, kg: 80 }]);
+    s().importWeights([{ id: 'h1', at: 1, kg: 80 }]);
+    s().addMeasure({ at: 2, kg: 79 });
+    expect(s().measures).toHaveLength(2);
+    expect(recordsOf(s()).map((r) => (r.data as { kg?: number }).kg)).toEqual([79]);
+  });
+});

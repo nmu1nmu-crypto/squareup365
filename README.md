@@ -4,6 +4,15 @@ Gym and home workout app for iPhone, iPad, iPhone Duo, Samsung Galaxy Z Fold and
 
 The app works offline without an account: onboarding, plans, exercise demos, set logging, weight suggestions and stats all run on the device. Signing in adds backup.
 
+What's in it:
+
+- **GymPal**, the trainer (`src/lib/trainer.ts`): builds a session from the muscles, time, energy and equipment you pick, or from a typed or dictated sentence. It is plain rules on the device, not AI. The name lives in `TRAINER_NAME`.
+- **Weekly plan** for 2 to 5 days, your own routines, ready-made routines and sharing by link.
+- **Your equipment** per place, including which dumbbells you own. Suggestions only use those.
+- **Progress**: goals, streaks, awards, weekly summary, body measures and charts.
+- **Apple Health** (`src/lib/health.ios.ts`): saves finished workouts and reads body weight, off until switched on in Settings. Health Connect for Android is not built yet.
+- **Rest alert**: a local notification when rest ends. No push server.
+
 ## Run it
 
 ```bash
@@ -21,6 +30,10 @@ npm run lint && npm run typecheck && npm test
 3. Run `npm run sync-media -- <folder that holds the id folders>` (needs ffmpeg).
 
 Ice and Green versions are optional. Missing ones are made from Ember by rotating the colour. The app never shows the other body's clip as a fallback.
+
+## Muscle map
+
+`scripts/build-body-map.py` cuts the front and back figures and one layer per body part from the heatmap images into `assets/body/`, and writes `src/data/body.generated.ts`. It needs `opencv-python-headless`.
 
 ## Premium
 
@@ -60,8 +73,9 @@ Screens follow the window width, not the device, so folding, unfolding and split
 
 ## Roadmap
 
-- Clips for the last two exercises
-- Test on real devices
+- Test on real devices, including Apple Health and the rest alert
+- Add a contact address to the privacy policy and terms, and have them checked before launch
+- Health Connect with the first Android build
 - Set up sign-in emails and the coach key
 - Decide the free exercise count and connect payments
 - Apple Watch app, once the phone app is fully working

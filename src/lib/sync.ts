@@ -3,9 +3,10 @@ import { AppState } from 'react-native';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { buildPlan, planKey } from './training';
-import type { Profile, Workout } from './types';
+import type { CustomExercise, Measure, Profile, Routine, Workout } from './types';
 
-type WorkoutRow = { id: string; user_id: string; data: Workout; updated_ms: number; synced_at: string };
+type Kind = 'routine' | 'exercise' | 'measure';
+type RecordRow = { kind: Kind; data: { id: string; updatedAt: number }; synced_at: string };
 
 const PAGE = 200;
 let running: Promise<void> | null = null;
@@ -14,12 +15,47 @@ export class WrongAccountError extends Error {}
 
 /** Newer edit wins, per workout. */
 export function mergeWorkouts(local: Workout[], remote: Workout[]): Workout[] {
-  const all = new Map(local.map((w) => [w.id, w]));
-  for (const w of remote) {
-    const mine = all.get(w.id);
-    if (!mine || w.updatedAt > mine.updatedAt) all.set(w.id, w);
+  return merge(local, remote).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+}
+
+/** Newer edit wins, per item. */
+export function merge<X extends { id: string; updatedAt: number }>(local: X[], remote: X[]): X[] {
+  const all = new Map(local.map((x) => [x.id, x]));
+  for (const x of remote) {
+    const mine = all.get(x.id);
+    if (!mine || x.updatedAt > mine.updatedAt) all.set(x.id, x);
   }
-  return [...all.values()].sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+  return [...all.values()];
+}
+
+/** Everything the user made that is backed up. Weights from Apple Health stay on the device. */
+export function recordsOf(s: { routines: Routine[]; customExercises: CustomExercise[]; measures: Measure[] }): { kind: Kind; data: RecordRow['data'] }[] {
+  return [
+    ...s.routines.map((data) => ({ kind: 'routine' as const, data })),
+    ...s.customExercises.map((data) => ({ kind: 'exercise' as const, data })),
+    ...s.measures.filter((m) => !m.fromHealth).map((data) => ({ kind: 'measure' as const, data })),
+  ];
+}
+
+/** Reads every row after the cursor, a page at a time. */
+async function pull<R extends { synced_at: string }>(table: string, columns: string, userId: string, cursor: string | null): Promise<{ rows: R[]; cursor: string | null }> {
+  const rows: R[] = [];
+  for (;;) {
+    let q = supabase!.from(table).select(columns).eq('user_id', userId).order('synced_at').limit(PAGE);
+    if (cursor) q = q.gt('synced_at', cursor);
+    const { data, error } = await q.returns<R[]>();
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length) cursor = data[data.length - 1].synced_at;
+    if (data.length < PAGE) return { rows, cursor };
+  }
+}
+
+async function push(table: string, rows: object[]): Promise<void> {
+  for (let i = 0; i < rows.length; i += PAGE) {
+    const { error } = await supabase!.from(table).upsert(rows.slice(i, i + PAGE));
+    if (error) throw error;
+  }
 }
 
 export function sync(): Promise<void> {
@@ -44,17 +80,12 @@ async function run(): Promise<void> {
   const entitlement = await supabase.from('entitlements').select('active_until').eq('user_id', user.id).maybeSingle();
   if (entitlement.error) throw entitlement.error;
 
-  let cursor = state.pullCursor;
-  const pulled: Workout[] = [];
-  for (;;) {
-    let q = supabase.from('workouts').select('data, synced_at').eq('user_id', user.id).order('synced_at').limit(PAGE);
-    if (cursor) q = q.gt('synced_at', cursor);
-    const { data: rows, error } = await q.returns<Pick<WorkoutRow, 'data' | 'synced_at'>[]>();
-    if (error) throw error;
-    pulled.push(...rows.map((r) => r.data));
-    if (rows.length) cursor = rows[rows.length - 1].synced_at;
-    if (rows.length < PAGE) break;
-  }
+  const [workouts, records] = await Promise.all([
+    pull<{ data: Workout; synced_at: string }>('workouts', 'data, synced_at', user.id, state.pullCursor),
+    pull<RecordRow>('records', 'kind, data, synced_at', user.id, state.recordCursor),
+  ]);
+  const pulled = workouts.rows.map((r) => r.data);
+  const of = <X>(kind: Kind) => records.rows.filter((r) => r.kind === kind).map((r) => r.data as X);
 
   useStore.setState((s) => {
     const theirs = remoteProfile.data?.data as Profile | undefined;
@@ -62,7 +93,11 @@ async function run(): Promise<void> {
     const until = entitlement.data?.active_until;
     return {
       ownerId: user.id,
-      pullCursor: cursor,
+      pullCursor: workouts.cursor,
+      recordCursor: records.cursor,
+      routines: merge(s.routines, of<Routine>('routine')),
+      customExercises: merge(s.customExercises, of<CustomExercise>('exercise')),
+      measures: merge(s.measures, of<Measure>('measure')),
       workouts: mergeWorkouts(s.workouts, pulled),
       profile,
       plan: profile && s.plan?.key !== planKey(profile) ? buildPlan(profile) : s.plan,
@@ -75,13 +110,11 @@ async function run(): Promise<void> {
     const { error } = await supabase.from('profiles').upsert({ user_id: user.id, data: now.profile });
     if (error) throw error;
   }
-  const pulledAt = new Map(pulled.map((w) => [w.id, w.updatedAt]));
-  const dirty = now.workouts.filter((w) => (firstSync || w.updatedAt > now.lastSyncedAt) && w.updatedAt !== pulledAt.get(w.id));
-  for (let i = 0; i < dirty.length; i += PAGE) {
-    const rows = dirty.slice(i, i + PAGE).map((w) => ({ id: w.id, user_id: user.id, data: w, updated_ms: w.updatedAt }));
-    const { error } = await supabase.from('workouts').upsert(rows);
-    if (error) throw error;
-  }
+  const pulledAt = new Map([...pulled, ...records.rows.map((r) => r.data)].map((x) => [x.id, x.updatedAt]));
+  const changed = (x: { id: string; updatedAt: number }) => (firstSync || x.updatedAt > now.lastSyncedAt) && x.updatedAt !== pulledAt.get(x.id);
+  const row = <X extends { id: string; updatedAt: number }>(data: X) => ({ id: data.id, user_id: user.id, data, updated_ms: data.updatedAt });
+  await push('workouts', now.workouts.filter(changed).map(row));
+  await push('records', recordsOf(now).filter((r) => changed(r.data)).map((r) => ({ ...row(r.data), kind: r.kind })));
   useStore.setState({ lastSyncedAt: startedAt });
 }
 
@@ -97,7 +130,7 @@ export function useAutoSync() {
       if (event === 'SIGNED_IN') setTimeout(go, 0);
     });
     const unsubscribe = useStore.subscribe((s, prev) => {
-      if (s.workouts === prev.workouts && s.profile === prev.profile) return;
+      if (s.workouts === prev.workouts && s.profile === prev.profile && s.routines === prev.routines && s.customExercises === prev.customExercises && s.measures === prev.measures) return;
       clearTimeout(timer);
       timer = setTimeout(go, 3000);
     });

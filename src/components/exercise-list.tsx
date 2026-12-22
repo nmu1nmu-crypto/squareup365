@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, type BodyPart, type Exercise } from '@/data/exercises';
+import { toExercise } from '@/lib/library';
 import { useLayout } from '@/lib/hooks';
 import { isLocked, useEntitlement } from '@/lib/premium';
+import { fits } from '@/lib/setup';
+import { useStore } from '@/lib/store';
 import { FONT, useTheme } from '@/lib/theme';
 import { Poster } from './demo';
 import { Icon } from './icon';
-import { T } from './ui';
+import { Picks, T } from './ui';
 
 /** Searchable library grid, shared by the Exercises tab and the add-exercise picker. */
 export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean) => void }) {
@@ -14,15 +17,19 @@ export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean
   const { width, two } = useLayout();
   const entitlement = useEntitlement();
   const [query, setQuery] = useState('');
+  const [mine, setMine] = useState(false);
+  const profile = useStore((s) => s.profile);
+  const custom = useStore((s) => s.customExercises);
   const [part, setPart] = useState<BodyPart | null>(null);
   const columns = !two ? 1 : width >= 1100 ? 4 : width >= 900 ? 3 : 2;
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return EXERCISES.map((e, i) => ({ e, i })).filter(
-      ({ e }) => (!part || e.bodyPart === part) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
+    const own = custom.filter((c) => !c.deletedAt).map((c) => ({ e: toExercise(c), i: 0 }));
+    return [...own, ...EXERCISES.map((e, i) => ({ e, i }))].filter(
+      ({ e }) => (!mine || !profile || fits(e, profile)) && (!part || e.bodyPart === part) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
     );
-  }, [query, part]);
+  }, [query, part, mine, profile, custom]);
 
   return (
     <>
@@ -40,6 +47,7 @@ export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean
           );
         })}
       </View>
+      <Picks label="Equipment filter" options={[{ value: 'mine', label: 'Only what I have equipment for' }]} chosen={mine ? ['mine'] : []} onToggle={() => setMine(!mine)} />
       {!shown.length && <T tone="muted">Nothing matches. Try another word or body part.</T>}
       <View style={styles.grid}>
         {shown.map(({ e, i }) => {
@@ -52,7 +60,7 @@ export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean
                 </View>
                 <View style={{ flex: columns === 1 ? 1 : undefined, padding: columns === 1 ? 0 : 14, gap: 3 }}>
                   <T v="strong">{e.name}</T>
-                  <T v="small" tone="muted">{BODY_PART_LABEL[e.bodyPart]} · {e.level}</T>
+                  <T v="small" tone="muted">{BODY_PART_LABEL[e.bodyPart]} · {e.custom ? 'Yours' : e.level}</T>
                 </View>
                 {locked && <Icon name="lock" size={18} color={t.muted} />}
               </Pressable>

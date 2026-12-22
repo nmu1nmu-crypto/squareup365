@@ -1,0 +1,39 @@
+import { Card, Columns, Screen, T } from '@/components/ui';
+
+/** Plain-language terms and privacy. Have a lawyer check them, and add a contact address, before the public launch. */
+const PRIVACY: [string, string][] = [
+  ['On your device', 'Your workouts, routines, body measurements and settings are saved on this device. You can use the app without an account.'],
+  ['If you sign in', 'We store your email address and a copy of your workouts, routines, own exercises, measurements and settings, so you can use them on another device. Our server is hosted by Supabase in London. Only you can read your records through the app.'],
+  ['Apple Health', 'This is off until you turn it on. The app then saves finished workouts to Apple Health and reads your body weight from it. Weights read from Apple Health stay on this device. We never upload, sell or use them for advertising.'],
+  ['Notifications', 'The rest timer uses notifications made on your device. Nothing is sent to us.'],
+  ['AI chat', 'If AI chat is available and you agree to use it, your goal, equipment, recent sets and messages are sent to Anthropic to write the answer. Your name and email are not included.'],
+  ['What we don’t do', 'There are no adverts and no tracking, and we don’t sell your data.'],
+  ['Deleting your data', 'Delete your account in Settings to remove your account and everything in it from our server and this device. Erase data on this device removes the copy kept here.'],
+];
+const TERMS: [string, string][] = [
+  ['Training safely', 'The app gives general fitness information. It isn’t medical advice. Talk to a doctor before you start if you are pregnant, injured or have a health condition, and stop if something hurts.'],
+  ['Suggestions', 'Weights, plans and sessions are suggestions based on what you log. You decide what is safe for you to lift.'],
+  ['Using the app', 'You can use the app for your own training. Don’t try to break it, copy it or get at other people’s data.'],
+  ['Routines you share', 'A shared routine includes its name, its exercises, and the notes on any exercises you made. Check it before you send it.'],
+  ['Changes', 'We may change the app or these terms. If a change matters to you, we’ll tell you in the app.'],
+];
+
+export default function Legal() {
+  const block = (title: string, list: [string, string][]) => (
+    <Card>
+      <T v="heading" header>{title}</T>
+      {list.map(([name, text]) => (
+        <T key={name}><T v="strong">{name}. </T>{text}</T>
+      ))}
+    </Card>
+  );
+  return (
+    <Screen>
+      <Columns>
+        {block('Privacy', PRIVACY)}
+        {block('Terms', TERMS)}
+      </Columns>
+      <T v="small" tone="muted">Last updated 22 December 2026.</T>
+    </Screen>
+  );
+}

@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { Ring } from '@/components/charts';
 import { Poster } from '@/components/demo';
-import { Bar, Button, Card, Chip, Columns, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Chip, Columns, IconButton, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, getExercise } from '@/data/exercises';
+import { quoteFor } from '@/data/quotes';
 import { coachNotes } from '@/lib/coach';
 import { loadLabel, longDate, plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { PLACES } from '@/lib/options';
+import { addWeeks, goalProgress, weekSummary } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { daysTrainedInYear, estimateMinutes, nextSession, suggest, weekStreak } from '@/lib/training';
+import { TRAINER_NAME } from '@/lib/trainer';
+import { daysTrainedInYear, estimateMinutes, nextSession, suggest, weekStart, weekStreak } from '@/lib/training';
 
 export default function Today() {
   const t = useTheme();
@@ -25,6 +29,11 @@ export default function Today() {
   const streak = weekStreak(workouts, now);
   const items = session.items.map((i) => ({ ...i, exercise: getExercise(i.exerciseId)! }));
   const parts = [...new Set(items.map((i) => BODY_PART_LABEL[i.exercise.bodyPart]))];
+  const thisWeek = weekSummary(workouts, now);
+  // For the first half of the week, last week's summary is the interesting one.
+  const early = (new Date(now).getDay() + 6) % 7 < 3;
+  const lastWeek = weekSummary(workouts, addWeeks(weekStart(now).getTime(), -1));
+  const recap = early && lastWeek.count > 0 ? { s: lastWeek, ago: 1 } : thisWeek.count > 0 ? { s: thisWeek, ago: 0 } : null;
   const hero = items.find((i) => i.exercise.id === 'incline-press') ?? items[0];
 
   return (
@@ -33,6 +42,7 @@ export default function Today() {
         <View style={{ flex: 1 }}>
           <T v="small" tone="muted">{longDate(now)}</T>
           <T v="title" header>Ready to square up?</T>
+          {!profile.hideQuotes && <T v="small">{quoteFor(now)}</T>}
         </View>
         <IconButton icon="user" label="Settings" active onPress={() => router.push('/settings')} />
       </Row>
@@ -49,7 +59,10 @@ export default function Today() {
                 <T v="number">{plural(streak, 'week')}</T>
               </View>
             </Row>
-            <Bar fraction={days / 365} />
+            <Row style={{ justifyContent: 'space-around' }}>
+              {goalProgress(workouts, profile, now).map((g) => <Ring key={g.key} done={g.done} target={g.target} label={g.label} />)}
+            </Row>
+            <LinkRow icon="trophy" title="Goals and awards" onPress={() => router.push('/goals')} />
           </Card>
           <Segmented label="Where you’re training" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
           <Card style={{ padding: 0, overflow: 'hidden', gap: 0 }}>
@@ -76,7 +89,7 @@ export default function Today() {
               <T v="small" tone="muted">{index + 1} of {plan.sessions.length}</T>
             </Row>
             {items.map((i) => {
-              const s = suggest(i.exercise, i.reps, workouts, profile.place);
+              const s = suggest(i.exercise, i.reps, workouts, profile);
               return (
                 <Row key={i.exerciseId} style={[styles.line, { borderColor: t.line }]}>
                   <View style={{ flex: 1 }}>
@@ -88,10 +101,15 @@ export default function Today() {
               );
             })}
           </Card>
+          {recap && (
+            <Card style={{ paddingVertical: 6 }}>
+              <LinkRow icon="stats" title={recap.ago ? 'Last week’s summary' : 'Your week so far'} detail={`${plural(recap.s.count, 'workout')}, ${plural(recap.s.sets, 'set')}${recap.s.bests.length ? `, ${plural(recap.s.bests.length, 'new best')}` : ''}`} onPress={() => router.push({ pathname: '/week', params: { ago: String(recap.ago) } })} />
+            </Card>
+          )}
           <Card tinted>
-            <T v="strong" tone="soft">Coach</T>
+            <T v="strong" tone="soft">{TRAINER_NAME}</T>
             {coachNotes(workouts, now).map((n) => <T key={n} v="small">{n}</T>)}
-            <Button kind="quiet" icon="spark" label="Open coach" onPress={() => router.push('/coach')} />
+            <Button kind="quiet" icon="spark" label="Build a different session" onPress={() => router.push('/trainer')} />
           </Card>
         </>
       </Columns>

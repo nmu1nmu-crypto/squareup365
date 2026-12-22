@@ -25,7 +25,7 @@ export function Poster({ exercise, compact, whole }: { exercise: Exercise; compa
   return (
     <View style={[StyleSheet.absoluteFill, styles.placeholder, { backgroundColor: t.inset }]}>
       <Icon name="figure" size={compact ? 26 : 44} color={t.outline} />
-      {!compact && <T v="label" tone="muted">Demo coming soon</T>}
+      {!compact && <T v="label" tone="muted">{exercise.custom ? 'Your exercise' : 'Demo coming soon'}</T>}
     </View>
   );
 }

@@ -4,13 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Poster } from '@/components/demo';
 import { SetTable } from '@/components/set-table';
-import { Button, Card, Columns, Confirm, IconButton, Row, Screen, T } from '@/components/ui';
+import { BodyMap } from '@/components/body-map';
+import { Button, Card, Columns, Confirm, IconButton, LinkRow, Row, Screen, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
+import { READY_ROUTINES } from '@/data/routines';
 import { clock, plural } from '@/lib/format';
+import { saveToHealth } from '@/lib/health';
 import { useNow } from '@/lib/hooks';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { nextSession, suggest } from '@/lib/training';
+import { partLevels, TRAINER_NAME } from '@/lib/trainer';
+import { estimateMinutes, nextSession, suggest } from '@/lib/training';
 import type { Workout } from '@/lib/types';
 
 export default function WorkoutTab() {
@@ -21,33 +25,72 @@ export default function WorkoutTab() {
 function Idle() {
   const plan = useStore((s) => s.plan)!;
   const workouts = useStore((s) => s.workouts);
+  const allRoutines = useStore((s) => s.routines);
   const { start } = useStore.getState();
   const next = nextSession(plan, workouts).index;
+  const routines = allRoutines.filter((r) => !r.deletedAt);
+  const about = (items: { exerciseId: string }[], minutes: number) => `${plural(items.length, 'exercise')} · about ${minutes} min`;
+
   return (
     <Screen tab>
       <T v="title" header>Workout</T>
-      <T>Start your next session, or pick another one from this week’s plan.</T>
-      {plan.sessions.map((s, i) => (
-        <Card key={s.title} tinted={i === next}>
+      <Columns>
+        <>
+          <Card tinted>
+            <T v="heading" header>{TRAINER_NAME}</T>
+            <T>Tap the muscles you want and say how long you’ve got. Get a session made for today.</T>
+            <Button icon="spark" label="Build me a session" onPress={() => router.push('/trainer')} />
+          </Card>
           <Row>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T v="heading" header>{s.title}</T>
-              <T v="small" tone="muted">{s.items.map((x) => getExercise(x.exerciseId)!.name).join(', ')}</T>
-            </View>
+            <T v="heading" header style={{ flex: 1 }}>This week’s plan</T>
+            <Button kind="quiet" label="Change" onPress={() => router.push('/plan')} style={{ minHeight: 44 }} />
           </Row>
-          <Button kind={i === next ? 'primary' : 'quiet'} icon="play" label={i === next ? 'Start next session' : `Start ${s.title}`} onPress={() => start(s)} />
-        </Card>
-      ))}
+          {plan.sessions.map((s, i) => (
+            <Card key={s.title}>
+              <View style={{ gap: 2 }}>
+                <T v="strong">{s.title}{i === next ? ' · up next' : ''}</T>
+                <T v="small" tone="muted">{s.items.map((x) => getExercise(x.exerciseId)!.name).join(', ')}</T>
+              </View>
+              <Button kind={i === next ? 'primary' : 'quiet'} icon="play" label={i === next ? 'Start next session' : `Start ${s.title}`} onPress={() => start(s)} />
+            </Card>
+          ))}
+        </>
+        <>
+          <Row>
+            <T v="heading" header style={{ flex: 1 }}>Your routines</T>
+            <Button kind="quiet" icon="plus" label="New" onPress={() => router.push('/new-routine')} style={{ minHeight: 44 }} />
+          </Row>
+          <Card style={{ paddingVertical: 6, gap: 4 }}>
+            {!routines.length && <T v="small" style={{ paddingVertical: 10 }}>Make your own, or open a ready-made one below and add it to yours.</T>}
+            {routines.map((r) => <LinkRow key={r.id} title={r.title.trim() || 'My routine'} detail={r.items.length ? about(r.items, estimateMinutes(r.items, r.restSeconds)) : 'No exercises yet'} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} />)}
+            <LinkRow icon="share" title="Add a shared routine" onPress={() => router.push('/shared')} />
+          </Card>
+          <T v="heading" header>Ready-made</T>
+          {READY_ROUTINES.map((r) => (
+            <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 }}>
+                <View style={styles.map}><BodyMap levels={partLevels(r.items)} height={84} /></View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T v="strong">{r.title}</T>
+                  <T v="small">{r.level} · about {estimateMinutes(r.items, r.restSeconds)} min</T>
+                  <T v="small" tone="muted">{r.note}</T>
+                </View>
+              </Card>
+            </Pressable>
+          ))}
+        </>
+      </Columns>
     </Screen>
   );
 }
 
 function Live({ workout }: { workout: Workout }) {
-  useKeepAwake();
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const t = useTheme();
   const now = useNow(1000);
   const restEndsAt = useStore((s) => s.restEndsAt);
   const workouts = useStore((s) => s.workouts);
+  const profile = useStore((s) => s.profile)!;
   const { finish, discard, setRest, removeExercise } = useStore.getState();
   const [chosen, setChosen] = useState<number | null>(null);
   const [asking, setAsking] = useState<'discard' | 'finish' | null>(null);
@@ -71,6 +114,7 @@ function Live({ workout }: { workout: Workout }) {
 
   const end = () => {
     const saved = finish();
+    if (saved && useStore.getState().health) void saveToHealth(saved).catch(() => undefined);
     if (saved) router.push({ pathname: '/history/[id]', params: { id: saved.id, done: '1' } });
   };
 
@@ -82,7 +126,7 @@ function Live({ workout }: { workout: Workout }) {
           <Row>
             <View>
               <T v="small" tone="soft">Rest</T>
-              <T v="title">{clock(rest + 999)}</T>
+              <T v="title">{clock(Math.ceil(rest / 1000) * 1000)}</T>
             </View>
             <Row>
               <Button kind="quiet" label="+30s" onPress={() => setRest(restEndsAt! + 30_000)} style={{ minHeight: 46 }} />
@@ -118,8 +162,8 @@ function Live({ workout }: { workout: Workout }) {
           )}
           {exercise && (
             <Card>
-              <T v="strong">Coach</T>
-              <T v="small">{complete ? 'All sets done. Rate the effort on each one so I can set next time’s weight.' : suggest(exercise, entry.targetReps, workouts, workout.place).reason}</T>
+              <T v="strong">{TRAINER_NAME}</T>
+              <T v="small">{complete ? 'All sets done. Rate the effort on each one so I can set next time’s weight.' : suggest(exercise, entry.targetReps, workouts, { ...profile, place: workout.place }).reason}</T>
               {complete && index < count - 1 && <Button icon="chevron" label="Next exercise" onPress={() => setChosen(index + 1)} />}
             </Card>
           )}
@@ -153,5 +197,6 @@ function Live({ workout }: { workout: Workout }) {
 
 const styles = StyleSheet.create({
   thumb: { width: 112, height: 92, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
+  map: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' },
   pick: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
 });

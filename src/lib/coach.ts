@@ -1,5 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { EXERCISES, getExercise } from '@/data/exercises';
+import { fits } from './setup';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { finished, monthStats, suggest, targetReps, validateCoachPlan, weekStreak } from './training';
@@ -19,7 +20,7 @@ export function coachContext() {
     place: profile!.place,
     unit: profile!.unit,
     plan: plan?.sessions.map((s) => ({ title: s.title, items: s.items })),
-    library: EXERCISES.filter((e) => e.places.includes(profile!.place)).map((e) => ({ id: e.id, name: e.name, bodyPart: e.bodyPart })),
+    library: EXERCISES.filter((e) => fits(e, profile!)).map((e) => ({ id: e.id, name: e.name, bodyPart: e.bodyPart })),
     recentWorkouts: finished(workouts).slice(0, 8).map(brief),
   };
 }
@@ -29,7 +30,7 @@ function brief(w: Workout) {
     date: new Date(w.finishedAt!).toISOString().slice(0, 10),
     title: w.title,
     exercises: w.exercises.map((e) => ({
-      id: e.exerciseId,
+      id: getExercise(e.exerciseId)?.custom ? getExercise(e.exerciseId)!.name : e.exerciseId,
       targetReps: e.targetReps,
       sets: e.sets.map((s) => (s.done ? `${s.kg}kg x ${s.reps}${s.rpe ? ` @RPE${s.rpe}` : ''}` : 'missed')),
     })),
@@ -68,7 +69,7 @@ export function coachNotes(workouts: Workout[], now = Date.now()): string[] {
   const notes: string[] = [];
   const up = [...new Set(past.slice(0, 6).flatMap((w) => w.exercises.map((e) => e.exerciseId)))]
     .map((id) => getExercise(id)!)
-    .filter((e) => e && e.load !== 'bodyweight' && suggest(e, targetReps(e, profile?.goal ?? 'muscle'), workouts, profile?.place).change === 'up');
+    .filter((e) => e && e.load !== 'bodyweight' && suggest(e, targetReps(e, profile?.goal ?? 'muscle'), workouts, profile ?? undefined).change === 'up');
   if (up.length) notes.push(`Ready to go heavier: ${up.slice(0, 3).map((e) => e.name.toLowerCase()).join(', ')}.`);
   const streak = weekStreak(workouts, now);
   if (streak > 1) notes.push(`You’ve trained ${streak} weeks in a row.`);

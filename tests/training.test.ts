@@ -1,6 +1,7 @@
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { fromUnit, loadLabel, weightNumber } from '@/lib/format';
 import { isLocked } from '@/lib/premium';
+import { fits } from '@/lib/setup';
 import { mergeWorkouts } from '@/lib/sync';
 import { buildPlan, daysTrainedInYear, estimateMinutes, monthStats, nextSession, oneRepMax, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
@@ -24,13 +25,13 @@ describe('library', () => {
 describe('plan', () => {
   it.each(['strength', 'muscle', 'fitness'] as const)('fits every place and day count for %s', (goal) => {
     for (const place of ['gym', 'home', 'travel'] as const)
-      for (const daysPerWeek of [2, 3, 4] as const) {
+      for (const daysPerWeek of [2, 3, 4, 5] as const) {
         const plan = buildPlan({ goal, place, daysPerWeek });
         expect(plan.sessions).toHaveLength(daysPerWeek);
         for (const s of plan.sessions) {
           expect(s.items.length).toBeGreaterThanOrEqual(4);
           expect(new Set(s.items.map((i) => i.exerciseId)).size).toBe(s.items.length);
-          for (const i of s.items) expect(getExercise(i.exerciseId)!.places).toContain(place);
+          for (const i of s.items) expect(fits(getExercise(i.exerciseId)!, { place })).toBe(true);
           expect(estimateMinutes(s.items)).toBeLessThanOrEqual(60);
         }
       }
@@ -81,12 +82,12 @@ describe('progression', () => {
     const split = getExercise('split-squat')!;
     const gym = log('2026-12-01', 'split-squat', 10, [set(12, 10)]);
     const trip = log('2026-12-10', 'split-squat', 10, [set(0, 10)], { place: 'travel' });
-    expect(suggest(split, 10, [trip, gym], 'gym').kg).toBe(14);
-    expect(suggest(split, 10, [trip, gym], 'travel').kg).toBe(0);
+    expect(suggest(split, 10, [trip, gym], { place: 'gym' }).kg).toBe(14);
+    expect(suggest(split, 10, [trip, gym], { place: 'travel' }).kg).toBe(0);
     expect(suggest(press, 10, [{ ...good, deletedAt: 1 }]).change).toBe('first');
   });
   it('fills a new workout with the suggested weights', () => {
-    const w = startWorkout({ title: 'Push', note: '', items: [{ exerciseId: 'incline-press', sets: 3, reps: 10 }] }, 'gym', [good]);
+    const w = startWorkout({ title: 'Push', items: [{ exerciseId: 'incline-press', sets: 3, reps: 10 }] }, { place: 'gym' }, [good]);
     expect(w.exercises[0].sets.map((s) => [s.kg, s.reps, s.done])).toEqual([[22, 10, false], [22, 10, false], [22, 10, false]]);
   });
 });

@@ -14,6 +14,8 @@ export const BODY_PART_LABEL: Record<BodyPart, string> = {
 
 export type Place = 'gym' | 'home' | 'travel';
 
+export type Kit = 'dumbbells' | 'incline-bench' | 'bench' | 'cable' | 'chair';
+
 /** How the logged weight maps to total load: a pair counts twice, bodyweight has no external load. */
 export type Load = 'pair' | 'single' | 'machine' | 'bodyweight';
 
@@ -26,7 +28,8 @@ export type Exercise = {
   bodyPart: BodyPart;
   level: 'Beginner' | 'Intermediate';
   equipment: string;
-  places: Place[];
+  /** What you must have. Any one item from each group will do. */
+  needs: Kit[][];
   load: Load;
   /** Reps are counted per side, so volume doubles. */
   perSide?: boolean;
@@ -41,6 +44,8 @@ export type Exercise = {
   cues: string[];
   /** Set to true to put this exercise behind Premium once PREMIUM.enabled is on. */
   premium?: boolean;
+  /** Made by the user. It has no clip, tempo or muscle map. */
+  custom?: boolean;
 };
 
 /**
@@ -54,7 +59,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'chest',
     level: 'Intermediate',
     equipment: 'Dumbbells and incline bench',
-    places: ['gym'],
+    needs: [['dumbbells'], ['incline-bench']],
     load: 'pair',
     startKg: 8,
     stepKg: 2,
@@ -78,7 +83,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'chest',
     level: 'Beginner',
     equipment: 'No equipment',
-    places: ['gym', 'home', 'travel'],
+    needs: [],
     load: 'bodyweight',
     startKg: 0,
     stepKg: 0,
@@ -103,7 +108,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'back',
     level: 'Beginner',
     equipment: 'Dumbbell and a bench or chair',
-    places: ['gym', 'home'],
+    needs: [['dumbbells'], ['bench', 'incline-bench', 'chair']],
     load: 'single',
     perSide: true,
     startKg: 8,
@@ -129,7 +134,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'back',
     level: 'Beginner',
     equipment: 'Cable machine',
-    places: ['gym'],
+    needs: [['cable']],
     load: 'machine',
     startKg: 25,
     stepKg: 2.5,
@@ -154,7 +159,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'shoulders',
     level: 'Beginner',
     equipment: 'Dumbbells and a bench or chair',
-    places: ['gym', 'home'],
+    needs: [['dumbbells'], ['bench', 'incline-bench', 'chair']],
     load: 'pair',
     startKg: 6,
     stepKg: 2,
@@ -179,7 +184,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'shoulders',
     level: 'Beginner',
     equipment: 'Dumbbells',
-    places: ['gym', 'home'],
+    needs: [['dumbbells']],
     load: 'pair',
     startKg: 4,
     stepKg: 1,
@@ -203,7 +208,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'biceps',
     level: 'Beginner',
     equipment: 'Dumbbells',
-    places: ['gym', 'home'],
+    needs: [['dumbbells']],
     load: 'pair',
     startKg: 6,
     stepKg: 1,
@@ -227,7 +232,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'biceps',
     level: 'Beginner',
     equipment: 'Dumbbells',
-    places: ['gym', 'home'],
+    needs: [['dumbbells']],
     load: 'pair',
     startKg: 6,
     stepKg: 1,
@@ -251,7 +256,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'triceps',
     level: 'Beginner',
     equipment: 'One dumbbell',
-    places: ['gym', 'home'],
+    needs: [['dumbbells']],
     load: 'single',
     startKg: 8,
     stepKg: 2,
@@ -275,7 +280,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'triceps',
     level: 'Beginner',
     equipment: 'Bench or sturdy chair',
-    places: ['gym', 'home', 'travel'],
+    needs: [['bench', 'incline-bench', 'chair']],
     load: 'bodyweight',
     startKg: 0,
     stepKg: 0,
@@ -299,7 +304,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'quads',
     level: 'Beginner',
     equipment: 'One dumbbell',
-    places: ['gym', 'home'],
+    needs: [['dumbbells']],
     load: 'single',
     startKg: 10,
     stepKg: 2,
@@ -323,7 +328,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'quads',
     level: 'Intermediate',
     equipment: 'Bench or chair, dumbbells optional',
-    places: ['gym', 'home', 'travel'],
+    needs: [['bench', 'incline-bench', 'chair']],
     load: 'pair',
     perSide: true,
     startKg: 0,
@@ -348,7 +353,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'glutes',
     level: 'Intermediate',
     equipment: 'Dumbbells',
-    places: ['gym', 'home'],
+    needs: [['dumbbells']],
     load: 'pair',
     startKg: 10,
     stepKg: 2,
@@ -372,7 +377,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'glutes',
     level: 'Beginner',
     equipment: 'Mat',
-    places: ['gym', 'home', 'travel'],
+    needs: [],
     load: 'bodyweight',
     startKg: 0,
     stepKg: 0,
@@ -396,7 +401,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'core',
     level: 'Beginner',
     equipment: 'Mat',
-    places: ['gym', 'home', 'travel'],
+    needs: [],
     load: 'bodyweight',
     perSide: true,
     startKg: 0,
@@ -421,7 +426,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'core',
     level: 'Beginner',
     equipment: 'Mat',
-    places: ['gym', 'home', 'travel'],
+    needs: [],
     load: 'bodyweight',
     startKg: 0,
     stepKg: 0,
@@ -441,7 +446,13 @@ export const EXERCISES: Exercise[] = [
 ];
 
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
+let custom = new Map<string, Exercise>();
+
+/** The store calls this whenever the user's own exercises change, so lookups work everywhere. */
+export function setCustomExercises(list: Exercise[]) {
+  custom = new Map(list.map((e) => [e.id, e]));
+}
 
 export function getExercise(id: string): Exercise | undefined {
-  return byId.get(id);
+  return byId.get(id) ?? custom.get(id);
 }

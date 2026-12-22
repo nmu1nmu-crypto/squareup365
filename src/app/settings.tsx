@@ -1,7 +1,11 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
-import { Button, Card, Columns, Confirm, Screen, Segmented, T } from '@/components/ui';
-import { DAYS, GOALS, PLACES, THEME_OPTIONS, UNITS } from '@/lib/options';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { Button, Card, Columns, Confirm, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
+import { connectHealth, healthAvailable } from '@/lib/health';
+import { pullWeights } from '@/lib/health-sync';
+import { DAYS, EXPERIENCE, GOALS, PLACES, REST_OPTIONS, THEME_OPTIONS, UNITS } from '@/lib/options';
+import { DEFAULT_REST, experienceOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { sync, WrongAccountError } from '@/lib/sync';
@@ -27,6 +31,10 @@ export default function Settings() {
             <T v="strong">Body in demos</T>
             <Segmented label="Body in demos" options={BODIES} value={profile.body} onChange={(body) => updateProfile({ body })} />
             <T v="small" tone="muted">Changes every clip and muscle map.</T>
+            <Row>
+              <T v="strong" style={{ flex: 1 }}>Daily line on Today</T>
+              <Switchy label="Daily line on Today" value={!profile.hideQuotes} onChange={(on) => updateProfile({ hideQuotes: !on })} />
+            </Row>
           </Card>
           <Card>
             <T v="heading" header>Training</T>
@@ -36,16 +44,26 @@ export default function Settings() {
             <Segmented label="Where you train" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
             <T v="strong">Days a week</T>
             <Segmented label="Days a week" options={DAYS} value={profile.daysPerWeek} onChange={(daysPerWeek) => updateProfile({ daysPerWeek })} />
+            <T v="strong">Lifting experience</T>
+            <Segmented label="Lifting experience" options={EXPERIENCE} value={experienceOf(profile)} onChange={(experience) => updateProfile({ experience })} />
+            <T v="strong">Rest between sets</T>
+            <Segmented label="Rest between sets" options={REST_OPTIONS} value={profile.restSeconds ?? DEFAULT_REST} onChange={(restSeconds) => updateProfile({ restSeconds })} />
             <T v="strong">Weights in</T>
             <Segmented label="Weight unit" options={UNITS} value={profile.unit} onChange={(unit) => updateProfile({ unit })} />
+            <LinkRow icon="exercises" title="Your equipment" detail="What you have at each place" onPress={() => router.push('/equipment')} />
+            <LinkRow icon="trophy" title="Goals" detail="Workouts a week, month and year" onPress={() => router.push('/goals')} />
           </Card>
         </>
         <>
+          <Health />
           <Account />
           <Card>
             <T v="heading" header>Data on this device</T>
-            <T v="small">Your workouts are saved here and work without internet.</T>
+            <T v="small">Everything you log is saved here and works without internet.</T>
             <Button kind="danger" icon="trash" label="Erase data on this device" onPress={() => setErasing(true)} />
+          </Card>
+          <Card style={{ paddingVertical: 6 }}>
+            <LinkRow icon="lock" title="Privacy and terms" onPress={() => router.push('/legal')} />
           </Card>
         </>
       </Columns>
@@ -57,10 +75,42 @@ export default function Settings() {
           reset();
         }}
         title="Erase everything here?"
-        message="Workouts, settings and your plan are deleted from this device. Anything already backed up to your account stays there."
+        message="Workouts, routines, measurements and settings are deleted from this device. Anything already backed up to your account stays there."
         action="Erase"
       />
     </Screen>
+  );
+}
+
+function Health() {
+  const on = useStore((s) => s.health);
+  const { setHealth } = useStore.getState();
+  const [status, setStatus] = useState<string | null>(null);
+  if (!healthAvailable()) return null;
+
+  const turn = async (next: boolean) => {
+    setStatus(null);
+    if (!next) return setHealth(false);
+    try {
+      if (!(await connectHealth())) return setStatus('Apple Health didn’t connect. Try again.');
+      setHealth(true);
+      await pullWeights();
+    } catch {
+      setStatus('Apple Health didn’t connect. Try again.');
+    }
+  };
+  return (
+    <Card>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <T v="heading" header>Apple Health</T>
+          <T v="small">Saves finished workouts and brings in your body weight.</T>
+        </View>
+        <Switchy label="Apple Health" value={on} onChange={(v) => void turn(v)} />
+      </Row>
+      {on && <T v="small" tone="muted">To change what’s shared, open the Health app, tap your picture, then Apps. Weights from Health stay on this device.</T>}
+      {status && <T v="small" tone="soft">{status}</T>}
+    </Card>
   );
 }
 

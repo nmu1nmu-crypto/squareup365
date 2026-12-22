@@ -19,6 +19,13 @@ const PATHS = {
   search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14M16 16l5 5',
   send: 'M4 12l16-8-6 16-3-7z',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
+  share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6',
+  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 5H4v1a4 4 0 0 0 4 4M16 5h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4',
+  ruler: 'M4 15L15 4l5 5L9 20zM8 11l2 2M11 8l2 2M14 5l2 2',
+  edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  heart: 'M12 20C5 15 3 12 3 8.5a4.5 4.5 0 0 1 9-1a4.5 4.5 0 0 1 9 1C21 12 19 15 12 20',
   figure: 'M12 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M4 9h16M12 9v6M12 15l-4 6M12 15l4 6',
 };
 export type IconName = keyof typeof PATHS;
