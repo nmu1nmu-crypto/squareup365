@@ -11,7 +11,11 @@ type RecordRow = { kind: Kind; data: { id: string; updatedAt: number }; synced_a
 const PAGE = 200;
 let running: Promise<void> | null = null;
 
-export class WrongAccountError extends Error {}
+export class WrongAccountError extends Error {
+  constructor() {
+    super('This device holds another account’s workouts. Sign in to that account, or erase the data on this device first.');
+  }
+}
 
 /** Newer edit wins, per workout. */
 export function mergeWorkouts(local: Workout[], remote: Workout[]): Workout[] {

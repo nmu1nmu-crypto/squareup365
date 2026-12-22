@@ -8,6 +8,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "bundleIdentifier": "com.squareup365.app",
       "infoPlist": {
         "CFBundleDisplayName": "SquareUpGym",
@@ -40,6 +41,7 @@
           }
         }
       ],
+      "expo-apple-authentication",
       "expo-font",
       "expo-video",
       [

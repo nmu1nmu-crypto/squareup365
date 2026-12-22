@@ -43,7 +43,9 @@ Ice and Green versions are optional. Missing ones are made from Ember by rotatin
 
 Sign-in, backup, account deletion and the coach run on the Supabase project `squareup365` (`unxoyokcdedsxwezoyet`, London). The database and both functions are deployed. The project URL and publishable key are in `.env`. They ship inside the app, so they are public by design. Never put a secret there.
 
-Before anyone outside the Supabase team can sign in:
+On iPhone and iPad the main sign-in is Sign in with Apple (`src/lib/apple.ios.ts`), with an email code below it. It needs the Apple provider switched on in Supabase (Authentication > Sign In / Providers > Apple) with `com.squareup365.app` as the client ID. The secret key stays empty, because that is only for web sign-in. The TestFlight workflow turns the permission on for the app ID.
+
+Before anyone outside the Supabase team can sign in by email:
 
 1. **Email sending.** Supabase's built-in sender only delivers to team members. Add an SMTP provider such as Resend under Authentication > Emails > SMTP Settings.
 2. **Code in the email.** The app asks for a code, but the default emails send a link. Change the body of both "Confirm signup" and "Magic link" to:

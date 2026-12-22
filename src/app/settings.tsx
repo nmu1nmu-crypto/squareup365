@@ -1,14 +1,17 @@
+import type { User } from '@supabase/supabase-js';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import { AppleButton } from '@/components/apple-button';
 import { Button, Card, Columns, Confirm, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
+import { signInWithApple } from '@/lib/apple';
 import { connectHealth, healthAvailable } from '@/lib/health';
 import { pullWeights } from '@/lib/health-sync';
 import { DAYS, EXPERIENCE, GOALS, PLACES, REST_OPTIONS, THEME_OPTIONS, UNITS } from '@/lib/options';
 import { DEFAULT_REST, experienceOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { sync, WrongAccountError } from '@/lib/sync';
+import { sync } from '@/lib/sync';
 import { FONT, useTheme } from '@/lib/theme';
 import type { Body } from '@/lib/types';
 
@@ -119,14 +122,14 @@ function Account() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
-  const [user, setUser] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_, session) => setUser(session?.user.email ?? null));
+    const { data } = supabase.auth.onAuthStateChange((_, session) => setUser(session?.user ?? null));
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -145,11 +148,12 @@ function Account() {
     try {
       setStatus(await job());
     } catch (e) {
-      setStatus(e instanceof WrongAccountError ? 'This device holds another account’s workouts. Sign in to that account, or erase the data on this device first.' : e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      setStatus(e instanceof Error ? e.message : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }
   };
+  const byApple = user?.app_metadata.providers?.includes('apple');
   const input = [styles.input, { color: t.text, backgroundColor: t.inset, borderColor: t.line }];
 
   return (
@@ -157,7 +161,8 @@ function Account() {
       <T v="heading" header>Account</T>
       {user ? (
         <>
-          <T>Signed in as {user}</T>
+          <T>{byApple ? 'Signed in with Apple' : `Signed in as ${user.email}`}</T>
+          {byApple && user.email && <T v="small" tone="muted">{user.email}</T>}
           <Button kind="quiet" label="Back up now" disabled={busy} onPress={() => run(async () => { await sync(); return 'Backed up.'; })} />
           <Button kind="quiet" label="Sign out" disabled={busy} onPress={() => run(async () => { await client.auth.signOut(); return null; })} />
           <Button kind="danger" label="Delete account" disabled={busy} onPress={() => setDeleting(true)} />
@@ -165,8 +170,14 @@ function Account() {
       ) : !sent ? (
         <>
           <T v="small">Sign in to back up your workouts and use them on another device.</T>
+          {AppleButton && (
+            <>
+              <AppleButton onPress={() => !busy && void run(async () => { if (!(await signInWithApple())) return null; await sync(); return 'Signed in and backed up.'; })} />
+              <T v="small" tone="muted">Or use your email</T>
+            </>
+          )}
           <TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={t.muted} autoCapitalize="none" autoComplete="email" inputMode="email" style={input} />
-          <Button label="Email me a code" disabled={busy || !email.includes('@')} onPress={() => run(async () => { const { error } = await client.auth.signInWithOtp({ email: email.trim() }); if (error) throw error; setSent(true); return null; })} />
+          <Button kind={AppleButton ? 'quiet' : 'primary'} label="Email me a code" disabled={busy || !email.includes('@')} onPress={() => run(async () => { const { error } = await client.auth.signInWithOtp({ email: email.trim() }); if (error) throw error; setSent(true); return null; })} />
         </>
       ) : (
         <>
@@ -188,7 +199,7 @@ function Account() {
           return null;
         })}
         title="Delete your account?"
-        message="Your account and every workout, here and in the cloud, are deleted for good."
+        message={`Your account and every workout, here and in the cloud, are deleted for good.${byApple ? ' To unlink your Apple Account too, open iPhone or iPad Settings, tap your name, then Sign in with Apple.' : ''}`}
         action="Delete"
       />
     </Card>

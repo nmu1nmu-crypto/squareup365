@@ -47,6 +47,13 @@ platform :ios do
       bundle.create_capability(health)
       UI.success("Turned on HealthKit")
     end
+    apple_id = Spaceship::ConnectAPI::BundleIdCapability::Type::APPLE_ID_AUTH
+    if bundle.get_capabilities.any? { |c| c.capability_type == apple_id }
+      UI.message("Sign in with Apple is on")
+    else
+      bundle.create_capability(apple_id, settings: [{ key: "APPLE_ID_AUTH_APP_CONSENT", options: [{ key: "PRIMARY_APP_CONSENT" }] }])
+      UI.success("Turned on Sign in with Apple")
+    end
     unless Spaceship::ConnectAPI::App.find(BUNDLE_ID)
       UI.user_error!(
         "No app in App Store Connect uses #{BUNDLE_ID} yet. Create it once (App Store Connect > Apps > + > " \
