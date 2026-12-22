@@ -63,6 +63,8 @@ To change the server later, run `supabase link`, `supabase db push` and `supabas
 
 The "iOS to TestFlight" workflow builds, signs and uploads the app. Run it from the Actions tab. It needs four repository secrets, with the same values as the squareUp repo: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `APPLE_TEAM_ID`.
 
+If the build is cancelled after 15 minutes with no Mac assigned, GitHub had none free. Run it again and choose `macos-26-intel`.
+
 The first run registers `com.squareup365.app` with Apple, then stops until the app exists in App Store Connect. `IOS_DIST_CERT_P12` and `IOS_DIST_CERT_PASSWORD` are optional. Without them each run makes a temporary certificate and Apple emails when it is revoked.
 
 ## Layout

@@ -5,6 +5,11 @@ name: iOS to TestFlight
 
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Which kind of Mac. Try Intel when GitHub has no Apple silicon Macs free. It is slower.
+        type: choice
+        options: [macos-26, macos-26-intel]
 
 permissions:
   contents: read
@@ -49,8 +54,8 @@ jobs:
 
   testflight:
     needs: prepare
-    runs-on: macos-latest
-    timeout-minutes: 60
+    runs-on: ${{ inputs.mac || 'macos-26' }}
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
