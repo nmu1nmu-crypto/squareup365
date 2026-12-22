@@ -16,7 +16,7 @@ jobs:
       - run: ls frames-now | wc -l && test "$(ls frames-now | wc -l)" = "$(ls frames-sf | wc -l)"
       - run: |
           npm install --no-save ffmpeg-static
-          for v in now sf; do node_modules/ffmpeg-static/ffmpeg -loglevel error -framerate 25 -i "frames-$v/%05d.jpg" -c:v libx264 -pix_fmt yuv420p -crf 14 "film-$v.mp4"; done
+          for v in now sf; do node_modules/ffmpeg-static/ffmpeg -y -loglevel error -framerate 25 -i "frames-$v/%05d.jpg" -c:v libx264 -pix_fmt yuv420p -crf 14 "film-$v.mp4"; done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f film-now.mp4 film-sf.mp4
