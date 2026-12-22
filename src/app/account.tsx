@@ -6,7 +6,7 @@ import { appleSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, signOut
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { sync } from '@/lib/sync';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { usesApple, useUser } from '@/lib/user';
 
 export default function AccountScreen() {
@@ -124,5 +124,5 @@ function Account() {
 }
 
 const styles = StyleSheet.create({
-  input: { height: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontFamily: FONT.body, fontSize: 16 },
+  input: { height: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
 });

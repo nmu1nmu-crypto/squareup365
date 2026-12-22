@@ -46,10 +46,3 @@ export const THEMES: Record<ThemeName, Theme> = {
 export function useTheme(): Theme {
   return THEMES[useStore((s) => s.profile?.theme ?? s.draftTheme)];
 }
-
-export const FONT = {
-  display: 'SpaceGrotesk_700Bold',
-  displayMedium: 'SpaceGrotesk_600SemiBold',
-  body: 'Inter_400Regular',
-  semi: 'Inter_600SemiBold',
-};

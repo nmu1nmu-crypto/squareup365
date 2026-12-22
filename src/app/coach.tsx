@@ -6,7 +6,7 @@ import { appleSignIn } from '@/lib/account';
 import { askCoach, coachAvailable, coachNotes, refreshPlan, type ChatMessage } from '@/lib/coach';
 import { useStore } from '@/lib/store';
 import { TRAINER_NAME } from '@/lib/trainer';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 export default function Coach() {
   const t = useTheme();
@@ -111,5 +111,5 @@ export default function Coach() {
 
 const styles = StyleSheet.create({
   bubble: { maxWidth: '88%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  input: { flex: 1, minHeight: 48, maxHeight: 140, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontFamily: FONT.body, fontSize: 16 },
+  input: { flex: 1, minHeight: 48, maxHeight: 140, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
 });

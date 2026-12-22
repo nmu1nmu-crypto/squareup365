@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import type { Exercise } from '@/data/exercises';
 import { fromUnit, weightNumber } from '@/lib/format';
 import { useStore } from '@/lib/store';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import type { SetEntry } from '@/lib/types';
 import { Icon } from './icon';
 import { Button, Card, Row, T } from './ui';
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   badgeCol: { width: 36 },
   badge: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, minWidth: 0 },
-  input: { height: 46, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontFamily: FONT.displayMedium, fontSize: 20 },
+  input: { height: 46, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, fontWeight: '600', fontSize: 20 },
   rpe: { width: 40, textAlign: 'center' },
   rpeButton: { height: 46, alignItems: 'center', justifyContent: 'center' },
   tick: { width: 50, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

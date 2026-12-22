@@ -1,8 +1,3 @@
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { SpaceGrotesk_600SemiBold } from '@expo-google-fonts/space-grotesk/600SemiBold';
-import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk/700Bold';
-import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -12,13 +7,12 @@ import { useStore } from '@/lib/store';
 import { useHealthSync } from '@/lib/health-sync';
 import { useRestAlert } from '@/lib/rest-alert';
 import { useAutoSync } from '@/lib/sync';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [fonts, fontError] = useFonts({ Inter_400Regular, Inter_600SemiBold, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   const hydrated = useStore((s) => s.hydrated);
   const welcoming = useStore((s) => needsWelcome(s));
   const onboarded = useStore((s) => s.profile !== null);
@@ -27,20 +21,19 @@ export default function RootLayout() {
   useRestAlert();
   useHealthSync();
 
-  const ready = hydrated && (fonts || !!fontError);
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
+    if (hydrated) void SplashScreen.hideAsync();
+  }, [hydrated]);
 
   // Privacy and terms are always open, so the router needs telling which screen each person belongs on.
   const start = welcoming ? 'welcome' : onboarded ? '(tabs)' : 'onboarding';
   const nav = useMemo(() => ({ ...DarkTheme, colors: { ...DarkTheme.colors, primary: t.accent, background: t.bg, card: t.bg, text: t.text, border: t.line } }), [t]);
-  if (!ready) return null;
+  if (!hydrated) return null;
 
   return (
     <ThemeProvider value={nav}>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerTintColor: t.accent, headerTitleStyle: { fontFamily: FONT.displayMedium, color: t.text }, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: t.bg } }}>
+      <Stack screenOptions={{ headerTintColor: t.accent, headerTitleStyle: { fontWeight: '600', color: t.text }, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: t.bg } }}>
         <Stack.Protected guard={start === 'welcome'} redirectTo={start}>
           <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade' }} />
         </Stack.Protected>

@@ -7,7 +7,7 @@ import { useLayout } from '@/lib/hooks';
 import { isLocked, useEntitlement } from '@/lib/premium';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { BodyMap } from './body-map';
 import { Poster } from './demo';
 import { Icon } from './icon';
@@ -43,10 +43,10 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
         <Card style={styles.map}>
           <View style={{ flex: 1, paddingTop: 16, gap: 2 }}>
             <T v="small" tone="soft">Tap a muscle</T>
-            <T v="heading">{part ? BODY_PART_LABEL[part] : 'All muscles'}</T>
+            <T v="heading" style={width < 600 && { fontSize: 17, lineHeight: 22 }}>{part ? BODY_PART_LABEL[part] : 'All muscles'}</T>
             <T v="small">{plural(shown.length, 'exercise')}</T>
           </View>
-          <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setPart(p === part ? null : p)} height={width < 380 ? 204 : 236} />
+          <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setPart(p === part ? null : p)} height={width < 340 ? 168 : width < 380 ? 204 : 236} />
         </Card>
       )}
       <View style={styles.filters}>
@@ -86,7 +86,7 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
 
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14 },
-  input: { flex: 1, height: 48, fontFamily: FONT.body, fontSize: 16, minWidth: 0 },
+  input: { flex: 1, height: 48, fontSize: 16, minWidth: 0 },
   map: { flexDirection: 'row', paddingVertical: 8, paddingRight: 6, gap: 0, backgroundColor: '#000' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   filter: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 13, minHeight: 44, justifyContent: 'center' },

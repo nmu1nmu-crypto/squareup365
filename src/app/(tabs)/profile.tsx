@@ -16,7 +16,7 @@ import { awards, goalProgress } from '@/lib/progress';
 import { DEFAULT_REST, experienceOf, goalsOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { daysTrainedInYear, weekStreak } from '@/lib/training';
 import type { Body } from '@/lib/types';
 import { usesApple, useUser } from '@/lib/user';
@@ -134,7 +134,7 @@ function You() {
       <View style={[styles.numbers, { borderColor: t.line }]}>
         {numbers.map(([n, label], i) => (
           <View key={i} accessible accessibilityLabel={i === 1 ? `${plural(n, 'week')} in a row` : `${n} ${label}`} style={{ flex: 1, alignItems: 'center' }}>
-            <T v="number" style={{ fontFamily: FONT.display, fontSize: 26, lineHeight: 31, color: t.data[[0, 1, 3][i]] }}>{n}</T>
+            <T v="number" style={{ fontWeight: '600', fontSize: 26, lineHeight: 31, color: t.data[[0, 1, 3][i]] }}>{n}</T>
             <T v="small" style={{ fontSize: 12, lineHeight: 16, textAlign: 'center' }}>{label}</T>
           </View>
         ))}

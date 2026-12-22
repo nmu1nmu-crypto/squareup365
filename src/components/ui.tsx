@@ -3,19 +3,20 @@ import { Children, useRef, type ComponentRef, type PropsWithChildren, type React
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { Glow } from './glow';
 import { Icon, type IconName } from './icon';
 
+// No font is named, so text uses the device’s own. On Apple devices that is San Francisco, which may not be used elsewhere.
 const VARIANTS = {
-  hero: { fontFamily: FONT.display, fontSize: 52, lineHeight: 56, letterSpacing: -1 },
-  title: { fontFamily: FONT.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
-  heading: { fontFamily: FONT.display, fontSize: 21, lineHeight: 26 },
-  number: { fontFamily: FONT.displayMedium, fontSize: 22, lineHeight: 28 },
-  strong: { fontFamily: FONT.semi, fontSize: 15, lineHeight: 21 },
-  body: { fontFamily: FONT.body, fontSize: 15, lineHeight: 22 },
-  small: { fontFamily: FONT.body, fontSize: 13, lineHeight: 19 },
-  label: { fontFamily: FONT.semi, fontSize: 12, lineHeight: 16 },
+  hero: { fontWeight: '600', fontSize: 52, lineHeight: 56, letterSpacing: -0.5 },
+  title: { fontWeight: '600', fontSize: 30, lineHeight: 36, letterSpacing: -0.3 },
+  heading: { fontWeight: '600', fontSize: 21, lineHeight: 26 },
+  number: { fontWeight: '600', fontSize: 22, lineHeight: 28 },
+  strong: { fontWeight: '600', fontSize: 15, lineHeight: 21 },
+  body: { fontSize: 15, lineHeight: 22 },
+  small: { fontSize: 13, lineHeight: 19 },
+  label: { fontWeight: '600', fontSize: 12, lineHeight: 16 },
 } satisfies Record<string, TextStyle>;
 
 type Tone = 'text' | 'body' | 'muted' | 'accent' | 'soft' | 'onAccent' | 'danger';
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
   pick: { minHeight: 44, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1 },
   stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  field: { height: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontFamily: FONT.body, fontSize: 16 },
+  field: { height: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   page: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: 32, gap: 16 },
   footer: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

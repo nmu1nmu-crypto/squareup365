@@ -14,7 +14,7 @@ import { useLayout, useReducedMotion } from '@/lib/hooks';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { WrongAccountError } from '@/lib/sync';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 type Step = 'intro' | 'hello' | 'email' | 'code' | 'privacy' | 'health' | 'done';
 
@@ -112,7 +112,7 @@ export default function Welcome() {
         <Page still={still} onBack={() => go('email')}>
           <Heading title="Check your email" text={`Enter the code we sent to ${email.trim()}.`} />
           <T v="strong">Code</T>
-          <Field label="Code" value={code} onChangeText={setCode} autoComplete="one-time-code" inputMode="numeric" style={{ fontFamily: FONT.displayMedium, fontSize: 22, letterSpacing: 6 }} />
+          <Field label="Code" value={code} onChangeText={setCode} autoComplete="one-time-code" inputMode="numeric" style={{ fontWeight: '600', fontSize: 22, letterSpacing: 6 }} />
           <Button label={busy ? 'Signing in' : 'Sign in'} disabled={busy || code.trim().length < 6} onPress={() => void run(async () => { await codeSignIn(email, code); signedIn(); })} />
           <Quiet label="Send a new code" disabled={busy} onPress={() => void run(() => sendCode(email))} />
           {trouble}

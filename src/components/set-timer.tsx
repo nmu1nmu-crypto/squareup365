@@ -5,7 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { clock } from '@/lib/format';
 import { useAndroidKeyboard, useLayout, useNow } from '@/lib/hooks';
 import { useStore, type TimerStyle } from '@/lib/store';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { DashRing } from './charts';
 import { Bar, Button, IconButton, T } from './ui';
 
@@ -161,7 +161,7 @@ function Big(props: Props) {
 }
 
 function StyleIcon({ value, color }: { value: TimerStyle; color: string }) {
-  if (value === 'digits') return <Text allowFontScaling={false} style={{ fontFamily: FONT.display, fontSize: 17, color }}>0:0</Text>;
+  if (value === 'digits') return <Text allowFontScaling={false} style={{ fontWeight: '600', fontSize: 17, color }}>0:0</Text>;
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
       {value === 'ring' ? <Circle cx={12} cy={12} r={8.2} fill="none" stroke={color} strokeWidth={3} strokeDasharray="4.4 2" /> : <Path fill={color} d="M3 3h5v5H3zM9.5 3h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zM9.5 9.5h5v5h-5zM3 16h5v5H3z" />}
@@ -221,9 +221,9 @@ function Face({ style, width, height, time, label, fraction, color }: { style: T
   );
 }
 
-const Caption = ({ children }: { children: string }) => <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: FONT.body, fontSize: 13, lineHeight: 18, color: useTheme().body }}>{children}</Text>;
+const Caption = ({ children }: { children: string }) => <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 13, lineHeight: 18, color: useTheme().body }}>{children}</Text>;
 
-const DIGIT = 0.62;
+const DIGIT = 0.66;
 const COLON = 0.32;
 const cell = (c: string) => (c === ':' ? COLON : DIGIT);
 /** The biggest type that fits the width, no taller than `height`. */
@@ -235,7 +235,7 @@ function Digits({ time, size }: { time: string; size: number }) {
   return (
     <View style={{ flexDirection: 'row' }}>
       {[...time].map((c, i) => (
-        <Text key={i} allowFontScaling={false} style={{ width: size * cell(c), textAlign: 'center', fontFamily: FONT.display, fontSize: size, lineHeight: size * 1.06, color: t.text }}>
+        <Text key={i} allowFontScaling={false} style={{ width: size * cell(c), textAlign: 'center', fontWeight: '600', fontSize: size, lineHeight: size * 1.06, color: t.text }}>
           {c}
         </Text>
       ))}
