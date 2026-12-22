@@ -6,6 +6,8 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Poster } from '@/components/demo';
 import { SetTable } from '@/components/set-table';
 import { SetTimer, useBigTimer } from '@/components/set-timer';
+import { DashRing } from '@/components/charts';
+import { Icon } from '@/components/icon';
 import { BodyMap } from '@/components/body-map';
 import { Button, Card, Columns, Confirm, IconButton, LinkRow, Row, Screen, T } from '@/components/ui';
 import { getExercise, type Exercise } from '@/data/exercises';
@@ -29,6 +31,10 @@ export default function WorkoutTab() {
 }
 
 function Idle() {
+  const t = useTheme();
+  const { two, wide } = useLayout();
+  // Two narrow columns, as on an open foldable, have no room for the figures.
+  const stacked = two && !wide;
   const plan = useStore((s) => s.plan)!;
   const workouts = useStore((s) => s.workouts);
   const allRoutines = useStore((s) => s.routines);
@@ -42,24 +48,53 @@ function Idle() {
       <T v="title" header>Workout</T>
       <Columns>
         <>
-          <Card tinted>
-            <T v="heading" header>{TRAINER_NAME}</T>
-            <T>Tap the muscles you want and say how long you’ve got. Get a session made for today.</T>
-            <Button icon="spark" label="Build me a session" onPress={() => router.push('/trainer')} />
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+            {!stacked && (
+              <DashRing size={84} fraction={1} dashes={16} stroke={5} round color={t.accent} track={t.raised}>
+                <Icon name="spark" size={30} color={t.accent} />
+              </DashRing>
+            )}
+            <View style={{ flex: 1, gap: 10, alignItems: 'flex-start' }}>
+              <View style={{ gap: 2 }}>
+                <T v="heading" header>{TRAINER_NAME}</T>
+                <T v="small">Pick muscles and a time, and get a session made for today.</T>
+              </View>
+              <Button label="Build me a session" onPress={() => router.push('/trainer')} style={{ minHeight: 46, borderRadius: 23 }} />
+            </View>
           </Card>
           <Row>
             <T v="heading" header style={{ flex: 1 }}>This week’s plan</T>
             <Button kind="quiet" label="Change" onPress={() => router.push('/plan')} style={{ minHeight: 44 }} />
           </Row>
-          {plan.sessions.map((s, i) => (
-            <Card key={s.title}>
-              <View style={{ gap: 2 }}>
-                <T v="strong">{s.title}{i === next ? ' · up next' : ''}</T>
-                <T v="small" tone="muted">{s.items.map((x) => getExercise(x.exerciseId)!.name).join(', ')}</T>
-              </View>
-              <Button kind={i === next ? 'primary' : 'quiet'} icon="play" label={i === next ? 'Start next session' : `Start ${s.title}`} onPress={() => start(s)} />
-            </Card>
-          ))}
+          <View>
+            {plan.sessions.map((s, i) => {
+              const up = i === next;
+              const last = i === plan.sessions.length - 1;
+              return (
+                <View key={s.title} style={{ flexDirection: 'row', gap: 12, paddingBottom: last ? 0 : 12 }}>
+                  <View style={{ width: 20, justifyContent: 'center' }}>
+                    {/* Reaches past the gap, so the line joins up from one session to the next. */}
+                    <View style={[styles.link, { backgroundColor: t.raised, top: i ? 0 : '50%', bottom: last ? '50%' : -12 }]} />
+                    <View style={[styles.node, { backgroundColor: up ? t.accent : t.bg, borderColor: up ? t.accent : t.muted }]} />
+                  </View>
+                  <Card style={[styles.session, up && { borderColor: t.accent, borderWidth: 2 }]}>
+                    {!up && !stacked && <BodyMap levels={partLevels(s.items)} height={68} />}
+                    <View style={{ flex: 1, gap: 2, alignItems: 'flex-start' }}>
+                      {up && <T v="small" tone="soft">Up next</T>}
+                      <T v={up ? 'title' : 'strong'} style={up && { fontSize: 24, lineHeight: 29 }}>{s.title}</T>
+                      <T v="small">{plural(s.items.length, 'exercise')}, {estimateMinutes(s.items)} min</T>
+                      {up && <Button icon="play" label="Start" onPress={() => start(s)} style={{ minHeight: 46, borderRadius: 23, marginTop: 8 }} />}
+                    </View>
+                    {up ? !stacked && <BodyMap levels={partLevels(s.items)} height={126} /> : (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Start ${s.title}`} onPress={() => start(s)} style={({ pressed }) => [styles.play, { backgroundColor: t.raised, opacity: pressed ? 0.7 : 1 }]}>
+                        <Icon name="play" size={18} color={t.text} />
+                      </Pressable>
+                    )}
+                  </Card>
+                </View>
+              );
+            })}
+          </View>
         </>
         <>
           <Row>
@@ -72,18 +107,19 @@ function Idle() {
             <LinkRow icon="share" title="Add a shared routine" onPress={() => router.push('/shared')} />
           </Card>
           <T v="heading" header>Ready-made</T>
-          {READY_ROUTINES.map((r) => (
-            <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 12 }}>
-                <View style={styles.map}><BodyMap levels={partLevels(r.items)} height={84} /></View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <T v="strong">{r.title}</T>
-                  <T v="small">{r.level} · about {estimateMinutes(r.items, r.restSeconds)} min</T>
-                  <T v="small" tone="muted">{r.note}</T>
-                </View>
-              </Card>
-            </Pressable>
-          ))}
+          <View style={styles.ready}>
+            {READY_ROUTINES.map((r) => (
+              <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })} style={({ pressed }) => ({ width: stacked ? '100%' : '50%', padding: 6, opacity: pressed ? 0.8 : 1 })}>
+                <Card style={{ flex: 1, padding: 14, gap: 10, backgroundColor: '#000' }}>
+                  <BodyMap levels={partLevels(r.items)} height={104} />
+                  <View>
+                    <T v="strong">{r.title}</T>
+                    <T v="small">{r.level}, {estimateMinutes(r.items, r.restSeconds)} min</T>
+                  </View>
+                </Card>
+              </Pressable>
+            ))}
+          </View>
         </>
       </Columns>
     </Screen>
@@ -262,6 +298,10 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { flexGrow: 1, flexBasis: '30%', minHeight: 84, borderRadius: 18, borderWidth: 2, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 9, justifyContent: 'space-between' },
   thumb: { width: 112, height: 92, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
-  map: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' },
+  link: { position: 'absolute', left: 9, width: 2 },
+  node: { width: 20, height: 20, borderRadius: 6, borderWidth: 2 },
+  session: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#000' },
+  play: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  ready: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
   pick: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
 });

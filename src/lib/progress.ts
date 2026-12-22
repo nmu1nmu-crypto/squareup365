@@ -143,6 +143,18 @@ export function weekSummary(workouts: Workout[], at = Date.now()): WeekSummary {
   };
 }
 
+/** The month's totals that the training stats don't carry. */
+export function monthTotals(workouts: Workout[], year: number, month: number): { sets: number; minutes: number; bests: number } {
+  const from = new Date(year, month, 1).getTime();
+  const end = new Date(year, month + 1, 1).getTime();
+  const list = between(workouts, from, end);
+  return {
+    sets: list.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets.filter((s) => s.done).length, 0), 0),
+    minutes: Math.round(list.reduce((n, w) => n + minutesOf(w), 0)),
+    bests: personalBests(workouts).filter((b) => b.at >= from && b.at < end).length,
+  };
+}
+
 /** Length of a workout. Capped at four hours, so one left running overnight doesn't spoil the totals. */
 export const minutesOf = (w: Workout) => Math.min(240, (w.finishedAt! - w.startedAt) / 60_000);
 

@@ -1,4 +1,5 @@
-import { Children, type PropsWithChildren, type ReactNode } from 'react';
+import { useScrollToTop } from 'expo-router';
+import { Children, useRef, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
@@ -21,7 +22,8 @@ type Tone = 'text' | 'body' | 'muted' | 'accent' | 'soft' | 'onAccent' | 'danger
 
 export function T({ v = 'body', tone, style, children, header, ...rest }: PropsWithChildren<{ v?: keyof typeof VARIANTS; tone?: Tone; style?: StyleProp<TextStyle>; header?: boolean; numberOfLines?: number }>) {
   const t = useTheme();
-  const color = t[tone ?? (v === 'body' || v === 'small' ? 'body' : 'text')];
+  const key = tone ?? (v === 'body' || v === 'small' ? 'body' : 'text');
+  const color = t[key === 'accent' ? 'ink' : key];
   return (
     <Text {...rest} accessibilityRole={header ? 'header' : undefined} style={[VARIANTS[v], { color }, style]}>
       {children}
@@ -152,11 +154,14 @@ export function Screen({ children, tab, footer, panel }: PropsWithChildren<{ tab
   const t = useTheme();
   const { two } = useLayout();
   const ios = Platform.OS === 'ios';
+  // Tapping the tab you're on goes back to the top.
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scroll);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
+      <ScrollView ref={scroll} contentInsetAdjustmentBehavior={tab ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
         {tab && <Glow />}
-        <SafeAreaView edges={ios ? ['left', 'right'] : tab ? ['top', 'left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }]}>
+        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }]}>
           {children}
         </SafeAreaView>
       </ScrollView>

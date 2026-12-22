@@ -58,7 +58,7 @@ export default function RootLayout() {
           <Stack.Screen name="measures" options={{ title: 'Body measures' }} />
           <Stack.Screen name="week" options={{ title: 'Weekly summary' }} />
           <Stack.Screen name="legal" options={{ title: 'Privacy and terms' }} />
-          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="account" options={{ title: 'Account and data' }} />
           <Stack.Screen name="premium" options={{ title: 'Premium', presentation: 'modal' }} />
           <Stack.Screen name="add-exercise" options={{ title: 'Add exercise', presentation: 'modal' }} />
         </Stack.Protected>

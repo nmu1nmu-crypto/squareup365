@@ -6,7 +6,8 @@ import { GoalPicker } from '@/components/goal-picker';
 import { Button, Columns, Row, Screen, Segmented, T, Bar } from '@/components/ui';
 import type { Place } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
-import { DAYS, EXPERIENCE, PLACES, THEME_OPTIONS, UNITS } from '@/lib/options';
+import { Swatches } from '@/components/swatches';
+import { DAYS, EXPERIENCE, PLACES, UNITS } from '@/lib/options';
 import { useLayout } from '@/lib/hooks';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -45,7 +46,7 @@ export default function Onboarding() {
       {step === 0 ? (
         <>
           <T v="title" header>Which body should your demos show?</T>
-          <T>Every exercise clip and muscle map will use it. You can change it in settings.</T>
+          <T>Every exercise clip and muscle map will use it. You can change it in your profile.</T>
           <View accessibilityRole="radiogroup" accessibilityLabel="Body" style={{ flexDirection: 'row', gap: 14 }}>
             {(['male', 'female'] as const).map((b) => (
               <Pressable key={b} accessibilityRole="radio" aria-checked={body === b} accessibilityState={{ checked: body === b }} onPress={() => setBody(b)} style={[styles.body, { borderColor: body === b ? t.accent : t.line, backgroundColor: '#000' }]}>
@@ -57,7 +58,7 @@ export default function Onboarding() {
             ))}
           </View>
           <T v="strong">Colour theme</T>
-          <Segmented label="Colour theme" options={THEME_OPTIONS} value={theme} onChange={setDraftTheme} />
+          <Swatches value={theme} onChange={setDraftTheme} />
         </>
       ) : step === 1 ? (
         <>

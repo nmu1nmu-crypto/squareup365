@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { GOALS } from '@/lib/options';
 import { useTheme } from '@/lib/theme';
 import type { Goal } from '@/lib/types';
 import { DashRing } from './charts';
+import { Lifter } from './lifter';
 import { T } from './ui';
 
 /** Reps per set for each goal, drawn as squares: few big ones for heavy sets, many small ones for light sets. */
@@ -55,21 +56,6 @@ export function GoalPicker({ value, onChange }: { value: Goal; onChange: (g: Goa
         })}
       </View>
     </View>
-  );
-}
-
-function Lifter({ size }: { size: number }) {
-  const t = useTheme();
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
-      <G transform="translate(0 7)">
-        <Rect x={12} y={23.5} width={76} height={7} rx={3.5} fill={t.accent} />
-        <Rect x={19} y={13.5} width={9} height={27} rx={3.8} fill={t.accent} />
-        <Rect x={72} y={13.5} width={9} height={27} rx={3.8} fill={t.accent} />
-        <Path d="M36 27v31a14 14 0 0 0 28 0V27" fill="none" stroke={t.text} strokeWidth={9.5} strokeLinecap="round" />
-        <Rect x={43} y={37} width={14} height={14} rx={3.4} fill={t.accent} />
-      </G>
-    </Svg>
   );
 }
 

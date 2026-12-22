@@ -1,4 +1,4 @@
-import { weekDays, weekSummary } from '@/lib/progress';
+import { monthTotals, weekDays, weekSummary } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 import type { Profile, Workout } from '@/lib/types';
 
@@ -63,5 +63,10 @@ describe('the week strip', () => {
   });
   it('counts reps', () => {
     expect(weekSummary([done('2026-12-21T12:00:00'), done('2026-12-22T09:00:00')], T0).reps).toBe(24);
+  });
+  it('adds up a month', () => {
+    const list = [done('2026-11-30T23:59:00'), done('2026-12-01T00:30:00'), done('2026-12-22T09:00:00')];
+    expect(monthTotals(list, 2026, 11)).toEqual({ sets: 2, minutes: 2, bests: 0 });
+    expect(monthTotals(list, 2026, 10)).toMatchObject({ sets: 1 });
   });
 });

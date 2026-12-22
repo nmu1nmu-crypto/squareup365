@@ -124,3 +124,29 @@ export function DashRing({ size, fraction, dashes = 36, stroke = 10, round, colo
     </View>
   );
 }
+
+/** Four numbers in two rows, each in its own colour. */
+export function Numbers({ items, when = '' }: { items: [label: string, value: string][]; when?: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexGrow: 1, flexBasis: 150, maxWidth: 260, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
+      {items.map(([label, value], i) => (
+        <View key={label} accessible accessibilityLabel={`${label}${when}: ${value}`} style={{ width: '50%' }}>
+          <T v="small" tone="muted">{label}</T>
+          <T v="number" numberOfLines={1} style={{ color: t.data[i] }}>{value}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A row of short dashes, filled from the left. */
+export function Dashes({ fraction, count = 20 }: { fraction: number; count?: number }) {
+  const t = useTheme();
+  const lit = Math.max(1, Math.round(fraction * count));
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', gap: 3 }}>
+      {Array.from({ length: count }, (_, i) => <View key={i} style={{ flex: 1, height: 10, borderRadius: 2, backgroundColor: i < lit ? t.accent : t.raised }} />)}
+    </View>
+  );
+}

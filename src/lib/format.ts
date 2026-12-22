@@ -20,6 +20,13 @@ export function volume(kg: number, unit: Unit): string {
   return `${v.toLocaleString('en-GB')} ${unit}`;
 }
 
+/** For tight spaces: "480 kg", "3.4 t", "7.4k lb". */
+export function volumeShort(kg: number, unit: Unit): string {
+  const v = Math.round(toUnit(kg, unit));
+  if (v < 1000) return `${v} ${unit}`;
+  return `${(v / 1000).toFixed(v < 100_000 ? 1 : 0)}${unit === 'kg' ? ' t' : 'k lb'}`;
+}
+
 /** "22.5 kg each", "12 kg", "Bodyweight" */
 export function loadLabel(ex: Exercise, kg: number, unit: Unit): string {
   if (ex.load === 'bodyweight' || kg === 0) return 'Bodyweight';

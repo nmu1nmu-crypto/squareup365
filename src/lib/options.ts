@@ -1,5 +1,4 @@
 import type { Kit, Load, Place } from '@/data/exercises';
-import type { ThemeName } from './theme';
 import type { Experience, Goal, Profile, Unit } from './types';
 
 export const GOALS: { value: Goal; label: string; detail: string }[] = [
@@ -17,11 +16,6 @@ export const DAYS: { value: Profile['daysPerWeek']; label: string }[] = [
   { value: 3, label: '3 days' },
   { value: 4, label: '4 days' },
   { value: 5, label: '5 days' },
-];
-export const THEME_OPTIONS: { value: ThemeName; label: string }[] = [
-  { value: 'green', label: 'Green' },
-  { value: 'ember', label: 'Ember' },
-  { value: 'ice', label: 'Ice' },
 ];
 export const UNITS: { value: Unit; label: string }[] = [
   { value: 'kg', label: 'kg' },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, useWindowDimensions } from 'react-native';
 
 /**
  * Layout follows the window, never the device, so it stays right when an iPhone Duo folds or an iPad
@@ -35,4 +35,15 @@ export function useReducedMotion(): boolean {
     return () => sub.remove();
   }, []);
   return reduced;
+}
+
+/** On Android the keyboard pushes the page up, which leaves no room for the menu or the big timer. */
+export function useAndroidKeyboard(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const subs = [Keyboard.addListener('keyboardDidShow', () => setOpen(true)), Keyboard.addListener('keyboardDidHide', () => setOpen(false))];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+  return open;
 }

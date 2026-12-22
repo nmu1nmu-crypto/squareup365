@@ -35,7 +35,13 @@ BACK = {
 }
 BASE = "romanian-deadlift"
 # Same colour shifts as sync-media.mjs: (hue turn in degrees, saturation).
-THEMES = {"ember": (0, 1), "ice": (180, 1), "green": (145, 0.75)}
+THEMES = {"ember": (0, 1), "ice": (180, 1), "green": (145, 0.75), "forest": None, "gold": None, "blue": None}
+# The rest mix the channels, with the same weights as sync-media.mjs: rows are red, green and blue out.
+MIX = {
+    "forest": [[-0.37, 0, 1.37], [0.24, 0.76, 0], [0.155, 0, 0.845]],
+    "gold": [[1, 0, 0], [0.59, 0.41, 0], [0, 0, 1]],
+    "blue": [[0.1, 0, 0.9], [0.22, 0.78, 0], [1, 0, 0]],
+}
 
 
 def figures(path):
@@ -113,6 +119,8 @@ def layer(part, spec, body, view, base):
 
 
 def recolour(rgb, theme):
+    if theme in MIX:
+        return (rgb.astype(np.float32) @ np.array(MIX[theme], np.float32).T).clip(0, 255).astype(np.uint8)
     turn, saturation = THEMES[theme]
     hsv = cv2.cvtColor(rgb.astype(np.float32) / 255, cv2.COLOR_RGB2HSV)
     hsv[..., 0] = (hsv[..., 0] + turn) % 360

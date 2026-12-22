@@ -81,7 +81,7 @@ export default function Measures() {
           </Card>
           {healthAvailable() && !health && (
             <Card style={{ paddingVertical: 6 }}>
-              <LinkRow icon="heart" title="Bring weight in from Apple Health" detail="Turn it on in Settings" onPress={() => router.push('/settings')} />
+              <LinkRow icon="heart" title="Bring weight in from Apple Health" detail="Turn it on in Profile" onPress={() => router.navigate('/profile')} />
             </Card>
           )}
         </>

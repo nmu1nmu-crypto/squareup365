@@ -1,20 +1,19 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { BodyMap } from '@/components/body-map';
-import { DashRing } from '@/components/charts';
+import { DashRing, Numbers } from '@/components/charts';
 import { Icon } from '@/components/icon';
 import { Button, Card, Columns, IconButton, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
-import { BODY_PART_LABEL, getExercise } from '@/data/exercises';
+import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { coachNotes } from '@/lib/coach';
-import { loadLabel, longDate, plural, shortDate, volume } from '@/lib/format';
+import { loadLabel, longDate, plural, shortDate, volumeShort } from '@/lib/format';
 import { useLayout, useNow } from '@/lib/hooks';
 import { PLACES } from '@/lib/options';
 import { addWeeks, weekDays, weekSummary } from '@/lib/progress';
 import { goalsOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
-import { FONT, useTheme } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
 import { daysTrainedInYear, estimateMinutes, nextSession, suggest, weekStart, weekStreak } from '@/lib/training';
 
@@ -42,33 +41,16 @@ export default function Today() {
   const stacked = two && !wide;
   const title = active ? active.title.trim() || 'Workout' : session.title;
   const shownItems = active ? active.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps })) : session.items;
-  const shownParts = [...new Set(shownItems.map((i) => BODY_PART_LABEL[getExercise(i.exerciseId)!.bodyPart]))];
-  const numbers = [['Sets', `${thisWeek.sets}`], ['Reps', `${thisWeek.reps}`], ['Volume', volume(thisWeek.volume, profile.unit)], ['Time', `${thisWeek.minutes} min`]];
+  const numbers: [string, string][] = [['Sets', `${thisWeek.sets}`], ['Reps', `${thisWeek.reps}`], ['Volume', volumeShort(thisWeek.volume, profile.unit)], ['Time', `${thisWeek.minutes} min`]];
 
   return (
-    <Screen
-      tab
-      panel={
-        <SafeAreaView edges={['left', 'right', 'bottom']}>
-          <View style={[styles.go, { backgroundColor: t.raised }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={active ? `${title}, in progress` : `${title}, up next. Choose another session`} onPress={() => router.navigate('/workout')} style={styles.choose}>
-              <View style={{ flexShrink: 1 }}>
-                <T v="strong" numberOfLines={1}>{title}</T>
-                <T v="label" tone="body" numberOfLines={1} style={{ fontFamily: FONT.body }}>{active ? 'In progress' : `${plural(items.length, 'exercise')}, ${estimateMinutes(session.items)} min`}</T>
-              </View>
-              {!active && <Icon name="down" size={18} color={t.body} />}
-            </Pressable>
-            <Button label={active ? 'Continue' : 'Start workout'} onPress={() => { start(); router.navigate('/workout'); }} style={{ minHeight: 50, borderRadius: 25 }} />
-          </View>
-        </SafeAreaView>
-      }>
+    <Screen tab>
       <Row>
         <View style={{ flex: 1 }}>
           <T v="small" tone="muted">{longDate(now)}</T>
           <T v="title" header>Ready to square up?</T>
           {!profile.hideQuotes && <T v="small">{quoteFor(now)}</T>}
         </View>
-        <IconButton icon="user" label="Settings" active onPress={() => router.push('/settings')} />
       </Row>
       <Columns>
         <>
@@ -83,26 +65,22 @@ export default function Today() {
                 <T v="label" tone="body">this week</T>
               </DashRing>
             </View>
-            <View style={styles.stats}>
-              {numbers.map(([label, value], i) => (
-                <View key={label} accessible accessibilityLabel={`${label} this week: ${value}`} style={{ width: '50%' }}>
-                  <T v="small" tone="muted">{label}</T>
-                  <T v="number" numberOfLines={1} style={{ color: t.data[i] }}>{value}</T>
+            <Numbers when=" this week" items={numbers} />
+          </Card>
+          <Card style={{ padding: 0, paddingBottom: 14, gap: 4, overflow: 'hidden', backgroundColor: '#000' }}>
+            <View style={{ flexDirection: stacked ? 'column' : 'row' }}>
+              <View style={[!stacked && { flex: 1, paddingBottom: 14 }, { paddingTop: 18, paddingLeft: 18, gap: 10, justifyContent: 'space-between' }]}>
+                <View>
+                  <T v="small" tone="soft">{active ? 'In progress' : 'Up next'}</T>
+                  <T v="title" header>{title}</T>
                 </View>
-              ))}
+                <T v="small">{active ? plural(shownItems.length, 'exercise') : `${plural(items.length, 'exercise')}${stacked ? ', ' : '\n'}${estimateMinutes(session.items)} min`}</T>
+              </View>
+              <View style={{ marginTop: 8 }}><BodyMap levels={partLevels(shownItems)} height={width < 380 ? 190 : 224} /></View>
             </View>
+            <Button icon="play" label={active ? 'Continue workout' : 'Start workout'} onPress={() => { start(); router.navigate('/workout'); }} style={{ marginHorizontal: 14, borderRadius: 26 }} />
           </Card>
           <Segmented label="Where you’re training" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
-          <Card style={{ flexDirection: stacked ? 'column' : 'row', padding: 0, gap: 0, overflow: 'hidden', backgroundColor: '#000' }}>
-            <View style={[!stacked && { flex: 1 }, { paddingTop: 18, paddingLeft: 18, gap: 10, justifyContent: 'space-between' }, !stacked && { paddingBottom: 18 }]}>
-              <View>
-                <T v="small" tone="soft">{active ? 'In progress' : 'Up next'}</T>
-                <T v="title" header>{title}</T>
-              </View>
-              <T v="small">{shownParts.join(stacked ? ', ' : '\n')}</T>
-            </View>
-            <View style={{ marginVertical: 8 }}><BodyMap levels={partLevels(shownItems)} height={width < 380 ? 190 : 224} /></View>
-          </Card>
           <Card style={{ paddingBottom: 6 }}>
             <Row style={{ alignItems: 'flex-end' }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
@@ -181,8 +159,5 @@ function Week({ days }: { days: ReturnType<typeof weekDays> }) {
 
 const styles = StyleSheet.create({
   day: { width: '100%', maxWidth: 52, height: 52, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  stats: { flexGrow: 1, flexBasis: 150, maxWidth: 260, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
-  go: { width: '92%', maxWidth: 560, alignSelf: 'center', marginVertical: 8, minHeight: 62, borderRadius: 31, padding: 6, paddingLeft: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  choose: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8 },
   line: { borderTopWidth: 1, paddingTop: 12 },
 });

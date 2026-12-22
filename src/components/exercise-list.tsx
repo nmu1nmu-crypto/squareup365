@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, type BodyPart, type Exercise } from '@/data/exercises';
+import { plural } from '@/lib/format';
 import { toExercise } from '@/lib/library';
 import { useLayout } from '@/lib/hooks';
 import { isLocked, useEntitlement } from '@/lib/premium';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { FONT, useTheme } from '@/lib/theme';
+import { BodyMap } from './body-map';
 import { Poster } from './demo';
 import { Icon } from './icon';
-import { Picks, T } from './ui';
+import { Card, Picks, T } from './ui';
 
-/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. */
-export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean) => void }) {
+/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. */
+export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exercise, locked: boolean) => void }) {
   const t = useTheme();
   const { width, two } = useLayout();
   const entitlement = useEntitlement();
@@ -21,7 +23,7 @@ export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
   const [part, setPart] = useState<BodyPart | null>(null);
-  const columns = !two ? 1 : width >= 1100 ? 4 : width >= 900 ? 3 : 2;
+  const columns = width >= 900 ? 4 : two ? 3 : 2;
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,6 +39,16 @@ export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean
         <Icon name="search" size={18} color={t.muted} />
         <TextInput accessibilityLabel="Search exercises" value={query} onChangeText={setQuery} placeholder="Search by name, muscle or equipment" placeholderTextColor={t.muted} autoCorrect={false} style={[styles.input, { color: t.text }]} />
       </View>
+      {map && (
+        <Card style={styles.map}>
+          <View style={{ flex: 1, paddingTop: 16, gap: 2 }}>
+            <T v="small" tone="soft">Tap a muscle</T>
+            <T v="heading">{part ? BODY_PART_LABEL[part] : 'All muscles'}</T>
+            <T v="small">{plural(shown.length, 'exercise')}</T>
+          </View>
+          <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setPart(p === part ? null : p)} height={width < 380 ? 204 : 236} />
+        </Card>
+      )}
       <View style={styles.filters}>
         {[null, ...BODY_PARTS].map((p) => {
           const on = p === part;
@@ -54,15 +66,15 @@ export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean
           const locked = isLocked(e, i, entitlement);
           return (
             <View key={e.id} style={{ width: `${100 / columns}%`, padding: 6 }}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`${e.name}, ${BODY_PART_LABEL[e.bodyPart]}${locked ? ', Premium' : ''}`} onPress={() => onPick(e, locked)} style={({ pressed }) => [styles.item, { backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.8 : 1, flexDirection: columns === 1 ? 'row' : 'column', alignItems: columns === 1 ? 'center' : 'stretch', paddingRight: columns === 1 ? 14 : 0 }]}>
-                <View style={columns === 1 ? styles.thumb : styles.cover}>
-                  <Poster exercise={e} compact={columns === 1} />
+              <Pressable accessibilityRole="button" accessibilityLabel={`${e.name}, ${BODY_PART_LABEL[e.bodyPart]}${locked ? ', Premium' : ''}`} onPress={() => onPick(e, locked)} style={({ pressed }) => [styles.item, { backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.8 : 1 }]}>
+                <View style={styles.cover}>
+                  <Poster exercise={e} compact={!two} />
                 </View>
-                <View style={{ flex: columns === 1 ? 1 : undefined, padding: columns === 1 ? 0 : 14, gap: 3 }}>
+                <View style={{ padding: 12, gap: 3 }}>
                   <T v="strong">{e.name}</T>
                   <T v="small" tone="muted">{BODY_PART_LABEL[e.bodyPart]} · {e.custom ? 'Yours' : e.level}</T>
                 </View>
-                {locked && <Icon name="lock" size={18} color={t.muted} />}
+                {locked && <View style={styles.lock}><Icon name="lock" size={16} color={t.text} /></View>}
               </Pressable>
             </View>
           );
@@ -75,10 +87,11 @@ export function ExerciseList({ onPick }: { onPick: (e: Exercise, locked: boolean
 const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14 },
   input: { flex: 1, height: 48, fontFamily: FONT.body, fontSize: 16, minWidth: 0 },
+  map: { flexDirection: 'row', paddingVertical: 8, paddingRight: 6, gap: 0, backgroundColor: '#000' },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  filter: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
+  filter: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 13, minHeight: 44, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
-  item: { borderRadius: 20, borderWidth: 1, overflow: 'hidden', gap: 0 },
-  thumb: { width: 116, height: 82, marginRight: 14, overflow: 'hidden', backgroundColor: '#000' },
+  item: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
+  lock: { position: 'absolute', top: 8, right: 8, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' },
   cover: { width: '100%', aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: '#000' },
 });

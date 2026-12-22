@@ -4,9 +4,9 @@
 //   npm run sync-media -- <source folder>
 //
 // Expected source layout, one folder per exercise id (see src/data/exercises.ts):
-//   <id>/<id>-<male|female>-<ember|ice|green>.mp4
-//   <id>/heatmap-<male|female>-<ember|ice|green>.jpg
-// Only the ember versions are required. Missing ice and green versions are made by rotating the hue.
+//   <id>/<id>-<male|female>-<theme>.mp4
+//   <id>/heatmap-<male|female>-<theme>.jpg
+// Only the ember versions are required. The other themes are made from them.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,9 +16,18 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const source = process.argv[2];
 const out = join(root, 'assets/media');
 const BODIES = ['male', 'female'];
-const THEMES = ['green', 'ember', 'ice'];
-/** Turns ember footage into the other themes. Green lands on squareUp's mint, #6EE7B7. */
-const HUE = { ice: 'hue=h=180', green: 'hue=h=145:s=0.75' };
+const THEMES = ['green', 'ember', 'ice', 'forest', 'gold', 'blue'];
+/**
+ * Turns ember footage into the other themes. Green lands on squareUp's mint, #6EE7B7. The last three mix
+ * the channels, which can also change how light the colour is. Each output's weights add up to 1, so greys stay grey.
+ */
+const RECOLOUR = {
+  ice: 'hue=h=180',
+  green: 'hue=h=145:s=0.75',
+  forest: 'colorchannelmixer=rr=-0.37:rb=1.37:gr=0.24:gg=0.76:br=0.155:bb=0.845',
+  gold: 'colorchannelmixer=gr=0.59:gg=0.41',
+  blue: 'colorchannelmixer=rr=0.1:rb=0.9:gr=0.22:gg=0.78:br=1:bb=0',
+};
 const ids = [...readFileSync(join(root, 'src/data/exercises.ts'), 'utf8').matchAll(/^\s+id: '([a-z-]+)'/gm)].map((m) => m[1]);
 
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -35,7 +44,7 @@ if (source) {
           const own = join(dir, name(theme));
           if (existsSync(own)) return { from: own, filter: [] };
           const ember = join(dir, name('ember'));
-          return existsSync(ember) ? { from: ember, filter: ['-vf', HUE[theme]] } : null;
+          return existsSync(ember) ? { from: ember, filter: ['-vf', RECOLOUR[theme]] } : null;
         };
         const clip = recolour((t) => `${id}-${body}-${t}.mp4`);
         const clipOut = join(out, id, `${body}-${theme}.mp4`);

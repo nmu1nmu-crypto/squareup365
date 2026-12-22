@@ -1,9 +1,9 @@
-import { Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { clock } from '@/lib/format';
-import { useLayout, useNow } from '@/lib/hooks';
+import { useAndroidKeyboard, useLayout, useNow } from '@/lib/hooks';
 import { useStore, type TimerStyle } from '@/lib/store';
 import { FONT, useTheme } from '@/lib/theme';
 import { DashRing } from './charts';
@@ -241,17 +241,6 @@ function Digits({ time, size }: { time: string; size: number }) {
       ))}
     </View>
   );
-}
-
-/** On Android the keyboard pushes the page up, which leaves no room for the big timer. */
-function useAndroidKeyboard(): boolean {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const subs = [Keyboard.addListener('keyboardDidShow', () => setOpen(true)), Keyboard.addListener('keyboardDidHide', () => setOpen(false))];
-    return () => subs.forEach((s) => s.remove());
-  }, []);
-  return open;
 }
 
 const styles = StyleSheet.create({
