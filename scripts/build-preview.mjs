@@ -15,14 +15,24 @@ const html = readFileSync(join(root, 'dist/index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="\/([^"]+)"/g)].map((m) => m[1]);
 let code = scripts.map((s) => readFileSync(join(root, 'dist', s), 'utf8')).join('\n;\n');
 
-// Asset URLs are absolute in the export. Give each a short name and resolve it against this page.
+// Asset URLs are absolute in the export. Clips and fonts get a short name, resolved against this page.
+// Images go into images.js as data URLs, which keeps the file count low enough to publish in one go.
+const IMAGES = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+const images = [];
 let n = 0;
 for (const f of files.filter((f) => f.startsWith('assets/'))) {
   if (!code.includes(`"/${f}"`)) continue;
+  const type = IMAGES[extname(f)];
+  if (type) {
+    code = code.replaceAll(`"/${f}"`, `(self.__img[${images.length}])`);
+    images.push(`data:${type};base64,${readFileSync(join(root, 'dist', f)).toString('base64')}`);
+    continue;
+  }
   const name = `media/${n++}${extname(f)}`;
   cpSync(join(root, 'dist', f), join(out, name));
   code = code.replaceAll(`"/${f}"`, `(self.__base+"${name}")`);
 }
+writeFileSync(join(out, 'images.js'), `self.__img=${JSON.stringify(images)};`);
 writeFileSync(join(out, 'app.js'), code);
 const css = files.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(root, 'dist', f), 'utf8')).join('\n');
 const reset = html.match(/<style id="expo-reset">[\s\S]*?<\/style>/)[0];
@@ -44,10 +54,17 @@ ${css}</style>
 self.__base = new URL('.', location.href).href;
 history.replaceState(null, '', '/');
 </script>
-<script src="app.js"></script>
+<script>
+for (const name of ['images.js', 'app.js']) {
+  const s = document.createElement('script');
+  s.src = self.__base + name;
+  s.async = false;
+  document.body.append(s);
+}
+</script>
 </body>
 </html>
-`.replace('src="app.js"', 'id="bundle"').replace('</body>', `<script>document.getElementById('bundle').src = self.__base + 'app.js';</script>\n</body>`),
+`,
 );
 cpSync(join(root, 'scripts/preview.html'), join(out, 'index.html'));
-console.log(`preview ready: ${n} assets, ${(code.length / 1e6).toFixed(1)} MB of script`);
+console.log(`preview ready: ${n} clips and fonts, ${images.length} images, ${(code.length / 1e6).toFixed(1)} MB of script`);
