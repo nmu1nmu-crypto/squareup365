@@ -1,4 +1,4 @@
-import type { Kit, Load, Place } from '@/data/exercises';
+import type { Load, Place } from '@/data/exercises';
 import type { Experience, Goal, Profile, Unit } from './types';
 
 export const GOALS: { value: Goal; label: string; detail: string }[] = [
@@ -25,13 +25,6 @@ export const EXPERIENCE: { value: Experience; label: string }[] = [
   { value: 'new', label: 'New' },
   { value: 'some', label: 'Some' },
   { value: 'experienced', label: 'Lots' },
-];
-export const KIT: { value: Kit; label: string }[] = [
-  { value: 'dumbbells', label: 'Dumbbells' },
-  { value: 'incline-bench', label: 'Adjustable bench' },
-  { value: 'bench', label: 'Flat bench' },
-  { value: 'cable', label: 'Cable machine' },
-  { value: 'chair', label: 'Sturdy chair' },
 ];
 export const LOADS: { value: Load; label: string }[] = [
   { value: 'pair', label: 'Two dumbbells' },

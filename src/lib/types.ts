@@ -1,4 +1,5 @@
-import type { BodyPart, Kit, Load, Place } from '@/data/exercises';
+import type { Kit } from '@/data/equipment';
+import type { BodyPart, Load, Place } from '@/data/exercises';
 import type { ThemeName } from './theme';
 
 export type Body = 'male' | 'female';

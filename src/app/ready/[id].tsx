@@ -5,7 +5,7 @@ import { Poster } from '@/components/demo';
 import { Button, Card, Chip, Columns, LinkRow, Row, Screen, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
-import { KIT } from '@/lib/options';
+import { kitLabel } from '@/data/equipment';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
@@ -23,7 +23,7 @@ export default function ReadyRoutineScreen() {
   const levels = partLevels(r.items);
   const worked = BODY_PARTS.filter((p) => levels[p]).sort((a, b) => levels[b]! - levels[a]!);
   // One item from each group is enough, so list the plainest one.
-  const kit = [...new Set(exercises.flatMap((e) => e.ex.needs.map((group) => group[0])))].map((k) => (k === 'bench' ? 'Bench or sturdy chair' : KIT.find((x) => x.value === k)!.label));
+  const kit = [...new Set(exercises.flatMap((e) => e.ex.needs.map((group) => group[0])))].map((k) => (k === 'bench' ? 'Bench or sturdy chair' : kitLabel(k)));
   const missing = exercises.filter((e) => !fits(e.ex, profile));
 
   return (

@@ -1,12 +1,13 @@
-import type { Exercise, Kit, Place } from '@/data/exercises';
+import { FULL_GYM, type Kit } from '@/data/equipment';
+import type { Exercise, Place } from '@/data/exercises';
 import type { Experience, Goals, Profile } from './types';
 
 /** The parts of a profile that decide which exercises and weights you get. */
 export type Setup = Pick<Profile, 'place'> & Partial<Pick<Profile, 'experience' | 'equipment' | 'dumbbells'>>;
 
 const DEFAULT_KIT: Record<Place, Kit[]> = {
-  gym: ['dumbbells', 'incline-bench', 'bench', 'cable', 'chair'],
-  home: ['dumbbells', 'chair'],
+  gym: FULL_GYM,
+  home: ['dumbbells', 'chair', 'mat'],
   travel: ['chair'],
 };
 

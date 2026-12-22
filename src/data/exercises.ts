@@ -1,3 +1,5 @@
+import type { Kit } from './equipment';
+
 export const BODY_PARTS = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'glutes', 'core'] as const;
 export type BodyPart = (typeof BODY_PARTS)[number];
 
@@ -14,7 +16,6 @@ export const BODY_PART_LABEL: Record<BodyPart, string> = {
 
 export type Place = 'gym' | 'home' | 'travel';
 
-export type Kit = 'dumbbells' | 'incline-bench' | 'bench' | 'cable' | 'chair';
 
 /** How the logged weight maps to total load: a pair counts twice, bodyweight has no external load. */
 export type Load = 'pair' | 'single' | 'machine' | 'bodyweight';
@@ -134,7 +135,7 @@ export const EXERCISES: Exercise[] = [
     bodyPart: 'back',
     level: 'Beginner',
     equipment: 'Cable machine',
-    needs: [['cable']],
+    needs: [['cable', 'lat-pulldown']],
     load: 'machine',
     startKg: 25,
     stepKg: 2.5,

@@ -1,7 +1,7 @@
 import { View } from 'react-native';
-import type { Kit, Place } from '@/data/exercises';
+import { EQUIPMENT, type Kit } from '@/data/equipment';
+import type { Place } from '@/data/exercises';
 import { toUnit } from '@/lib/format';
-import { KIT } from '@/lib/options';
 import { kitFor } from '@/lib/setup';
 import type { Profile, Unit } from '@/lib/types';
 import { Picks, Row, Switchy, T } from './ui';
@@ -31,7 +31,7 @@ export function EquipmentPicker({ place, unit, value, onChange }: { place: Place
 
   return (
     <View style={{ gap: 14 }}>
-      <Picks label="Equipment" options={KIT} chosen={kit} onToggle={(k) => setKit(kit.includes(k) ? kit.filter((x) => x !== k) : [...kit, k])} />
+      <Picks label="Equipment" options={EQUIPMENT.map((e) => ({ value: e.id, label: e.label }))} chosen={kit} onToggle={(k) => setKit(kit.includes(k) ? kit.filter((x) => x !== k) : [...kit, k])} />
       {kit.includes('dumbbells') && (
         <>
           <Row>
