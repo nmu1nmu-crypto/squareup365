@@ -37,6 +37,8 @@ type State = {
   measures: Measure[];
   /** Apple Health is connected on this device. */
   health: boolean;
+  /** Closed the card that offers Apple's permission sheet. */
+  healthCardClosed: boolean;
   entitlement: Entitlement;
   /** The account the local data belongs to. Data is never uploaded to a different account. */
   ownerId: string | null;
@@ -112,6 +114,7 @@ const initial: Omit<State, 'hydrated'> = {
   customExercises: [],
   measures: [],
   health: false,
+  healthCardClosed: false,
   entitlement: 'free',
   ownerId: null,
   lastSyncedAt: 0,

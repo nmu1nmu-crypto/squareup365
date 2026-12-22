@@ -80,7 +80,7 @@ export async function answerBackup(yes: boolean): Promise<void> {
   });
 }
 
-/** Shows Apple's permission sheet and brings in body measurements. False means it didn't connect. */
+/** Shows Apple's permission sheet and brings in body measurements. False means nothing changed: iOS 27 reports an error when someone taps Don't Allow on its last page. */
 export async function turnOnHealth(): Promise<boolean> {
   try {
     if (!(await connectHealth())) return false;

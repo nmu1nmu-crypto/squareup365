@@ -10,6 +10,7 @@ import { Button, Confirm, Field, IconButton, T } from '@/components/ui';
 import { Enter, Flow, GrowScene, INTRO_MS, LiftingLogo, MusclesScene, SCENE, SCENE_MS, TimerScene } from '@/components/welcome-scenes';
 import { answerBackup, appleSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
+import { HEALTH_WAY_OUT } from '@/lib/health-sync';
 import { useLayout, useReducedMotion } from '@/lib/hooks';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
@@ -142,7 +143,7 @@ export default function Welcome() {
           footer={
             <>
               {trouble}
-              <Button label="Connect Apple Health" disabled={busy} onPress={() => void run(async () => { if (!(await turnOnHealth())) throw new Error('Apple Health didn’t connect. Try again, or skip it and turn it on later in your profile.'); go('done'); })} />
+              <Button label="Connect Apple Health" disabled={busy} onPress={() => void run(async () => { if (!(await turnOnHealth())) throw new Error('Apple Health isn’t connected. Try again, or skip it and turn it on later in your profile.'); go('done'); })} />
               <Quiet label="Skip for now" disabled={busy} onPress={() => go('done')} />
             </>
           }>
@@ -158,6 +159,7 @@ export default function Welcome() {
           <Point icon="exercises" title="Your workouts go in" text="So do the weight, body fat and waist you enter." />
           <Point icon="ruler" title="Your measures come back" text="Weight, body fat, waist and height show up in your body measures." />
           <Point icon="heart" title="Your effort and rest count" text="See heart rate and calories for each workout, and get an easier session after a short night." />
+          <T v="small" tone="muted">{HEALTH_WAY_OUT}</T>
         </Page>
       )}
       {step === 'done' && (

@@ -175,7 +175,7 @@ function Health() {
       <View style={{ flex: 1 }}>
         <T v="strong">Apple Health</T>
         <T v="small" tone={failed ? 'soft' : 'muted'}>
-          {failed ? 'Apple Health didn’t connect. Try again.' : on ? 'To change what’s shared, open the Health app, tap your picture, then Apps. What we read from Health stays on this device.' : 'Saves workouts and body measures, and brings in measures, heart rate, calories and sleep.'}
+          {failed ? 'Apple Health isn’t connected. Switch it on to try again.' : on ? 'To change what’s shared, open the Health app, tap your picture, then Apps. What we read from Health stays on this device.' : 'Saves workouts and body measures, and brings in measures, heart rate, calories and sleep.'}
         </T>
       </View>
       <Switchy label="Apple Health" value={on} onChange={(v) => void turn(v)} />

@@ -56,5 +56,8 @@ const readToday = async () => readiness(await readRecovery());
 export const useReadiness = () => useHealthRead(readToday);
 export const useHeight = () => useHealthRead(readHeight);
 export const useWorkoutStats = (from: number, to: number) => useHealthRead(useCallback(() => readWorkoutStats(from, to), [from, to]));
+/** Apple's permission sheet has no close button and can't be given one, so we say how to leave it before it opens. */
+export const HEALTH_WAY_OUT = 'Everything on Apple’s screen is optional. To leave without sharing, tap Don’t Allow. You may need to scroll down to it.';
+
 /** Whether Apple has new things to ask about. */
 export const useHealthHasMore = () => useHealthRead(healthHasMore);
