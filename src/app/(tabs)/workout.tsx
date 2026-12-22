@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Poster } from '@/components/demo';
+import { NewRoutineSheet } from '@/components/new-routine-sheet';
 import { SetTable } from '@/components/set-table';
 import { SetTimer, useBigTimer } from '@/components/set-timer';
 import { DashRing } from '@/components/charts';
@@ -35,6 +36,7 @@ function Idle() {
   const { two, wide } = useLayout();
   // Two narrow columns, as on an open foldable, have no room for the figures.
   const stacked = two && !wide;
+  const [adding, setAdding] = useState(false);
   const plan = useStore((s) => s.plan)!;
   const workouts = useStore((s) => s.workouts);
   const allRoutines = useStore((s) => s.routines);
@@ -45,7 +47,13 @@ function Idle() {
 
   return (
     <Screen tab>
-      <T v="title" header>Workout</T>
+      <Row>
+        <T v="title" header style={{ flex: 1 }}>Workout</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="New routine" onPress={() => setAdding(true)} style={({ pressed }) => [styles.add, { backgroundColor: t.accent, opacity: pressed ? 0.8 : 1 }]}>
+          <Icon name="plus" size={24} color={t.onAccent} />
+        </Pressable>
+      </Row>
+      <NewRoutineSheet open={adding} onClose={() => setAdding(false)} />
       <Columns>
         <>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
@@ -97,10 +105,7 @@ function Idle() {
           </View>
         </>
         <>
-          <Row>
-            <T v="heading" header style={{ flex: 1 }}>Your routines</T>
-            <Button kind="quiet" icon="plus" label="New" onPress={() => router.push('/new-routine')} style={{ minHeight: 44 }} />
-          </Row>
+          <T v="heading" header>Your routines</T>
           <Card style={{ paddingVertical: 6, gap: 4 }}>
             {!routines.length && <T v="small" style={{ paddingVertical: 10 }}>Make your own, or open a ready-made one below and add it to yours.</T>}
             {routines.map((r) => <LinkRow key={r.id} title={r.title.trim() || 'My routine'} detail={r.items.length ? about(r.items, estimateMinutes(r.items, r.restSeconds)) : 'No exercises yet'} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} />)}
@@ -293,6 +298,7 @@ function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: 
 }
 
 const styles = StyleSheet.create({
+  add: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   // On the glow, black drops out of the picture. Where that isn't supported it stays a rounded card.
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#000', mixBlendMode: 'screen' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
