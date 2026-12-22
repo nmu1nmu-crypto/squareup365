@@ -230,7 +230,7 @@ function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: 
   const unit = useStore((s) => s.profile!.unit);
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={[styles.hero, { height: Math.max(130, height * 0.6 - 304) }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={[styles.hero, { height: Math.max(92, height * 0.6 - 308) }]}>
         <Poster exercise={exercise} whole />
       </Pressable>
       <View>

@@ -9,7 +9,7 @@ import { BODY_PART_LABEL, getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { coachNotes } from '@/lib/coach';
 import { loadLabel, longDate, plural, shortDate, volume } from '@/lib/format';
-import { useNow } from '@/lib/hooks';
+import { useLayout, useNow } from '@/lib/hooks';
 import { PLACES } from '@/lib/options';
 import { addWeeks, weekDays, weekSummary } from '@/lib/progress';
 import { goalsOf } from '@/lib/setup';
@@ -37,6 +37,9 @@ export default function Today() {
   const lastWeek = weekSummary(workouts, addWeeks(weekStart(now).getTime(), -1));
   const recap = early && lastWeek.count > 0 ? { s: lastWeek, ago: 1 } : thisWeek.count > 0 ? { s: thisWeek, ago: 0 } : null;
   const goal = goalsOf(profile).week;
+  const { width, two, wide } = useLayout();
+  // Two narrow columns, as on an open foldable, have no room for words beside the figures.
+  const stacked = two && !wide;
   const title = active ? active.title.trim() || 'Workout' : session.title;
   const shownItems = active ? active.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps })) : session.items;
   const shownParts = [...new Set(shownItems.map((i) => BODY_PART_LABEL[getExercise(i.exerciseId)!.bodyPart]))];
@@ -90,15 +93,15 @@ export default function Today() {
             </View>
           </Card>
           <Segmented label="Where you’re training" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
-          <Card style={{ flexDirection: 'row', padding: 0, gap: 0, overflow: 'hidden', backgroundColor: '#000' }}>
-            <View style={{ flex: 1, padding: 18, paddingRight: 0, gap: 10, justifyContent: 'space-between' }}>
+          <Card style={{ flexDirection: stacked ? 'column' : 'row', padding: 0, gap: 0, overflow: 'hidden', backgroundColor: '#000' }}>
+            <View style={[!stacked && { flex: 1 }, { paddingTop: 18, paddingLeft: 18, gap: 10, justifyContent: 'space-between' }, !stacked && { paddingBottom: 18 }]}>
               <View>
                 <T v="small" tone="soft">{active ? 'In progress' : 'Up next'}</T>
                 <T v="title" header>{title}</T>
               </View>
-              <T v="small">{shownParts.join('\n')}</T>
+              <T v="small">{shownParts.join(stacked ? ', ' : '\n')}</T>
             </View>
-            <View style={{ marginVertical: 8 }}><BodyMap levels={partLevels(shownItems)} height={224} /></View>
+            <View style={{ marginVertical: 8 }}><BodyMap levels={partLevels(shownItems)} height={width < 380 ? 190 : 224} /></View>
           </Card>
           <Card style={{ paddingBottom: 6 }}>
             <Row style={{ alignItems: 'flex-end' }}>
