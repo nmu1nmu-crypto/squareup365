@@ -4,7 +4,7 @@ on:
   push:
     branches: [font-preview]
 permissions:
-  contents: read
+  contents: write
 jobs:
   film:
     runs-on: macos-15-intel
@@ -14,9 +14,11 @@ jobs:
       - run: npm install --no-save playwright@1.63.0 && npx playwright install chromium
       - run: node record.js now & node record.js sf & wait
       - run: ls frames-now | wc -l && test "$(ls frames-now | wc -l)" = "$(ls frames-sf | wc -l)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frames
-          path: frames-*
-          retention-days: 1
-          compression-level: 0
+      - run: |
+          npm install --no-save ffmpeg-static
+          for v in now sf; do node_modules/ffmpeg-static/ffmpeg -loglevel error -framerate 25 -i "frames-$v/%05d.jpg" -c:v libx264 -pix_fmt yuv420p -crf 14 "film-$v.mp4"; done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f film-now.mp4 film-sf.mp4
+          git commit -qm "Add the two films"
+          git push origin HEAD:font-preview
