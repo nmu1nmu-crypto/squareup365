@@ -19,7 +19,7 @@ export const PRESETS: { label: string; parts: BodyPart[] }[] = [
   { label: 'Lower', parts: [...LOWER, 'core'] },
 ];
 
-/** Sets per body part over the last two weeks. Helpers count for half, as in Stats. */
+/** Sets per body part over the last two weeks. Helpers count for half, as in the monthly summary. */
 export function recentSets(workouts: Workout[], now = Date.now(), days = 14): Record<BodyPart, number> {
   const sets = Object.fromEntries(BODY_PARTS.map((p) => [p, 0])) as Record<BodyPart, number>;
   for (const w of finished(workouts)) {

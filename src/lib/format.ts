@@ -33,6 +33,9 @@ export function loadLabel(ex: Exercise, kg: number, unit: Unit): string {
   return weight(kg, unit) + (ex.load === 'pair' ? ' each' : '');
 }
 
+/** "46 min", "2 h", "2 h 27 min" */
+export const hours = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
+
 export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);

@@ -1,6 +1,6 @@
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
-import { addWeeks, awards, exerciseTrend, goalProgress, monthBuckets, personalBests, weekBuckets, weekSummary } from '@/lib/progress';
+import { addWeeks, awards, byDay, effortOf, exerciseTrend, goalProgress, monthBuckets, monthTotals, personalBests, weekBuckets, weekSummary } from '@/lib/progress';
 import { fits, goalsOf } from '@/lib/setup';
 import { readShared, shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
@@ -200,5 +200,30 @@ describe('store', () => {
     s().addMeasure({ at: 2, kg: 79 });
     expect(s().measures).toHaveLength(3);
     expect(recordsOf(s()).map((r) => (r.data as { kg?: number }).kg)).toEqual([79]);
+  });
+});
+
+describe('history', () => {
+  const a = log('2026-12-14T18:00', 'incline-press', 10, [set(20, 10)]);
+  const b = log('2026-12-14T07:00', 'incline-press', 10, [set(20, 10)]);
+  const c = log('2026-12-20T23:59', 'incline-press', 10, [set(25, 10)], { startedAt: new Date('2026-12-20T22:29').getTime() });
+  const gone = log('2026-12-16T18:00', 'incline-press', 10, [set(20, 10)], { deletedAt: 1 });
+  const monday = new Date('2026-12-14T00:00').getTime();
+
+  it('puts each workout on its own day and leaves out deleted ones', () => {
+    expect(byDay([a, b, c, gone], monday, 7).map((l) => l.map((w) => w.id))).toEqual([[a.id, b.id], [], [], [], [], [], [c.id]]);
+  });
+  it('keeps days straight when the clocks change', () => {
+    const w = log('2026-10-26T00:30', 'incline-press', 10, [set(20, 10)]);
+    expect(byDay([w], new Date('2026-10-19T00:00').getTime(), 14).findIndex((l) => l.length)).toBe(7);
+  });
+  it('weights heart rate by time and only adds up what was measured', () => {
+    const stats = new Map([[a.id, { average: 120, highest: 150, kcal: 200 }], [c.id, { average: 140, highest: 160, kcal: null }]]);
+    expect(effortOf([a, b, c], stats)).toEqual({ bpm: 135, kcal: 200 });
+    expect(effortOf([b], stats)).toEqual({ bpm: null, kcal: null });
+  });
+  it('counts a month, including across new year', () => {
+    expect(monthTotals([a, b, c, gone], 2026, 11)).toEqual({ minutes: 150, bests: 1 });
+    expect(monthTotals([a, b, c, gone], 2027, -1)).toEqual({ minutes: 150, bests: 1 });
   });
 });

@@ -66,7 +66,7 @@ describe('the week strip', () => {
   });
   it('adds up a month', () => {
     const list = [done('2026-11-30T23:59:00'), done('2026-12-01T00:30:00'), done('2026-12-22T09:00:00')];
-    expect(monthTotals(list, 2026, 11)).toEqual({ sets: 2, minutes: 2, bests: 0 });
-    expect(monthTotals(list, 2026, 10)).toMatchObject({ sets: 1 });
+    expect(monthTotals(list, 2026, 11)).toEqual({ minutes: 2, bests: 0 });
+    expect(monthTotals(list, 2026, 10)).toMatchObject({ minutes: 1 });
   });
 });

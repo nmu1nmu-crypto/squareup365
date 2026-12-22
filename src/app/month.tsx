@@ -1,69 +1,78 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
-import { BarChart, Dashes, DashRing, Numbers } from '@/components/charts';
-import { WorkoutRow } from '@/components/workout-row';
-import { Card, Columns, IconButton, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
+import { BarChart, Dashes } from '@/components/charts';
+import { Card, Columns, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, getExercise } from '@/data/exercises';
-import { MONTHS, plural, shortDate, volume, volumeShort, weight } from '@/lib/format';
-import { monthBuckets, monthTotals, weekBuckets } from '@/lib/progress';
-import { goalsOf } from '@/lib/setup';
+import { hours, MONTHS, plural, shortDate, volume, volumeShort, weight } from '@/lib/format';
+import { useWorkoutsStats } from '@/lib/health-sync';
+import { effortOf, monthBuckets, monthTotals, monthWorkouts, weekBuckets } from '@/lib/progress';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { finished, monthStats } from '@/lib/training';
+import { monthStats } from '@/lib/training';
 
-export default function Stats() {
+export default function Month() {
   const t = useTheme();
   const unit = useStore((s) => s.profile!.unit);
   const workouts = useStore((s) => s.workouts);
-  const today = new Date();
+  // Months counted from year 0, so stepping back never has to think about new year.
+  const [newest] = useState(() => new Date().getFullYear() * 12 + new Date().getMonth());
   const [offset, setOffset] = useState(0);
   const [range, setRange] = useState<'weeks' | 'months'>('weeks');
   const [measure, setMeasure] = useState<'volume' | 'minutes' | 'count'>('volume');
   const buckets = range === 'weeks' ? weekBuckets(workouts) : monthBuckets(workouts);
-  const shown = new Date(today.getFullYear(), today.getMonth() - offset, 1);
-  const s = monthStats(workouts, shown.getFullYear(), shown.getMonth());
-  const totals = monthTotals(workouts, shown.getFullYear(), shown.getMonth());
-  const goal = useStore((x) => goalsOf(x.profile!).month);
-  const previous = MONTHS[(shown.getMonth() + 11) % 12];
+  const year = Math.floor((newest - offset) / 12);
+  const month = (newest - offset) % 12;
+  const s = monthStats(workouts, year, month);
+  const totals = monthTotals(workouts, year, month);
+  const before = monthTotals(workouts, year, month - 1);
+  const current = useMemo(() => monthWorkouts(workouts, year, month), [workouts, year, month]);
+  const previous = useMemo(() => monthWorkouts(workouts, year, month - 1), [workouts, year, month]);
+  const stats = useWorkoutsStats(useMemo(() => [...current, ...previous], [current, previous]));
+  const effort = effortOf(current, stats);
+  const effortBefore = effortOf(previous, stats);
+  const last = MONTHS[(month + 11) % 12];
+  const beats = (v: number | null) => (v === null ? 'Not measured' : `${Math.round(v)} bpm`);
+  const burned = (v: number | null) => (v === null ? 'Not measured' : `${Math.round(v).toLocaleString('en-GB')} kcal`);
+  const tiles: [label: string, value: string, before: string, color: string][] = [
+    ['Workouts', `${s.count}`, `${s.previousCount}`, t.data[0]],
+    ['Time', hours(totals.minutes), hours(before.minutes), t.data[1]],
+    ['Volume', volumeShort(s.volume, unit), volumeShort(s.previousVolume, unit), t.data[2]],
+    ['New bests', `${totals.bests}`, `${before.bests}`, t.data[0]],
+  ];
+  // Left out altogether when nothing was measured, so nobody sees a heart rate of zero.
+  if (effort.bpm !== null || effortBefore.bpm !== null) tiles.push(['Average heart rate', beats(effort.bpm), beats(effortBefore.bpm), t.data[3]]);
+  if (effort.kcal !== null || effortBefore.kcal !== null) tiles.push(['Active calories', burned(effort.kcal), burned(effortBefore.kcal), t.data[3]]);
   const peak = Math.max(1, ...s.byDay.map((d) => d.volume));
   const top = s.parts[0]?.sets ?? 1;
-  const diff = s.count - s.previousCount;
   const change = s.previousVolume > 0 && offset > 0 ? Math.round((s.volume / s.previousVolume - 1) * 100) : null;
-  const recent = finished(workouts).slice(0, 3);
 
   return (
-    <Screen tab>
+    <Screen>
       <Row>
         <View style={{ flex: 1 }}>
-          <T v="small" tone="muted">{shown.getFullYear()}</T>
-          <T v="title" header>{MONTHS[shown.getMonth()]}</T>
+          <T v="small" tone="muted">{year}{offset === 0 ? ', so far' : ''}</T>
+          <T v="title" header>{MONTHS[month]}</T>
         </View>
         <IconButton icon="back" label="Previous month" onPress={() => setOffset(offset + 1)} />
-        {offset > 0 && <IconButton icon="chevron" label="Next month" onPress={() => setOffset(offset - 1)} />}
+        <IconButton icon="chevron" label="Next month" disabled={offset === 0} onPress={() => setOffset(offset - 1)} />
       </Row>
       <Columns>
         <>
-          <Card style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-around', gap: 18 }}>
-            <View accessible accessibilityLabel={`${plural(s.count, 'workout')} this month. Goal ${goal}`}>
-              <DashRing size={132} fraction={s.count / goal} dashes={24} stroke={7} round color={t.accent} track={t.raised}>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                  <T v="hero" style={{ fontSize: 38, lineHeight: 42 }}>{s.count}</T>
-                  <T v="number" tone="muted">/{goal}</T>
-                </View>
-                <T v="label" tone="body">workouts</T>
-              </DashRing>
-            </View>
-            <Numbers items={[['Sets', `${totals.sets}`], ['Volume', volumeShort(s.volume, unit)], ['Time', totals.minutes < 60 ? `${totals.minutes} min` : `${Math.round(totals.minutes / 60)} h`], ['Bests', `${totals.bests}`]]} />
-            <T v="small" tone="muted" style={{ width: '100%' }}>
-              {s.count === 0 ? 'Nothing logged this month.' : s.previousCount === 0 ? `${plural(s.count, 'workout')} logged.` : diff === 0 ? `The same as ${previous}.` : `${Math.abs(diff)} ${diff > 0 ? 'more' : 'fewer'} than ${previous}${offset === 0 ? ' so far' : ''}.`}
-            </T>
-          </Card>
+          <View style={styles.tiles}>
+            {tiles.map(([label, value, was, color]) => (
+              <Card key={label} style={styles.tile}>
+                <T v="small">{label}</T>
+                <T v="number" numberOfLines={1} style={{ color }}>{value}</T>
+                <T v="small" tone="muted">{last}: {was}</T>
+              </Card>
+            ))}
+          </View>
+          {tiles.length > 4 && <T v="small" tone="muted">Heart rate and calories were measured by your watch or strap, from Apple Health. They stay on this device.</T>}
           <Card>
             <Row>
               <T v="heading" header>Volume by day</T>
-              {change !== null && <T v="small" tone="soft">{change >= 0 ? '+' : ''}{change}% vs {previous.slice(0, 3)}</T>}
+              {change !== null && <T v="small" tone="soft">{change >= 0 ? '+' : ''}{change}% vs {last.slice(0, 3)}</T>}
             </Row>
             <View accessible accessibilityLabel={`Volume by day. ${s.byDay.filter((d) => d.trained).length} training days this month`} style={{ flexDirection: 'row', alignItems: 'flex-end', height: 90, gap: 3 }}>
               {s.byDay.map((d, i) => (
@@ -112,18 +121,13 @@ export default function Stats() {
               }}
             />
           </Card>
-          <Card style={{ paddingVertical: 6, gap: 4 }}>
-            <LinkRow icon="stats" title="Weekly summary" onPress={() => router.push('/week')} />
-            <LinkRow icon="today" title="All workouts" onPress={() => router.push('/history')} />
-          </Card>
-          {recent.length > 0 && (
-            <Card style={{ gap: 6 }}>
-              <T v="heading" header>Recent workouts</T>
-              {recent.map((w) => <WorkoutRow key={w.id} workout={w} />)}
-            </Card>
-          )}
         </>
       </Columns>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { flexGrow: 1, flexBasis: '45%', padding: 14, gap: 2, borderRadius: 20 },
+});

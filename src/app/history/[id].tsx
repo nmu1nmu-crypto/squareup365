@@ -25,7 +25,7 @@ export default function WorkoutDetail() {
   const profile = useStore((s) => s.profile)!;
   const { unit } = profile;
   const [asking, setAsking] = useState(false);
-  if (!workout) return <Redirect href="/stats" />;
+  if (!workout) return <Redirect href="/history" />;
   const earned = earnedIn(workout, workouts, goalsOf(profile).week);
   const sets = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 
@@ -60,7 +60,7 @@ export default function WorkoutDetail() {
           ))}
         </Card>
       )}
-      <T v="small" tone="muted">Something wrong? Edit any set below and your stats update.</T>
+      <T v="small" tone="muted">Something wrong? Edit any set below and your history updates.</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -8 }}>
         {workout.exercises.map((e, i) => {
           const ex = getExercise(e.exerciseId);
@@ -81,7 +81,7 @@ export default function WorkoutDetail() {
           useStore.getState().deleteWorkout(workout.id);
         }}
         title="Delete this workout?"
-        message="It will be removed from your history and stats."
+        message="It will be removed from your history."
         action="Delete"
       />
     </Screen>

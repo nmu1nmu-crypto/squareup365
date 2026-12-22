@@ -74,7 +74,7 @@ export function coachNotes(workouts: Workout[], now = Date.now()): string[] {
   const streak = weekStreak(workouts, now);
   if (streak > 1) notes.push(`You’ve trained ${streak} weeks in a row.`);
   const least = month.parts[month.parts.length - 1];
-  if (month.parts.length > 3 && least.sets < month.parts[0].sets / 3) notes.push('Your muscle balance is lopsided this month. Stats shows which body parts are behind.');
+  if (month.parts.length > 3 && least.sets < month.parts[0].sets / 3) notes.push('Your muscle balance is lopsided this month. The monthly summary in History shows which body parts are behind.');
   if (!notes.length) notes.push('Keep logging every set. Rating effort (RPE) helps me judge when to add weight.');
   return notes;
 }

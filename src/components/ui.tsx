@@ -53,10 +53,10 @@ export function Button({ label, onPress, icon, kind = 'primary', disabled, style
   );
 }
 
-export function IconButton({ icon, label, onPress, active }: { icon: IconName; label: string; onPress: () => void; active?: boolean }) {
+export function IconButton({ icon, label, onPress, active, disabled }: { icon: IconName; label: string; onPress: () => void; active?: boolean; disabled?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.iconButton, { backgroundColor: active ? t.tint : t.raised, opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.iconButton, { backgroundColor: active ? t.tint : t.raised, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }]}>
       <Icon name={icon} size={20} color={active ? t.accent : t.body} />
     </Pressable>
   );
@@ -71,15 +71,16 @@ export function Chip({ label }: { label: string }) {
   );
 }
 
-export function Segmented<V extends string | number>({ options, value, onChange, label }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; label: string }) {
+/** `tight` lets longer words take more room, for five options on a phone, and wraps when they don't fit. */
+export function Segmented<V extends string | number>({ options, value, onChange, label, tight }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; label: string; tight?: boolean }) {
   const t = useTheme();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segmented, { backgroundColor: t.card, borderColor: t.line }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segmented, { backgroundColor: t.card, borderColor: t.line }, tight && { gap: 0, flexWrap: 'wrap' }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => onChange(o.value)} style={[styles.segment, on && { backgroundColor: t.accent }]}>
-            <Text style={[VARIANTS.strong, { fontSize: 14, color: on ? t.onAccent : t.body }]}>{o.label}</Text>
+          <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => onChange(o.value)} style={[styles.segment, tight && { flexBasis: 'auto', flexShrink: 0, paddingHorizontal: 4 }, on && { backgroundColor: t.accent }]}>
+            <Text style={[VARIANTS.strong, { fontSize: tight ? 13 : 14, color: on ? t.onAccent : t.body }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -132,7 +133,7 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
 }
 
 /** A row that opens another screen. */
-export function LinkRow({ icon, title, detail, onPress }: { icon?: IconName; title: string; detail?: string; onPress: () => void }) {
+export function LinkRow({ icon, title, detail, value, onPress }: { icon?: IconName; title: string; detail?: string; value?: string; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: pressed ? 0.7 : 1 })}>
@@ -141,6 +142,7 @@ export function LinkRow({ icon, title, detail, onPress }: { icon?: IconName; tit
         <T v="strong">{title}</T>
         {detail && <T v="small" tone="muted">{detail}</T>}
       </View>
+      {value && <T v="small" tone="muted">{value}</T>}
       <Icon name="chevron" size={18} color={t.muted} />
     </Pressable>
   );

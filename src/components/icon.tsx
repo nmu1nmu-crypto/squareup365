@@ -4,6 +4,7 @@ const PATHS = {
   today: 'M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4M9 12l2 2 4-4',
   exercises: 'M3 9v6M21 9v6M6 6v12M18 6v12M6 12h12',
   workout: 'M12 5a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 9v4l3 2M9 2h6',
+  history: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 7v5l3 2',
   stats: 'M4 20V10M10 20V4M16 20v-7M21 20v-4',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',

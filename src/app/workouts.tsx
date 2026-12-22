@@ -3,7 +3,7 @@ import { Card, Screen, T } from '@/components/ui';
 import { useStore } from '@/lib/store';
 import { finished } from '@/lib/training';
 
-export default function History() {
+export default function Workouts() {
   const list = finished(useStore((s) => s.workouts));
   return (
     <Screen>

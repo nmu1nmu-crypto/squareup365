@@ -9,11 +9,11 @@ import { T } from '@/components/ui';
 import { useAndroidKeyboard, useLayout } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
 
-const TABS: { name: string; href: '/' | '/exercises' | '/workout' | '/stats' | '/profile'; icon: IconName; label: string }[] = [
+const TABS: { name: string; href: '/' | '/exercises' | '/workout' | '/history' | '/profile'; icon: IconName; label: string }[] = [
   { name: 'index', href: '/', icon: 'today', label: 'Today' },
   { name: 'exercises', href: '/exercises', icon: 'exercises', label: 'Exercises' },
   { name: 'workout', href: '/workout', icon: 'workout', label: 'Workout' },
-  { name: 'stats', href: '/stats', icon: 'stats', label: 'Stats' },
+  { name: 'history', href: '/history', icon: 'history', label: 'History' },
   { name: 'profile', href: '/profile', icon: 'user', label: 'Profile' },
 ];
 

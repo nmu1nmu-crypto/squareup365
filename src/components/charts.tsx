@@ -82,6 +82,24 @@ export function BarChart({ bars, summary, label, height = 110 }: { bars: { key: 
   );
 }
 
+/** One bar for each day of a week, with its value above it. */
+export function WeekBars({ days, color, label }: { days: { day: string; value: number; text: string }[]; color: string; label: string }) {
+  const t = useTheme();
+  const peak = Math.max(1, ...days.map((d) => d.value));
+  const said = days.filter((d) => d.value).map((d) => `${d.day} ${d.text}`).join(', ');
+  return (
+    <View accessible accessibilityLabel={`${label}. ${said || 'Nothing logged'}`} style={{ flexDirection: 'row', alignItems: 'flex-end', height: 130, gap: 6 }}>
+      {days.map((d) => (
+        <View key={d.day} style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 5 }}>
+          {d.value > 0 && <T v="label" tone="body" numberOfLines={1} style={{ fontSize: 11, lineHeight: 14 }}>{d.text}</T>}
+          <View style={{ width: '100%', height: d.value ? Math.max(8, (d.value / peak) * 86) : 4, borderRadius: 6, backgroundColor: d.value ? color : t.raised }} />
+          <T v="label" tone="muted">{d.day}</T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Progress towards a goal. It stays full once you pass the target. */
 export function Ring({ done, target, label, size = 84 }: { done: number; target: number; label: string; size?: number }) {
   const t = useTheme();

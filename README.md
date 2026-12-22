@@ -11,8 +11,8 @@ What's in it:
 - **GymPal**, the trainer (`src/lib/trainer.ts`): builds a session from the muscles, time, energy and equipment you pick, or from a typed or dictated sentence. It is plain rules on the device, not AI. The name lives in `TRAINER_NAME`.
 - **Weekly plan** for 2 to 5 days, your own routines, ready-made routines and sharing by link.
 - **Your equipment** per place, including which dumbbells you own. Suggestions only use those.
-- **Progress**: goals, streaks, awards, weekly summary, body measures and charts.
-- **Apple Health** (`src/lib/health.ios.ts`): off until switched on in the first open or in the profile. It saves finished workouts and the weight, body fat and waist you enter. It reads weight, body fat, waist and height for body measures, heart rate and active calories for workout summaries, and sleep and resting heart rate for GymPal's easier-day suggestion (`src/lib/readiness.ts`). Nothing read from Health is backed up or sent to the AI chat, and it must stay that way: Apple's rules 5.1.2(i) and 5.1.3 restrict sharing it. The app has no way to measure calories, so it never saves them. Health Connect for Android is not built yet.
+- **History** (`src/app/(tabs)/history.tsx`): one tab for the weekly chart, calendar, goals, monthly and weekly summaries, every workout, awards and body measures.
+- **Apple Health** (`src/lib/health.ios.ts`): off until switched on in the first open or in the profile. It saves finished workouts and the weight, body fat and waist you enter. It reads weight, body fat, waist and height for body measures, heart rate and active calories for workout summaries and the History tab, and sleep and resting heart rate for GymPal's easier-day suggestion (`src/lib/readiness.ts`). Nothing read from Health is backed up or sent to the AI chat, and it must stay that way: Apple's rules 5.1.2(i) and 5.1.3 restrict sharing it. The app has no way to measure calories, so it never saves them. Health Connect for Android is not built yet.
 - **Rest alert**: a local notification when rest ends. No push server.
 
 ## Run it

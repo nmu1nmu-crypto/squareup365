@@ -1,4 +1,5 @@
 import { BODY_PARTS, getExercise, type BodyPart } from '@/data/exercises';
+import type { WorkoutStats } from './health';
 import { goalsOf } from './setup';
 import { finished, oneRepMax, weekStart, workoutVolume } from './training';
 import type { Goals, Measure, Profile, Workout } from './types';
@@ -143,15 +144,33 @@ export function weekSummary(workouts: Workout[], at = Date.now()): WeekSummary {
   };
 }
 
-/** The month's totals that the training stats don't carry. */
-export function monthTotals(workouts: Workout[], year: number, month: number): { sets: number; minutes: number; bests: number } {
-  const from = new Date(year, month, 1).getTime();
-  const end = new Date(year, month + 1, 1).getTime();
-  const list = between(workouts, from, end);
+/** Finished workouts on each of `days` days from `from`, newest first within a day. */
+export function byDay(workouts: Workout[], from: number, days: number): Workout[][] {
+  const start = new Date(from);
+  const at = (i: number) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i).getTime();
+  return Array.from({ length: days }, (_, i) => between(workouts, at(i), at(i + 1)));
+}
+
+export const monthWorkouts = (workouts: Workout[], year: number, month: number) => between(workouts, new Date(year, month, 1).getTime(), new Date(year, month + 1, 1).getTime());
+
+/** Average heart rate, weighted by how long each workout was, and total calories. Null when nothing was measured. */
+export function effortOf(list: Workout[], stats: ReadonlyMap<string, WorkoutStats>): { bpm: number | null; kcal: number | null } {
+  const measured = list.flatMap((w) => (stats.has(w.id) ? [{ minutes: minutesOf(w), ...stats.get(w.id)! }] : []));
+  const minutes = measured.reduce((n, m) => n + m.minutes, 0);
+  const burned = measured.flatMap((m) => (m.kcal === null ? [] : [m.kcal]));
   return {
-    sets: list.reduce((n, w) => n + w.exercises.reduce((m, e) => m + e.sets.filter((s) => s.done).length, 0), 0),
+    bpm: minutes ? measured.reduce((n, m) => n + m.average * m.minutes, 0) / minutes : null,
+    kcal: burned.length ? burned.reduce((n, k) => n + k, 0) : null,
+  };
+}
+
+/** The month's totals that the training stats don't carry. */
+export function monthTotals(workouts: Workout[], year: number, month: number): { minutes: number; bests: number } {
+  const list = monthWorkouts(workouts, year, month);
+  const ids = new Set(list.map((w) => w.id));
+  return {
     minutes: Math.round(list.reduce((n, w) => n + minutesOf(w), 0)),
-    bests: personalBests(workouts).filter((b) => b.at >= from && b.at < end).length,
+    bests: personalBests(workouts).filter((b) => ids.has(b.workoutId)).length,
   };
 }
 

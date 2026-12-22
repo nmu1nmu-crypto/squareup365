@@ -43,7 +43,7 @@ export default function RootLayout() {
         <Stack.Protected guard={start === '(tabs)'} redirectTo={start}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
-          <Stack.Screen name="history/index" options={{ title: 'All workouts' }} />
+          <Stack.Screen name="workouts" options={{ title: 'All workouts' }} />
           <Stack.Screen name="history/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="coach" options={{ title: 'Training notes' }} />
           <Stack.Screen name="trainer" options={{ title: TRAINER_NAME }} />
@@ -56,6 +56,7 @@ export default function RootLayout() {
           <Stack.Screen name="equipment" options={{ title: 'Your equipment' }} />
           <Stack.Screen name="goals" options={{ title: 'Goals and awards' }} />
           <Stack.Screen name="measures" options={{ title: 'Body measures' }} />
+          <Stack.Screen name="month" options={{ title: 'Monthly summary' }} />
           <Stack.Screen name="week" options={{ title: 'Weekly summary' }} />
           <Stack.Screen name="account" options={{ title: 'Account and data' }} />
           <Stack.Screen name="premium" options={{ title: 'Premium', presentation: 'modal' }} />
