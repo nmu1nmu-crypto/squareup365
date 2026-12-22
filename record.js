@@ -17,7 +17,7 @@ const real0=ms=>new Promise(r=>setTimeout(r,ms));
  await p.goto(`http://localhost:${s.address().port}/`);await real0(1500);
  const cdp=await c.newCDPSession(p);let n=0;
  const real=real0;
- const film=async secs=>{for(let i=0;i<secs*FPS&&n<limit;i++){await p.clock.runFor(1000/FPS);const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:92});fs.writeFileSync(`${out}/${String(n++).padStart(5,'0')}.jpg`,Buffer.from(data,'base64'))}};
+ const film=async secs=>{for(let i=0;i<secs*FPS&&n<limit;i++){await p.clock.runFor(1000/FPS);const {data}=await cdp.send('Page.captureScreenshot',{format:'jpeg',quality:92,clip:{x:0,y:0,width:390,height:844,scale:2}});fs.writeFileSync(`${out}/${String(n++).padStart(5,'0')}.jpg`,Buffer.from(data,'base64'))}};
  const btn=x=>p.getByRole('button',{name:x,exact:true});
  // Lets the pretend server answer without moving the film on.
  const settle=async to=>{for(let i=0;i<40&&!(await btn(to).isVisible());i++){await p.clock.runFor(1);await real(50)}};
