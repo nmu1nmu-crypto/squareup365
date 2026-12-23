@@ -2,7 +2,7 @@ import { Card, Columns, Screen, T } from '@/components/ui';
 
 /** Plain-language terms and privacy. Have a lawyer check them, and add a contact address, before the public launch. */
 const PRIVACY: [string, string][] = [
-  ['On your device', 'Your workouts, routines, body measurements and settings are saved on this device, and work without internet.'],
+  ['On your device', 'Your workouts, routines, body measurements and settings are saved on this device, and work without internet. Exercise clips and muscle maps are downloaded from our server and kept on this device.'],
   ['Your account', 'You sign in with your Apple Account or an email code. We store your email address, or the private one Apple makes if you hide yours. Our server is hosted by Supabase in London.'],
   ['Backup', 'If you agree to backup, we also store a copy of your workouts, routines, own exercises, measurements and settings, so you can use them on another device. Only you can read your records through the app. You can turn backup off under Account and data in your profile. That stops new copies. The copy already made stays until you delete your account.'],
   ['Apple Health', 'This is off until you turn it on. You choose each item on Apple’s own screen. The app saves your finished workouts, and the weight, body fat and waist you enter. It reads your weight, body fat, waist and height for your body measures, your heart rate and active calories for workout summaries, and your sleep and resting heart rate to suggest easier days. Everything read from Apple Health stays on this device. We never upload it, back it up, send it to the AI chat, sell it or use it for advertising.'],

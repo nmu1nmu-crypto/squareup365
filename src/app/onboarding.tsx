@@ -10,6 +10,7 @@ import { EQUIPMENT_PICTURE } from '@/data/equipment-pictures';
 import { kitLabel } from '@/data/equipment';
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type Exercise, type Place } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
+import { FIGURE } from '@/data/media.generated';
 import { dose, plural } from '@/lib/format';
 import { useLayout } from '@/lib/hooks';
 import { GOALS, LEVELS, UNITS, WEEKDAYS } from '@/lib/options';
@@ -242,7 +243,7 @@ function Bodies({ value, onChange }: { value: Body | null; onChange: (b: Body) =
     <View accessibilityRole="radiogroup" accessibilityLabel="Body" style={{ flexDirection: 'row', gap: 14 }}>
       {(['male', 'female'] as const).map((b) => (
         <Pressable key={b} accessibilityRole="radio" aria-checked={value === b} accessibilityState={{ checked: value === b }} onPress={() => onChange(b)} style={[styles.body, { borderColor: value === b ? t.accent : t.line }]}>
-          <Image source={mediaFor('incline-press', b, theme).map} contentFit="contain" style={{ width: '100%', marginTop: 14, height: height < 720 ? 170 : 250 }} accessible={false} />
+          <Image source={FIGURE[`${b}/${theme}`]} contentFit="contain" style={{ width: '100%', marginTop: 14, height: height < 720 ? 170 : 250 }} accessible={false} />
           <View style={[styles.bodyLabel, { backgroundColor: value === b ? t.accent : t.card }]}>
             <T v="strong" tone={value === b ? 'onAccent' : 'text'}>{b === 'male' ? 'Male' : 'Female'}</T>
           </View>

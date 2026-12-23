@@ -6,6 +6,7 @@ import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { BODY_PART_LABEL, type Effort, type Exercise } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
 import { useReducedMotion } from '@/lib/hooks';
+import { useFile } from '@/lib/offline-media';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { Icon } from './icon';
@@ -33,15 +34,23 @@ export function Poster({ exercise, compact, whole }: { exercise: Exercise; compa
 /** Looping demo for the chosen body and theme. Tap to pause. */
 export function Demo({ exercise }: { exercise: Exercise }) {
   const { clip, body } = useMedia(exercise.id);
+  const { uri, failed, retry } = useFile(clip);
   return (
     <View style={styles.demo}>
       <Poster exercise={exercise} whole />
-      {clip !== null && <Clip key={`${clip}`} clip={clip} label={`${body} figure doing the ${exercise.name.toLowerCase()}`} />}
+      {uri !== null && <Clip key={uri} clip={uri} label={`${body} figure doing the ${exercise.name.toLowerCase()}`} />}
+      {clip !== null && uri === null && (
+        <Pressable accessibilityRole="button" accessibilityLabel={failed ? 'Couldn’t load the clip. Try again' : 'Loading the clip'} disabled={!failed} onPress={retry} style={[StyleSheet.absoluteFill, styles.status]}>
+          <View style={styles.pill}>
+            <T v="label" style={{ color: '#F4F5F7' }}>{failed ? 'Couldn’t load the clip. Tap to try again.' : 'Loading the clip…'}</T>
+          </View>
+        </Pressable>
+      )}
     </View>
   );
 }
 
-function Clip({ clip, label }: { clip: number; label: string }) {
+function Clip({ clip, label }: { clip: string; label: string }) {
   const reduced = useReducedMotion();
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -116,11 +125,20 @@ const EFFORT: Record<Effort, { label: string; fraction: number }> = {
 export function MuscleMap({ exercise }: { exercise: Exercise }) {
   const t = useTheme();
   const { map, body } = useMedia(exercise.id);
+  const { uri, failed, retry } = useFile(map);
   return (
     <View style={{ gap: 16 }}>
       {map !== null && (
         <View style={styles.map}>
-          <Image source={map} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityLabel={`${body} muscle map with ${exercise.muscles.map((m) => m.name.toLowerCase()).join(', ')} highlighted`} />
+          {uri !== null ? (
+            <Image source={uri} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityLabel={`${body} muscle map with ${exercise.muscles.map((m) => m.name.toLowerCase()).join(', ')} highlighted`} />
+          ) : (
+            failed && (
+              <Pressable accessibilityRole="button" onPress={retry} style={[StyleSheet.absoluteFill, styles.placeholder]}>
+                <T v="label" style={{ color: '#F4F5F7' }}>Couldn’t load the muscle map. Tap to try again.</T>
+              </Pressable>
+            )
+          )}
         </View>
       )}
       <View style={{ gap: 14 }}>
@@ -145,6 +163,8 @@ const styles = StyleSheet.create({
   // The web <video> ignores inset-only sizing and falls back to its natural height.
   video: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
   placeholder: { alignItems: 'center', justifyContent: 'center', gap: 10 },
+  status: { justifyContent: 'flex-end', alignItems: 'center', padding: 12 },
+  pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: 'rgba(7,8,10,0.7)' },
   playBadge: { position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, marginLeft: -30, marginTop: -30, borderRadius: 30, backgroundColor: 'rgba(7,8,10,0.7)', alignItems: 'center', justifyContent: 'center' },
   map: { width: '100%', height: 240, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' },
 });

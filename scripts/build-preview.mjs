@@ -15,7 +15,7 @@ const html = readFileSync(join(root, 'dist/index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script src="\/([^"]+)"/g)].map((m) => m[1]);
 let code = scripts.map((s) => readFileSync(join(root, 'dist', s), 'utf8')).join('\n;\n');
 
-// Asset URLs are absolute in the export. Clips and fonts get a short name, resolved against this page.
+// Asset URLs are absolute in the export. Fonts get a short name, resolved against this page.
 // Images go into images.js as data URLs, which keeps the file count low enough to publish in one go.
 const IMAGES = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 const images = [];
@@ -32,6 +32,12 @@ for (const f of files.filter((f) => f.startsWith('assets/'))) {
   cpSync(join(root, 'dist', f), join(out, name));
   code = code.replaceAll(`"/${f}"`, `(self.__base+"${name}")`);
 }
+// Clips and muscle maps aren't in the export. The app looks for them in /exercise-media (see export:web in package.json),
+// so point that at a copy next to this page.
+cpSync(join(root, 'assets/media'), join(out, 'exercise-media'), { recursive: true, filter: (f) => !f.endsWith('-poster.jpg') });
+const before = code;
+code = code.replaceAll('`/exercise-media', '`${self.__base}exercise-media').replace(/(["'])\/exercise-media/g, 'self.__base+$1exercise-media');
+if (code === before) throw new Error('The export was not made with npm run export:web');
 writeFileSync(join(out, 'images.js'), `self.__img=${JSON.stringify(images)};`);
 writeFileSync(join(out, 'app.js'), code);
 const css = files.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(root, 'dist', f), 'utf8')).join('\n');
@@ -67,4 +73,4 @@ for (const name of ['images.js', 'app.js']) {
 `,
 );
 cpSync(join(root, 'scripts/preview.html'), join(out, 'index.html'));
-console.log(`preview ready: ${n} clips and fonts, ${images.length} images, ${(code.length / 1e6).toFixed(1)} MB of script`);
+console.log(`preview ready: ${n} fonts, ${images.length} images, ${(code.length / 1e6).toFixed(1)} MB of script`);
