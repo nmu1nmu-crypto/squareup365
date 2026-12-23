@@ -6,6 +6,7 @@ import { Button, Card, Chip, Columns, LinkRow, Row, Screen, T } from '@/componen
 import { BODY_PART_LABEL, BODY_PARTS, getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { kitLabel } from '@/data/equipment';
+import { dose } from '@/lib/format';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
@@ -61,7 +62,7 @@ export default function ReadyRoutineScreen() {
               <View key={e.exerciseId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={styles.thumb}><Poster exercise={e.ex} compact /></View>
                 <View style={{ flex: 1 }}>
-                  <LinkRow title={e.ex.name} detail={`${e.sets} × ${e.reps}${e.ex.perSide ? ' a side' : ''}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })} />
+                  <LinkRow title={e.ex.name} detail={`${dose(e.ex, e.sets, e.reps)}${e.ex.perSide ? ' a side' : ''}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })} />
                 </View>
               </View>
             ))}

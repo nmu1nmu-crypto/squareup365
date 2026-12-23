@@ -27,8 +27,21 @@ export function volumeShort(kg: number, unit: Unit): string {
   return `${(v / 1000).toFixed(v < 100_000 ? 1 : 0)}${unit === 'kg' ? ' t' : 'k lb'}`;
 }
 
+/** "45 s", "10 min", "1:30 min" */
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  return seconds % 60 ? `${clock(seconds * 1000)} min` : `${seconds / 60} min`;
+}
+
+/** What one set asks for: "10 reps", or "30 s" when it's timed. */
+export const amount = (ex: Exercise | undefined, reps: number) => (ex?.timed ? duration(reps) : plural(reps, 'rep'));
+
+/** "3 × 10", or "3 × 30 s" when it's timed. */
+export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `${sets} × ${ex?.timed ? duration(reps) : reps}`;
+
 /** "22.5 kg each", "12 kg", "Band", "Bodyweight" */
 export function loadLabel(ex: Exercise, kg: number, unit: Unit): string {
+  if (ex.timed === 'cardio') return 'Steady pace';
   if (ex.needs.flat().includes('bands')) return 'Band';
   if (ex.load === 'bodyweight' || kg === 0) return 'Bodyweight';
   return weight(kg, unit) + (ex.load === 'pair' ? ' each' : '');
@@ -45,8 +58,8 @@ export function clock(ms: number): string {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
-/** "42 kg est. 1RM" or "18 reps" */
-export const bestLabel = (b: { kind: 'max' | 'reps'; value: number }, unit: Unit) => (b.kind === 'reps' ? `${b.value} reps` : `${weight(b.value, unit)} est. 1RM`);
+/** "42 kg est. 1RM", "18 reps" or "45 s" */
+export const bestLabel = (b: { kind: 'max' | 'reps' | 'time'; value: number }, unit: Unit) => (b.kind === 'time' ? duration(b.value) : b.kind === 'reps' ? `${b.value} reps` : `${weight(b.value, unit)} est. 1RM`);
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

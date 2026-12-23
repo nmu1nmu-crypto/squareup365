@@ -76,7 +76,15 @@ export default function RoutineScreen() {
                 </Row>
                 <View style={styles.numbers}>
                   <View style={styles.number}><T v="small" tone="muted">Sets</T><Stepper label={`${ex.name} sets`} value={item.sets} min={1} max={10} onChange={(sets) => change(i, { sets })} /></View>
-                  <View style={styles.number}><T v="small" tone="muted">Reps{ex.perSide ? ' a side' : ''}</T><Stepper label={`${ex.name} reps`} value={item.reps} min={1} max={50} onChange={(reps) => change(i, { reps })} /></View>
+                  <View style={styles.number}><T v="small" tone="muted">{ex.timed === 'cardio' ? 'Minutes' : ex.timed ? 'Seconds' : 'Reps'}{ex.perSide ? ' a side' : ''}</T>
+                    {ex.timed === 'cardio' ? (
+                      <Stepper label={`${ex.name} minutes`} value={Math.max(1, Math.round(item.reps / 60))} min={1} max={120} onChange={(m) => change(i, { reps: m * 60 })} />
+                    ) : ex.timed ? (
+                      <Stepper label={`${ex.name} seconds`} value={item.reps} min={5} max={300} step={5} onChange={(reps) => change(i, { reps })} />
+                    ) : (
+                      <Stepper label={`${ex.name} reps`} value={item.reps} min={1} max={50} onChange={(reps) => change(i, { reps })} />
+                    )}
+                  </View>
                 </View>
               </Card>
             );

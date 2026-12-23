@@ -13,14 +13,14 @@ import { BodyMap } from '@/components/body-map';
 import { Button, Card, Columns, Confirm, IconButton, LinkRow, Row, Screen, T } from '@/components/ui';
 import { getExercise, type Exercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
-import { clock, plural, weightNumber } from '@/lib/format';
+import { amount, clock, plural, weightNumber } from '@/lib/format';
 import { saveToHealth } from '@/lib/health';
 import { useLayout, useNow } from '@/lib/hooks';
 import { DEFAULT_REST } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
-import { estimateMinutes, nextSession, suggest } from '@/lib/training';
+import { estimateMinutes, nextSession, suggest, timedReps } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
 
 /** A rest nobody came back from stops counting after this long. */
@@ -164,10 +164,20 @@ function Live({ workout }: { workout: Workout }) {
     if (stale) useStore.setState({ running: null, restEndsAt: null, restStartedAt: null });
   }, [stale]);
 
+  // A hold or cardio set has a time to reach. With two sides, the clock runs through both.
+  const timing = timed && getExercise(workout.exercises[timed.x].exerciseId);
+  const target = timing?.timed ? timed!.s.reps * (timing.perSide ? 2 : 1) : undefined;
+  const passed = target && running ? Math.floor((now - running.startedAt) / 1000 / (timing!.perSide ? target / 2 : target)) : 0;
+  useEffect(() => {
+    // Half way with two sides means swap, then once more at the end.
+    if (passed > 0 && passed <= (timing?.perSide ? 2 : 1) && Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, [passed, timing?.perSide]);
+  const goal = !target ? '' : target && passed >= (timing!.perSide ? 2 : 1) ? ', time reached' : timing!.perSide ? (passed ? ', other side' : `, ${amount(timing!, timed!.s.reps)} a side`) : `, aim for ${amount(timing!, timed!.s.reps)}`;
+
   const advance = () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (timed) {
-      editSet(null, timed.x, timed.n, { done: true });
+      editSet(null, timed.x, timed.n, { done: true, ...(timing?.timed && running && { reps: timedReps(timing, running.startedAt) }) });
       // Stay on this exercise, so its effort can be rated.
       setChosen(timed.x);
       if (doneSets + 1 < allSets) startRest();
@@ -199,7 +209,7 @@ function Live({ workout }: { workout: Workout }) {
   return (
     <Screen
       tab
-      panel={count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}` : ''} startedAt={workout.startedAt} restSeconds={workout.restSeconds ?? profile.restSeconds ?? DEFAULT_REST} action={action} onAction={advance} />}>
+      panel={count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} target={target} startedAt={workout.startedAt} restSeconds={workout.restSeconds ?? profile.restSeconds ?? DEFAULT_REST} action={action} onAction={advance} />}>
       <Row>
         <View style={{ flex: 1 }}>
           <T v={focus ? 'strong' : 'small'} tone={focus ? 'text' : 'muted'}>{workout.title}</T>
@@ -281,7 +291,7 @@ function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: 
       <View style={styles.tiles}>
         {sets.map((s, i) => {
           const now = s.id === timedId;
-          const load = exercise.load === 'bodyweight' || !s.kg ? plural(s.reps, 'rep') : `${weightNumber(s.kg, unit)} × ${s.reps}`;
+          const load = exercise.load === 'bodyweight' || !s.kg ? amount(exercise, s.reps) : `${weightNumber(s.kg, unit)} × ${s.reps}`;
           const state = s.done ? 'Done' : now ? 'Now' : 'To do';
           return (
             <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Set ${i + 1}, ${load}, ${state}. Edit sets`} onPress={onEdit} style={[styles.tile, { backgroundColor: t.card, borderColor: now ? t.accent : t.line }]}>

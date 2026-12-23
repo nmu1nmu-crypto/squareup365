@@ -37,6 +37,7 @@ export type SetEntry = {
   id: string;
   /** Always stored in kg, per dumbbell for pairs. */
   kg: number;
+  /** Seconds when the exercise is timed. The same goes for `targetReps` and a plan's `reps`. */
   reps: number;
   rpe: number | null;
   done: boolean;

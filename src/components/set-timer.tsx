@@ -21,6 +21,8 @@ export function useBigTimer(): boolean {
 type Props = {
   /** Shown while a set is timed, such as "Set 2 of 3". */
   setLabel: string;
+  /** Seconds to aim for, when the set is a hold or cardio. */
+  target?: number;
   startedAt: number;
   restSeconds: number;
   /** The main button. */
@@ -36,7 +38,7 @@ export function SetTimer(props: Props) {
 }
 
 /** What the timer reads right now. */
-function useReading({ setLabel, startedAt, restSeconds }: Props) {
+function useReading({ setLabel, target, startedAt, restSeconds }: Props) {
   const t = useTheme();
   const now = useNow(250);
   const { running, restStartedAt, restEndsAt, lastSetMs, timerShows } = useStore();
@@ -45,14 +47,14 @@ function useReading({ setLabel, startedAt, restSeconds }: Props) {
   const ms = { set: running ? now - running.startedAt : (lastSetMs ?? 0), rest: left, total: now - startedAt };
   const phase = resting ? 'rest' : running ? 'set' : 'total';
   const shows = timerShows === 'auto' || phase === 'total' ? phase : timerShows;
-  const lap = { set: 60_000, rest: resting ? Math.max(1, restEndsAt - (restStartedAt ?? now)) : restSeconds * 1000, total: 3_600_000 }[shows];
+  const lap = { set: target ? target * 1000 : 60_000, rest: resting ? Math.max(1, restEndsAt - (restStartedAt ?? now)) : restSeconds * 1000, total: 3_600_000 }[shows];
   return {
     resting,
     phase,
     ms,
     shows,
     time: clock(ms[shows]),
-    fraction: shows === 'rest' ? Math.min(1, ms.rest / lap) : (Math.max(0, ms[shows]) % lap) / lap,
+    fraction: shows === 'rest' ? Math.min(1, ms.rest / lap) : shows === 'set' && target ? Math.min(1, ms.set / lap) : (Math.max(0, ms[shows]) % lap) / lap,
     label: shows === 'total' ? 'Total time' : shows === 'rest' ? (!resting ? 'Next rest' : left ? 'Rest' : 'Rest over') : resting ? 'Last set' : setLabel,
     color: resting ? t.rest : t.accent,
     onColor: resting ? t.onRest : t.onAccent,

@@ -12,7 +12,7 @@ export type TrainerSession = { title: string; items: PlanItem[]; restSeconds: nu
 
 const DAY = 86_400_000;
 const UPPER: BodyPart[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps'];
-const LOWER: BodyPart[] = ['quads', 'glutes'];
+const LOWER: BodyPart[] = ['quads', 'glutes', 'calves'];
 export const PRESETS: { label: string; parts: BodyPart[] }[] = [
   { label: 'Full body', parts: ['quads', 'chest', 'back', 'glutes', 'shoulders', 'core'] },
   { label: 'Upper', parts: UPPER },
@@ -38,8 +38,10 @@ export function recentSets(workouts: Workout[], now = Date.now(), days = 14): Re
 export function overdue(workouts: Workout[], now = Date.now()): BodyPart[] {
   const sets = recentSets(workouts, now);
   const tired = recentSets(workouts, now, 2);
-  const rested = BODY_PARTS.filter((p) => tired[p] < 3);
-  return [...(rested.length >= 3 ? rested : BODY_PARTS)].sort((a, b) => sets[a] - sets[b]).slice(0, 3);
+  // Calves come along with legs. On their own they would nearly always look the most neglected.
+  const parts = BODY_PARTS.filter((p) => p !== 'calves');
+  const rested = parts.filter((p) => tired[p] < 3);
+  return [...(rested.length >= 3 ? rested : parts)].sort((a, b) => sets[a] - sets[b]).slice(0, 3);
 }
 
 /** How hard a list of exercises works each body part, from 0 to 1. Drives the body map. */
@@ -67,7 +69,7 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
   const parts = [...new Set(req.parts)].sort((a, b) => recent[a] - recent[b]);
   const newcomer = profile.experience === 'new';
   const pools = parts.map((part) => {
-    const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && fits(e, profile));
+    const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && !e.manual && fits(e, profile));
     const last = (e: Exercise) => historyFor(e.id, workouts)[0]?.at ?? 0;
     return pool.sort((a, b) => (newcomer ? Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner') : 0) || last(a) - last(b));
   });
@@ -144,6 +146,7 @@ const WORDS: [RegExp, BodyPart[]][] = [
   [/\btriceps?\b/, ['triceps']],
   [/\b(quads?|thighs?)\b/, ['quads']],
   [/\b(glutes?|bum|butt|hamstrings?|hammies)\b/, ['glutes']],
+  [/\b(calf|calves)\b/, ['calves']],
   [/\b(core|abs?|abdominals?|stomach)\b/, ['core']],
 ];
 const NUMBERS: Record<string, number> = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty five': 45, 'forty-five': 45, sixty: 60 };

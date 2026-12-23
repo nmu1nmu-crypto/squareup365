@@ -7,7 +7,7 @@ import { Button, Card, Columns, IconButton, LinkRow, Row, Screen, Segmented, T }
 import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { coachNotes } from '@/lib/coach';
-import { loadLabel, longDate, plural, shortDate, volumeShort } from '@/lib/format';
+import { dose, loadLabel, longDate, plural, shortDate, volumeShort } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { PLACES } from '@/lib/options';
@@ -113,7 +113,7 @@ export default function Today() {
                 <Row key={i.exerciseId} style={[styles.line, { borderColor: t.line }]}>
                   <View style={{ flex: 1 }}>
                     <T v="strong">{i.exercise.name}</T>
-                    <T v="small" tone="muted">{i.sets} × {s.reps} · {loadLabel(i.exercise, s.kg, profile.unit)}</T>
+                    <T v="small" tone="muted">{dose(i.exercise, i.sets, s.reps)} · {loadLabel(i.exercise, s.kg, profile.unit)}</T>
                   </View>
                   <IconButton icon="chevron" label={`${i.exercise.name} details`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: i.exerciseId } })} />
                 </Row>

@@ -92,7 +92,7 @@ describe('trainer', () => {
     expect(total('low')).toBeLessThan(total('high'));
   });
   it.each([
-    ['20 minutes, legs, feeling tired', { parts: ['quads', 'glutes'], minutes: 20, energy: 'low' }],
+    ['20 minutes, legs, feeling tired', { parts: ['quads', 'glutes', 'calves'], minutes: 20, energy: 'low' }],
     ['Half an hour of chest and back at home', { parts: ['chest', 'back'], minutes: 30, place: 'home' }],
     ['full body but no legs', { parts: ['chest', 'back', 'shoulders', 'core'] }],
     ['forty five minutes push day, I feel great', { parts: ['chest', 'shoulders', 'triceps'], minutes: 45, energy: 'high' }],

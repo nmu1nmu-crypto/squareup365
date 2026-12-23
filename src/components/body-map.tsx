@@ -16,6 +16,7 @@ const ZONES: [BodyPart, number, number, number, number][] = [
   ['back', 395, 95, 110, 180],
   ['triceps', 328, 166, 66, 100], ['triceps', 506, 166, 66, 100],
   ['glutes', 386, 277, 128, 176],
+  ['calves', 386, 456, 128, 130],
 ];
 const pct = (n: number, of: number) => `${(n / of) * 100}%` as DimensionValue;
 

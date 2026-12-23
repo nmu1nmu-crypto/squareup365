@@ -35,9 +35,9 @@ export function goalProgress(workouts: Workout[], profile: Pick<Profile, 'goals'
 
 // ---------------------------------------------------------------- personal bests
 
-export type Best = { exerciseId: string; at: number; workoutId: string; kind: 'max' | 'reps'; value: number };
+export type Best = { exerciseId: string; at: number; workoutId: string; kind: 'max' | 'reps' | 'time'; value: number };
 
-/** The best set of one exercise in one workout: estimated one-rep max, or reps when there is no weight. */
+/** The best set of one exercise in one workout: estimated one-rep max, or reps or seconds when there is no weight. */
 function bestOf(w: Workout, index: number): Omit<Best, 'at' | 'workoutId'> | null {
   const e = w.exercises[index];
   const ex = getExercise(e.exerciseId);
@@ -45,7 +45,7 @@ function bestOf(w: Workout, index: number): Omit<Best, 'at' | 'workoutId'> | nul
   const done = e.sets.filter((s) => s.done);
   if (ex.load === 'bodyweight') {
     const reps = Math.max(0, ...done.map((s) => s.reps));
-    return reps ? { exerciseId: ex.id, kind: 'reps', value: reps } : null;
+    return reps ? { exerciseId: ex.id, kind: ex.timed ? 'time' : 'reps', value: reps } : null;
   }
   const max = Math.max(0, ...done.map((s) => oneRepMax(s.kg, s.reps) ?? 0));
   return max ? { exerciseId: ex.id, kind: 'max', value: max } : null;
@@ -124,7 +124,7 @@ export function weekSummary(workouts: Workout[], at = Date.now()): WeekSummary {
       const n = done.length;
       const ex = getExercise(e.exerciseId);
       sets += n;
-      reps += done.reduce((t, s) => t + s.reps * (ex?.perSide ? 2 : 1), 0);
+      if (!ex?.timed) reps += done.reduce((t, s) => t + s.reps * (ex?.perSide ? 2 : 1), 0);
       if (n && ex) trained.add(ex.bodyPart);
     }
   const total = (l: Workout[]) => l.reduce((t, w) => t + workoutVolume(w), 0);

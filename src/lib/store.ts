@@ -8,7 +8,7 @@ import { DEFAULT_REST } from './setup';
 import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
-import { buildPlan, makeSets, newId, nextSession, planKey, startWorkout, suggest, targetReps, type Session } from './training';
+import { buildPlan, makeSets, newId, nextSession, planKey, startSets, startWorkout, suggest, targetReps, type Session } from './training';
 import type { CustomExercise, Measure, Plan, PlanItem, Profile, Routine, SetEntry, Workout } from './types';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
@@ -181,7 +181,7 @@ export const useStore = create<State & Actions>()(
           const { profile, workouts } = get();
           if (!ex || !profile) return;
           const s = suggest(ex, targetReps(ex, profile.goal), workouts, { ...profile, place: get().active?.place ?? profile.place });
-          edit(null, (w) => ({ ...w, exercises: [...w.exercises, { exerciseId, targetReps: s.reps, sets: makeSets(3, s.kg, s.reps) }] }));
+          edit(null, (w) => ({ ...w, exercises: [...w.exercises, { exerciseId, targetReps: s.reps, sets: makeSets(startSets(ex), s.kg, s.reps) }] }));
         },
         removeExercise: (index) => edit(null, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== index) })),
         finish: () => {
@@ -229,7 +229,7 @@ export const useStore = create<State & Actions>()(
           const ex = getExercise(exerciseId);
           const routine = get().routines.find((r) => r.id === id);
           if (!ex || !routine) return;
-          const item: PlanItem = { exerciseId, sets: 3, reps: targetReps(ex, get().profile?.goal ?? 'muscle') };
+          const item: PlanItem = { exerciseId, sets: startSets(ex), reps: targetReps(ex, get().profile?.goal ?? 'muscle') };
           get().updateRoutine(id, { items: [...routine.items, item] });
         },
         importRoutine: ({ title, items, restSeconds, custom }) => {

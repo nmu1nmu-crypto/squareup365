@@ -5,6 +5,7 @@ export const BODY_LAYERS = {
     ember: {
       back: require('../../assets/body/male-ember-back.webp'),
       biceps: require('../../assets/body/male-ember-biceps.webp'),
+      calves: require('../../assets/body/male-ember-calves.webp'),
       chest: require('../../assets/body/male-ember-chest.webp'),
       core: require('../../assets/body/male-ember-core.webp'),
       glutes: require('../../assets/body/male-ember-glutes.webp'),
@@ -15,6 +16,7 @@ export const BODY_LAYERS = {
     ice: {
       back: require('../../assets/body/male-ice-back.webp'),
       biceps: require('../../assets/body/male-ice-biceps.webp'),
+      calves: require('../../assets/body/male-ice-calves.webp'),
       chest: require('../../assets/body/male-ice-chest.webp'),
       core: require('../../assets/body/male-ice-core.webp'),
       glutes: require('../../assets/body/male-ice-glutes.webp'),
@@ -25,6 +27,7 @@ export const BODY_LAYERS = {
     green: {
       back: require('../../assets/body/male-green-back.webp'),
       biceps: require('../../assets/body/male-green-biceps.webp'),
+      calves: require('../../assets/body/male-green-calves.webp'),
       chest: require('../../assets/body/male-green-chest.webp'),
       core: require('../../assets/body/male-green-core.webp'),
       glutes: require('../../assets/body/male-green-glutes.webp'),
@@ -35,6 +38,7 @@ export const BODY_LAYERS = {
     forest: {
       back: require('../../assets/body/male-forest-back.webp'),
       biceps: require('../../assets/body/male-forest-biceps.webp'),
+      calves: require('../../assets/body/male-forest-calves.webp'),
       chest: require('../../assets/body/male-forest-chest.webp'),
       core: require('../../assets/body/male-forest-core.webp'),
       glutes: require('../../assets/body/male-forest-glutes.webp'),
@@ -45,6 +49,7 @@ export const BODY_LAYERS = {
     gold: {
       back: require('../../assets/body/male-gold-back.webp'),
       biceps: require('../../assets/body/male-gold-biceps.webp'),
+      calves: require('../../assets/body/male-gold-calves.webp'),
       chest: require('../../assets/body/male-gold-chest.webp'),
       core: require('../../assets/body/male-gold-core.webp'),
       glutes: require('../../assets/body/male-gold-glutes.webp'),
@@ -55,6 +60,7 @@ export const BODY_LAYERS = {
     blue: {
       back: require('../../assets/body/male-blue-back.webp'),
       biceps: require('../../assets/body/male-blue-biceps.webp'),
+      calves: require('../../assets/body/male-blue-calves.webp'),
       chest: require('../../assets/body/male-blue-chest.webp'),
       core: require('../../assets/body/male-blue-core.webp'),
       glutes: require('../../assets/body/male-blue-glutes.webp'),
@@ -68,6 +74,7 @@ export const BODY_LAYERS = {
     ember: {
       back: require('../../assets/body/female-ember-back.webp'),
       biceps: require('../../assets/body/female-ember-biceps.webp'),
+      calves: require('../../assets/body/female-ember-calves.webp'),
       chest: require('../../assets/body/female-ember-chest.webp'),
       core: require('../../assets/body/female-ember-core.webp'),
       glutes: require('../../assets/body/female-ember-glutes.webp'),
@@ -78,6 +85,7 @@ export const BODY_LAYERS = {
     ice: {
       back: require('../../assets/body/female-ice-back.webp'),
       biceps: require('../../assets/body/female-ice-biceps.webp'),
+      calves: require('../../assets/body/female-ice-calves.webp'),
       chest: require('../../assets/body/female-ice-chest.webp'),
       core: require('../../assets/body/female-ice-core.webp'),
       glutes: require('../../assets/body/female-ice-glutes.webp'),
@@ -88,6 +96,7 @@ export const BODY_LAYERS = {
     green: {
       back: require('../../assets/body/female-green-back.webp'),
       biceps: require('../../assets/body/female-green-biceps.webp'),
+      calves: require('../../assets/body/female-green-calves.webp'),
       chest: require('../../assets/body/female-green-chest.webp'),
       core: require('../../assets/body/female-green-core.webp'),
       glutes: require('../../assets/body/female-green-glutes.webp'),
@@ -98,6 +107,7 @@ export const BODY_LAYERS = {
     forest: {
       back: require('../../assets/body/female-forest-back.webp'),
       biceps: require('../../assets/body/female-forest-biceps.webp'),
+      calves: require('../../assets/body/female-forest-calves.webp'),
       chest: require('../../assets/body/female-forest-chest.webp'),
       core: require('../../assets/body/female-forest-core.webp'),
       glutes: require('../../assets/body/female-forest-glutes.webp'),
@@ -108,6 +118,7 @@ export const BODY_LAYERS = {
     gold: {
       back: require('../../assets/body/female-gold-back.webp'),
       biceps: require('../../assets/body/female-gold-biceps.webp'),
+      calves: require('../../assets/body/female-gold-calves.webp'),
       chest: require('../../assets/body/female-gold-chest.webp'),
       core: require('../../assets/body/female-gold-core.webp'),
       glutes: require('../../assets/body/female-gold-glutes.webp'),
@@ -118,6 +129,7 @@ export const BODY_LAYERS = {
     blue: {
       back: require('../../assets/body/female-blue-back.webp'),
       biceps: require('../../assets/body/female-blue-biceps.webp'),
+      calves: require('../../assets/body/female-blue-calves.webp'),
       chest: require('../../assets/body/female-blue-chest.webp'),
       core: require('../../assets/body/female-blue-core.webp'),
       glutes: require('../../assets/body/female-blue-glutes.webp'),

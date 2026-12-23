@@ -32,6 +32,7 @@ BACK = {
     "shoulders": ("lateral-raise", [(95, 215, 0, 140), (95, 215, 260, 400)], 0.35),
     "triceps": ("bench-dip", [(120, 260, 0, 400)], 0.3),
     "glutes": ("romanian-deadlift", [(280, 480, 100, 300)], 0.3),
+    "calves": ("calf-raise", [(430, 600, 80, 320)], 0.3),
 }
 BASE = "romanian-deadlift"
 # Same colour shifts as sync-media.mjs: (hue turn in degrees, saturation).

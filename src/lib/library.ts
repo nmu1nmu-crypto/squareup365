@@ -8,7 +8,7 @@ const STEP: Record<Load, { startKg: number; stepKg: number; equipment: string }>
   machine: { startKg: 20, stepKg: 2.5, equipment: 'Machine' },
   bodyweight: { startKg: 0, stepKg: 0, equipment: 'No equipment' },
 };
-const MUSCLE: Record<BodyPart, string> = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', quads: 'Quads', glutes: 'Glutes', core: 'Core' };
+const MUSCLE: Record<BodyPart, string> = { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', quads: 'Quads', glutes: 'Glutes', calves: 'Calves', core: 'Core' };
 
 /** Turns the user's own exercise into one the rest of the app can treat like any other. */
 export function toExercise(c: CustomExercise): Exercise {
