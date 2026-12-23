@@ -2,7 +2,7 @@
 // Uploads the clips and muscle maps in assets/media that are new or changed. The "Publish exercise media" workflow runs
 // it on main. It can't run anywhere else, because supabase/functions/publish-media only trusts that workflow.
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,4 +50,18 @@ for (let i = 0; i < files.length; i += BATCH) {
     }),
   );
 }
+
+// Read everything back the way the app will, by its public address.
+const open = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/public/exercise-media`;
+const rest = files.values();
+const wrong = [];
+await Promise.all(
+  Array.from({ length: AT_ONCE }, async () => {
+    for (const path of rest) {
+      const { status, headers } = await fetch(`${open}/${path}?v=${Date.now()}`, { method: 'HEAD' });
+      if (status !== 200 || Number(headers.get('content-length')) !== statSync(join(root, path)).size) wrong.push(`${path}: ${status}, ${headers.get('content-length')} bytes`);
+    }
+  }),
+);
+if (wrong.length) throw new Error(`${wrong.length} files are not right online:\n${wrong.slice(0, 20).join('\n')}`);
 console.log(`${sent} of ${files.length} files uploaded, the rest were already there`);
