@@ -36,7 +36,7 @@ describe.each(Object.values(THEMES))('$label', (t) => {
   });
   it('has every clip and muscle map', () => {
     for (const body of ['male', 'female'] as const) {
-      expect(Object.keys(BODY_LAYERS[body][t.name])).toHaveLength(8);
+      expect(Object.keys(BODY_LAYERS[body][t.name])).toHaveLength(9);
       for (const e of EXERCISES) expect(Object.values(mediaFor(e.id, body, t.name)).every(Boolean)).toBe(true);
     }
   });

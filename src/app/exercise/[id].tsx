@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { TrendChart } from '@/components/charts';
 import { Demo, MuscleMap, TempoGuide } from '@/components/demo';
+import { BackCareNote } from '@/components/back-care';
 import { Button, Card, Chip, Columns, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, EXERCISES, getExercise } from '@/data/exercises';
-import { loadLabel, shortDate, weight } from '@/lib/format';
+import { amount, loadLabel, shortDate, weight } from '@/lib/format';
 import { exerciseTrend } from '@/lib/progress';
 import { isLocked, useEntitlement } from '@/lib/premium';
 import { useStore } from '@/lib/store';
@@ -38,7 +39,8 @@ export default function ExerciseScreen() {
             <T v="title" header>{exercise.name}</T>
             <T v="small" tone="muted">{BODY_PART_LABEL[exercise.bodyPart]} · {exercise.custom ? 'Yours' : exercise.level} · {exercise.equipment}</T>
           </View>
-          {exercise.custom ? <Button kind="quiet" icon="edit" label="Edit exercise" onPress={() => router.push({ pathname: '/custom-exercise', params: { id: exercise.id } })} /> : <TempoGuide exercise={exercise} />}
+          {exercise.custom ? <Button kind="quiet" icon="edit" label="Edit exercise" onPress={() => router.push({ pathname: '/custom-exercise', params: { id: exercise.id } })} /> : !exercise.timed && <TempoGuide exercise={exercise} />}
+          {exercise.backCare && <BackCareNote />}
         </>
         <>
           <Segmented label="Details" value={tab} onChange={setTab} options={[{ value: 'muscles', label: 'Muscles worked' }, { value: 'cues', label: exercise.custom ? 'Notes' : 'Form cues' }]} />
@@ -58,8 +60,8 @@ export default function ExerciseScreen() {
           </Card>
           {trend.length > 0 && (
             <Card>
-              <T v="strong">{exercise.load === 'bodyweight' ? 'Most reps in a set' : 'Estimated one-rep max'}</T>
-              <TrendChart points={trend} format={(v) => (exercise.load === 'bodyweight' ? `${v} reps` : weight(v, profile.unit))} label={`${exercise.name} progress`} />
+              <T v="strong">{exercise.timed ? 'Longest set' : exercise.load === 'bodyweight' ? 'Most reps in a set' : 'Estimated one-rep max'}</T>
+              <TrendChart points={trend} format={(v) => (exercise.load === 'bodyweight' ? amount(exercise, v) : weight(v, profile.unit))} label={`${exercise.name} progress`} />
             </Card>
           )}
           <Card>
@@ -67,9 +69,9 @@ export default function ExerciseScreen() {
               <T v="strong">{last ? 'Last time' : 'Your first set'}</T>
               {last && <T v="small" tone="muted">{shortDate(last.at)}</T>}
             </Row>
-            {lastSets && <T>{lastSets.map((s) => (s.kg ? `${s.reps} × ${loadLabel(exercise, s.kg, profile.unit)}` : `${s.reps} reps`)).join(', ')}</T>}
+            {lastSets && <T>{lastSets.map((s) => (s.kg ? `${s.reps} × ${loadLabel(exercise, s.kg, profile.unit)}` : amount(exercise, s.reps))).join(', ')}</T>}
             <View style={{ flexDirection: 'row' }}>
-              <Chip label={`Next: ${next.reps} reps · ${loadLabel(exercise, next.kg, profile.unit)}`} />
+              <Chip label={`Next: ${amount(exercise, next.reps)}${exercise.perSide ? ' a side' : ''} · ${loadLabel(exercise, next.kg, profile.unit)}`} />
             </View>
             <T v="small" tone="muted">{next.reason}</T>
             {active && !active.exercises.some((e) => e.exerciseId === exercise.id) && (

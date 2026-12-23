@@ -1,0 +1,79 @@
+import { EXERCISES, getExercise } from '@/data/exercises';
+import { amount, bestLabel, dose, loadLabel } from '@/lib/format';
+import { personalBests, weekSummary } from '@/lib/progress';
+import { PRESETS } from '@/lib/setup';
+import { readShared, shareText } from '@/lib/share';
+import { buildSession } from '@/lib/trainer';
+import { buildPlan, estimateMinutes, startSets, suggest, targetReps, timedReps, validateCoachPlan } from '@/lib/training';
+import type { Profile, SetEntry, Workout } from '@/lib/types';
+
+const plank = getExercise('plank')!;
+const run = getExercise('treadmill-run')!;
+const side = getExercise('side-plank')!;
+const bird = getExercise('bird-dog')!;
+let n = 0;
+const set = (reps: number, done = true): SetEntry => ({ id: `${n++}`, kg: 0, reps, rpe: 8, done });
+const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntry[]): Workout => {
+  const at = new Date(when).getTime();
+  return { id: when + exerciseId, title: 'Core', place: 'gym', startedAt: at - 3600e3, finishedAt: at, updatedAt: at, exercises: [{ exerciseId, targetReps, sets }] };
+};
+
+describe('timed exercises', () => {
+  it('start with a time, not reps, and carry no weight', () => {
+    for (const e of EXERCISES.filter((x) => x.timed)) expect(e).toMatchObject({ load: 'bodyweight', startKg: 0, target: expect.any(Number) });
+    expect(targetReps(plank, 'strength')).toBe(30);
+    expect([startSets(run), startSets(plank), startSets(bird)]).toEqual([1, 3, 2]);
+  });
+  it('read as time', () => {
+    expect([dose(plank, 3, 30), dose(run, 1, 600), dose(bird, 2, 6), amount(plank, 90), amount(bird, 6)]).toEqual(['3 × 30 s', '1 × 10 min', '2 × 6', '1:30 min', '6 reps']);
+    expect(loadLabel(run, 0, 'kg')).toBe('Steady pace');
+  });
+  it('get longer step by step, up to a limit', () => {
+    expect(suggest(plank, 30, [])).toMatchObject({ reps: 30, change: 'first' });
+    expect(suggest(plank, 30, [log('2026-12-10', 'plank', 30, [set(32), set(30)])])).toMatchObject({ kg: 0, reps: 35, change: 'up' });
+    expect(suggest(plank, 30, [log('2026-12-10', 'plank', 40, [set(40), set(31)])])).toMatchObject({ reps: 40, change: 'hold' });
+    expect(suggest(plank, 30, [log('2026-12-10', 'plank', 60, [set(60)])])).toMatchObject({ reps: 60, change: 'hold' });
+    expect(suggest(run, 600, [log('2026-12-10', 'treadmill-run', 600, [set(600)])])).toMatchObject({ reps: 660, change: 'up' });
+  });
+  it('log what the timer measured, split between two sides', () => {
+    expect(timedReps(plank, 0, 31_600)).toBe(32);
+    expect(timedReps(side, 0, 24_000)).toBe(12);
+    expect(timedReps(plank, 0, 5 * 3600e3)).toBe(900);
+  });
+  it('count as time, never as reps', () => {
+    const past = [log('2026-12-22T10:00', 'plank', 30, [set(45)]), log('2026-12-21T10:00', 'plank', 30, [set(30)])];
+    const [best] = personalBests(past);
+    expect(best).toMatchObject({ kind: 'time', value: 45 });
+    expect(bestLabel(best, 'kg')).toBe('45 s');
+    expect(weekSummary(past, new Date('2026-12-23T10:00').getTime())).toMatchObject({ sets: 2, reps: 0 });
+    expect(estimateMinutes([{ exerciseId: 'treadmill-run', sets: 1, reps: 1800 }])).toBeGreaterThanOrEqual(30);
+  });
+  it('survive being shared', () => {
+    const items = [{ exerciseId: 'treadmill-run', sets: 1, reps: 1200 }, { exerciseId: 'crunch', sets: 3, reps: 12 }];
+    const text = shareText({ title: 'Mix', items, restSeconds: 60 }, []);
+    expect(text).toContain('Treadmill run: 1 × 20 min');
+    expect(readShared(text)!.items).toEqual(items);
+  });
+});
+
+describe('back care', () => {
+  const profile: Profile = { body: 'male', goal: 'muscle', daysPerWeek: 5, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 0 };
+  it('has its own section of ten or more floor exercises', () => {
+    expect(EXERCISES.filter((e) => e.backCare).map((e) => e.id).sort()).toEqual(['back-extension', 'bird-dog', 'cat-cow', 'curl-up', 'dead-bug', 'glute-bridge', 'knee-rolls', 'knee-to-chest', 'pelvic-tilt', 'plank', 'side-plank']);
+    for (const e of EXERCISES.filter((x) => x.backCare)) expect(e.needs).toEqual([]);
+  });
+  it('is never put into a plan or a GymPal session for you, and neither is cardio', () => {
+    const manual = new Set(EXERCISES.filter((e) => e.manual).map((e) => e.id));
+    expect(manual.size).toBe(11);
+    for (const { place, kit } of PRESETS)
+      for (const daysPerWeek of [2, 3, 4, 5] as const)
+        for (const s of buildPlan({ goal: 'fitness', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);
+    for (const i of buildSession({ parts: ['core', 'back', 'quads'], minutes: 90, energy: 'high' }, profile, [])!.items) expect(manual).not.toContain(i.exerciseId);
+    const items = ['push-up', 'plank', 'crunch', 'bird-dog'].map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
+    const checked = validateCoachPlan({ sessions: [{ title: 'A', items }, { title: 'B', items }] }, { goal: 'muscle', place: 'gym', daysPerWeek: 2 })!;
+    expect(checked.sessions[0].items).toEqual([{ exerciseId: 'push-up', sets: 3, reps: 10 }, { exerciseId: 'plank', sets: 3, reps: 30 }, { exerciseId: 'crunch', sets: 3, reps: 10 }]);
+  });
+  it('never pushes for more', () => {
+    expect(suggest(bird, 6, [log('2026-12-10', 'bird-dog', 6, [set(9), set(9)])])).toMatchObject({ reps: 6, change: 'hold' });
+  });
+});

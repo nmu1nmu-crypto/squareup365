@@ -10,14 +10,14 @@ import { EQUIPMENT_PICTURE } from '@/data/equipment-pictures';
 import { kitLabel } from '@/data/equipment';
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type Exercise, type Place } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
-import { plural } from '@/lib/format';
+import { dose, plural } from '@/lib/format';
 import { useLayout } from '@/lib/hooks';
 import { GOALS, LEVELS, UNITS, WEEKDAYS } from '@/lib/options';
 import { bestAddition, fits, kitFor, PRESETS, sameKit, SPREAD, SUGGESTED } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
-import { buildPlan, estimateMinutes, targetReps } from '@/lib/training';
+import { buildPlan, estimateMinutes, startSets, targetReps } from '@/lib/training';
 import type { Body, Experience, Goal, Profile, Unit } from '@/lib/types';
 
 type Step = 'start' | 'body' | 'level' | 'kit' | 'goal' | 'time' | 'week' | 'pick';
@@ -52,7 +52,8 @@ export default function Onboarding() {
   const minutes = ownMinutes ?? suggested.minutes;
   // The usual kit for a place is left out, so it can grow with the app.
   const setup = { place, dumbbells: kit.dumbbells, equipment: sameKit(kitFor({ place, equipment: kit.equipment }), kitFor({ place })) ? undefined : kit.equipment };
-  const usable = EXERCISES.filter((e) => fits(e, setup));
+  // Back care comes with advice to read first, so it waits for its own section.
+  const usable = EXERCISES.filter((e) => !(e.backCare && e.manual) && fits(e, setup));
   const planned = { ...setup, goal, experience, minutes, daysPerWeek: (isPlannable(weekdays) ? weekdays.length : suggested.days) as Days };
 
   const path = PATHS[mode];
@@ -62,7 +63,7 @@ export default function Onboarding() {
   const base = { body: body ?? 'male', theme, unit, ...setup };
   const finishOwn = (ids: string[]) => {
     completeOnboarding({ ...base, goal, daysPerWeek: 3, own: true });
-    if (ids.length) createRoutine({ title: 'My first routine', items: ids.map((id) => ({ exerciseId: id, sets: 3, reps: targetReps(getExercise(id)!, goal) })) });
+    if (ids.length) createRoutine({ title: 'My first routine', items: ids.map((id) => ({ exerciseId: id, sets: startSets(getExercise(id)!), reps: targetReps(getExercise(id)!, goal) })) });
   };
 
   const next: Record<Step, ReactNode> = {
@@ -154,7 +155,7 @@ export default function Onboarding() {
           <TimePicker value={minutes} onChange={setMinutes} />
         </Question>
       )}
-      {step === 'week' && <Week setup={planned} weekdays={weekdays} chosenDays={weekdays.length !== suggested.days} usable={usable.length} look={{ body: base.body, theme }} />}
+      {step === 'week' && <Week setup={planned} weekdays={weekdays} chosenDays={weekdays.length !== suggested.days} usable={usable.filter((e) => !e.manual).length} look={{ body: base.body, theme }} />}
       {step === 'pick' && (
         <>
           <View style={{ gap: 6 }}>
@@ -306,7 +307,7 @@ function Week({ setup, weekdays, chosenDays, usable, look }: { setup: Parameters
                   <Row key={e.id}>
                     <Thumb exercise={e} look={look} />
                     <T style={{ flex: 1 }}>{e.name}</T>
-                    <T v="small" tone="muted">{item.sets} × {item.reps}</T>
+                    <T v="small" tone="muted">{dose(e, item.sets, item.reps)}</T>
                   </Row>
                 );
               })}

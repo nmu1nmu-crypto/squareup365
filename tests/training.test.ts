@@ -15,11 +15,13 @@ const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntr
 };
 
 describe('library', () => {
-  it('has at least two exercises for each of the 8 body parts, with unique ids', () => {
+  it('has at least two exercises for each body part except calves, with unique ids', () => {
     const counts: Record<string, number> = {};
     for (const e of EXERCISES) counts[e.bodyPart] = (counts[e.bodyPart] ?? 0) + 1;
-    expect(Object.keys(counts)).toHaveLength(8);
-    expect(Math.min(...Object.values(counts))).toBeGreaterThanOrEqual(2);
+    expect(Object.keys(counts)).toHaveLength(9);
+    const { calves, ...rest } = counts;
+    expect(calves).toBe(1);
+    expect(Math.min(...Object.values(rest))).toBeGreaterThanOrEqual(2);
     expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
   });
 });

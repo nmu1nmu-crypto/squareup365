@@ -5,7 +5,7 @@ import { BodyMap } from '@/components/body-map';
 import { HealthMore } from '@/components/health-more';
 import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise, type BodyPart } from '@/data/exercises';
-import { loadLabel, plural } from '@/lib/format';
+import { dose, loadLabel, plural } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { toExercise } from '@/lib/library';
 import { PLACES } from '@/lib/options';
@@ -93,7 +93,7 @@ export default function Trainer() {
             return (
               <View key={i.exerciseId} style={[styles.line, { borderColor: t.line }]}>
                 <T v="strong">{ex.name}</T>
-                <T v="small">{i.sets} × {s.reps} · {loadLabel(ex, s.kg, profile.unit)}</T>
+                <T v="small">{dose(ex, i.sets, s.reps)} · {loadLabel(ex, s.kg, profile.unit)}</T>
                 <T v="small" tone="muted">{session.why[i.exerciseId]}</T>
               </View>
             );

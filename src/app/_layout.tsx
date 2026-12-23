@@ -41,6 +41,7 @@ export default function RootLayout() {
         <Stack.Protected guard={start === '(tabs)'} redirectTo={start}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Home' }} />
           <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
+          <Stack.Screen name="back-care" options={{ title: 'Back care' }} />
           <Stack.Screen name="workouts" options={{ title: 'All workouts' }} />
           <Stack.Screen name="history/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="coach" options={{ title: 'Training notes' }} />

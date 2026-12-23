@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Button, Card, Field, Row, Screen, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
-import { plural } from '@/lib/format';
+import { dose, plural } from '@/lib/format';
 import { readShared } from '@/lib/share';
 import { useStore } from '@/lib/store';
 
@@ -27,7 +27,7 @@ export default function SharedRoutine() {
           {found.items.map((i, n) => (
             <Row key={n}>
               <T style={{ flex: 1 }}>{getExercise(i.exerciseId)?.name ?? found.custom.find((c) => c.id === i.exerciseId)?.name}</T>
-              <T v="strong">{i.sets} × {i.reps}</T>
+              <T v="strong">{dose(getExercise(i.exerciseId), i.sets, i.reps)}</T>
             </Row>
           ))}
           {found.custom.length > 0 && <T v="small">Includes {plural(found.custom.length, 'exercise')} your friend made. {found.custom.length === 1 ? 'It’s' : 'They’re'} added to your library too.</T>}

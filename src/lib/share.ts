@@ -1,4 +1,5 @@
 import { BODY_PARTS, getExercise } from '@/data/exercises';
+import { dose } from './format';
 import { REST_OPTIONS } from './options';
 import type { CustomExercise, PlanItem, Routine } from './types';
 
@@ -7,7 +8,7 @@ type Payload = {
   v: 1;
   t: string;
   r: number;
-  /** exercise id, sets, reps */
+  /** exercise id, sets, reps (seconds when timed) */
   i: [string, number, number][];
   /** The sender's own exercises that the routine uses. */
   x: Pick<CustomExercise, 'id' | 'name' | 'bodyPart' | 'load' | 'perSide' | 'notes'>[];
@@ -33,7 +34,7 @@ export function shareText(routine: Pick<Routine, 'title' | 'items' | 'restSecond
     i: routine.items.map((i) => [i.exerciseId, i.sets, i.reps]),
     x: used.map(({ id, name, bodyPart, load, perSide, notes }) => ({ id, name, bodyPart, load, perSide, notes })),
   };
-  const lines = routine.items.map((i) => `${getExercise(i.exerciseId)?.name ?? 'Exercise'}: ${i.sets} × ${i.reps}`);
+  const lines = routine.items.map((i) => `${getExercise(i.exerciseId)?.name ?? 'Exercise'}: ${dose(getExercise(i.exerciseId), i.sets, i.reps)}`);
   return `${routine.title}\n${lines.join('\n')}\n\nTo add it, copy this whole message and paste it in SquareUpGym under Workout, Add a shared routine.\n${LINK}${encode(JSON.stringify(payload))}`;
 }
 
@@ -59,7 +60,7 @@ export function readShared(input: string): Shared | null {
   const items = p.i
     .filter((i) => Array.isArray(i) && (getExercise(String(i[0])) || custom.some((c) => c.id === i[0])))
     .slice(0, 30)
-    .map(([exerciseId, sets, reps]) => ({ exerciseId, sets: whole(sets, 1, 10), reps: whole(reps, 1, 100) }));
+    .map(([exerciseId, sets, reps]) => ({ exerciseId, sets: whole(sets, 1, 10), reps: whole(reps, 1, getExercise(String(exerciseId))?.timed ? 7200 : 100) }));
   if (!items.length) return null;
   return { title: text(p.t, 40) || 'Shared routine', restSeconds: REST_OPTIONS.find((o) => o.value === p.r)?.value ?? 90, items, custom };
 }

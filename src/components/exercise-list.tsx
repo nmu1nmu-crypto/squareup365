@@ -8,10 +8,16 @@ import { isLocked, useEntitlement } from '@/lib/premium';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
+import { BackCareNote } from './back-care';
 import { BodyMap } from './body-map';
 import { Poster } from './demo';
 import { Icon } from './icon';
 import { Card, Picks, T } from './ui';
+
+/** Groups that aren't a muscle. */
+type Special = 'cardio' | 'backCare';
+const LABEL: Record<BodyPart | Special, string> = { ...BODY_PART_LABEL, cardio: 'Cardio', backCare: 'Back care' };
+const inGroup = (e: Exercise, group: BodyPart | Special | null) => !group || (group === 'cardio' ? e.timed === 'cardio' : group === 'backCare' ? !!e.backCare : e.bodyPart === group);
 
 /** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. */
 export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exercise, locked: boolean) => void }) {
@@ -22,16 +28,17 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
   const [mine, setMine] = useState(false);
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
-  const [part, setPart] = useState<BodyPart | null>(null);
+  const [group, setGroup] = useState<BodyPart | Special | null>(null);
+  const part = group === 'cardio' || group === 'backCare' ? null : group;
   const columns = width >= 900 ? 4 : two ? 3 : 2;
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const own = custom.filter((c) => !c.deletedAt).map((c) => ({ e: toExercise(c), i: 0 }));
     return [...own, ...EXERCISES.map((e, i) => ({ e, i }))].filter(
-      ({ e }) => (!mine || !profile || fits(e, profile)) && (!part || e.bodyPart === part) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
+      ({ e }) => (!mine || !profile || fits(e, profile)) && inGroup(e, group) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
     );
-  }, [query, part, mine, profile, custom]);
+  }, [query, group, mine, profile, custom]);
 
   return (
     <>
@@ -43,22 +50,23 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
         <Card style={styles.map}>
           <View style={{ flex: 1, paddingTop: 16, gap: 2 }}>
             <T v="small" tone="soft">Tap a muscle</T>
-            <T v="heading" style={width < 600 && { fontSize: 17, lineHeight: 22 }}>{part ? BODY_PART_LABEL[part] : 'All muscles'}</T>
+            <T v="heading" style={width < 600 && { fontSize: 17, lineHeight: 22 }}>{group ? LABEL[group] : 'All muscles'}</T>
             <T v="small">{plural(shown.length, 'exercise')}</T>
           </View>
-          <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setPart(p === part ? null : p)} height={width < 340 ? 168 : width < 380 ? 204 : 236} />
+          <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setGroup(p === part ? null : p)} height={width < 340 ? 168 : width < 380 ? 204 : 236} />
         </Card>
       )}
       <View style={styles.filters}>
-        {[null, ...BODY_PARTS].map((p) => {
-          const on = p === part;
+        {[null, ...BODY_PARTS, 'cardio' as const, 'backCare' as const].map((p) => {
+          const on = p === group;
           return (
-            <Pressable key={p ?? 'all'} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setPart(p)} style={[styles.filter, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line }]}>
-              <T v="label" tone={on ? 'onAccent' : 'body'} style={{ fontSize: 13 }}>{p ? BODY_PART_LABEL[p] : 'All'}</T>
+            <Pressable key={p ?? 'all'} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setGroup(p)} style={[styles.filter, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line }]}>
+              <T v="label" tone={on ? 'onAccent' : 'body'} style={{ fontSize: 13 }}>{p ? LABEL[p] : 'All'}</T>
             </Pressable>
           );
         })}
       </View>
+      {group === 'backCare' && <BackCareNote />}
       <Picks label="Equipment filter" options={[{ value: 'mine', label: 'Only what I have equipment for' }]} chosen={mine ? ['mine'] : []} onToggle={() => setMine(!mine)} />
       {!shown.length && <T tone="muted">Nothing matches. Try another word or body part.</T>}
       <View style={styles.grid}>

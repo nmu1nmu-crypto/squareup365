@@ -1,4 +1,5 @@
 import { EXERCISES, getExercise, type BodyPart, type Exercise, type Place } from '@/data/exercises';
+import { duration } from './format';
 import { DEFAULT_REST, experienceOf, fits, unloaded, weightsFor, type Setup } from './setup';
 import type { Goal, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout, WorkoutExercise } from './types';
 
@@ -20,33 +21,38 @@ const DOSE: Record<Goal, { sets: number; reps: number }> = {
 type Split = { title: string; parts: BodyPart[] };
 const SPLITS: Record<Profile['daysPerWeek'], Split[]> = {
   2: [
-    { title: 'Full body A', parts: ['quads', 'chest', 'back', 'shoulders', 'core'] },
+    { title: 'Full body A', parts: ['quads', 'chest', 'back', 'shoulders', 'core', 'calves'] },
     { title: 'Full body B', parts: ['glutes', 'back', 'chest', 'biceps', 'triceps', 'core'] },
   ],
   3: [
     { title: 'Push', parts: ['chest', 'chest', 'shoulders', 'shoulders', 'triceps'] },
     { title: 'Pull & core', parts: ['back', 'back', 'biceps', 'biceps', 'core'] },
-    { title: 'Legs', parts: ['quads', 'quads', 'glutes', 'glutes', 'core'] },
+    { title: 'Legs', parts: ['quads', 'quads', 'glutes', 'glutes', 'core', 'calves'] },
   ],
   4: [
     { title: 'Upper body A', parts: ['chest', 'back', 'shoulders', 'biceps', 'triceps'] },
-    { title: 'Lower body A', parts: ['quads', 'glutes', 'quads', 'core'] },
+    { title: 'Lower body A', parts: ['quads', 'glutes', 'quads', 'core', 'calves'] },
     { title: 'Upper body B', parts: ['back', 'chest', 'shoulders', 'triceps', 'biceps'] },
     { title: 'Lower body B', parts: ['glutes', 'quads', 'glutes', 'core'] },
   ],
   5: [
     { title: 'Push', parts: ['chest', 'shoulders', 'chest', 'triceps'] },
     { title: 'Pull', parts: ['back', 'biceps', 'back', 'core'] },
-    { title: 'Legs', parts: ['quads', 'glutes', 'quads', 'glutes'] },
+    { title: 'Legs', parts: ['quads', 'glutes', 'quads', 'glutes', 'calves'] },
     { title: 'Upper body', parts: ['chest', 'back', 'shoulders', 'biceps', 'triceps'] },
     { title: 'Lower body and core', parts: ['glutes', 'quads', 'core', 'core'] },
   ],
 };
 
+/** Reps to aim for, or seconds when the exercise is timed. */
 export function targetReps(ex: Exercise, goal: Goal): number {
+  if (ex.target) return ex.target;
   // Light bodyweight and core work needs more reps than a loaded lift.
   return ex.load === 'bodyweight' ? Math.max(10, DOSE[goal].reps) : DOSE[goal].reps;
 }
+
+/** Sets to start with when you add an exercise yourself. */
+export const startSets = (ex: Exercise): number => (ex.timed === 'cardio' ? 1 : ex.backCare && ex.manual ? 2 : 3);
 
 type PlanInput = Pick<Profile, 'goal' | 'daysPerWeek' | 'minutes'> & Setup;
 
@@ -62,8 +68,16 @@ function setsFor(p: PlanInput): number {
   return DOSE[p.goal].sets + (level === 'new' ? -1 : level === 'experienced' && p.goal !== 'strength' ? 1 : 0);
 }
 
+/** Rough length in seconds: 40 for a set, or longer for a long timed one, plus the rest, plus a minute to set up each exercise. */
+function secondsOf(items: PlanItem[], rest: number): number {
+  return items.reduce((t, i) => {
+    const ex = getExercise(i.exerciseId);
+    return t + i.sets * (Math.max(40, ex?.timed ? i.reps * (ex.perSide ? 2 : 1) : 0) + rest) + 60;
+  }, 0);
+}
+
 /** Minutes a session takes at the usual rest, without rounding. */
-const minutesOf = (items: PlanItem[]) => items.reduce((t, i) => t + i.sets * (40 + DEFAULT_REST) + 60, 0) / 60;
+const minutesOf = (items: PlanItem[]) => secondsOf(items, DEFAULT_REST) / 60;
 
 /** Drops sets, then the last exercises, until the session fits the time. */
 function trim(items: PlanItem[], minutes: number): PlanItem[] {
@@ -100,7 +114,7 @@ const MAX_SETS = { new: 3, some: 4, experienced: 5 };
 /** Deterministic plan from plain rules. It works offline and is the fallback when the coach is unavailable. */
 export function buildPlan(p: PlanInput, now = Date.now()): Plan {
   const used: Partial<Record<BodyPart, number>> = {};
-  const available = EXERCISES.filter((e) => fits(e, p));
+  const available = EXERCISES.filter((e) => !e.manual && fits(e, p));
   // Easier movements come first for people new to training.
   if (experienceOf(p) === 'new') available.sort((a, b) => Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner'));
   const sets = setsFor(p);
@@ -148,9 +162,9 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
     const items: PlanItem[] = [];
     for (const i of s.items) {
       const ex = getExercise(String(i?.exerciseId));
-      if (!ex || !fits(ex, p) || items.some((x) => x.exerciseId === ex.id)) continue;
+      if (!ex || ex.manual || !fits(ex, p) || items.some((x) => x.exerciseId === ex.id)) continue;
       if (!Number.isFinite(i.sets) || !Number.isFinite(i.reps)) continue;
-      items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, 5), reps: clamp(Math.round(i.reps), 5, 20) });
+      items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, 5), reps: ex.timed ? targetReps(ex, p.goal) : clamp(Math.round(i.reps), 5, 20) });
       if (items.length === 7) break;
     }
     if (items.length < 3) return null;
@@ -169,10 +183,9 @@ export function nextSession(plan: Plan, workouts: Workout[]): { session: PlanSes
   return { session: plan.sessions[index], index };
 }
 
-/** Rough length: 40 seconds a set plus the rest, plus a minute to set up each exercise. */
+/** Rough length of a session, to the nearest 5 minutes. */
 export function estimateMinutes(items: PlanItem[], restSeconds = 80): number {
-  const seconds = items.reduce((t, i) => t + i.sets * (40 + restSeconds) + 60, 0);
-  return Math.max(5, Math.round(seconds / 300) * 5);
+  return Math.max(5, Math.round(secondsOf(items, restSeconds) / 300) * 5);
 }
 
 // ---------------------------------------------------------------- history
@@ -198,6 +211,8 @@ const FIRST: Record<NonNullable<Profile['experience']>, number> = { new: 1, some
 /** With no heavier dumbbell, or a big jump to the next one, reps build up first. */
 const EXTRA_REPS = 4;
 const MAX_REPS = 20;
+/** How timed sets grow, in seconds. */
+const LONGER = { hold: { step: 5, max: 60 }, cardio: { step: 60, max: 1800 } };
 /** A standard bar with nothing on it, in kg. */
 const EMPTY_BAR = 20;
 
@@ -221,7 +236,7 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
       kg: pick(Math.round((ex.startKg * FIRST[experienceOf(setup)]) / (ex.stepKg || 1)) * (ex.stepKg || 1)),
       reps: target,
       change: 'first',
-      reason: ex.load === 'bodyweight' || ex.startKg === 0 ? 'First time. Stop each set with 2 or 3 good reps left.' : 'First time. Start light and change the weight if you have more than 3 reps left.',
+      reason: ex.backCare && ex.manual ? 'First time. Move slowly and stay in a range that doesn’t hurt.' : ex.timed === 'cardio' ? 'First time. Go at a pace where you can still talk.' : ex.timed ? 'First time. Stop as soon as you lose the position.' : ex.load === 'bodyweight' || ex.startKg === 0 ? 'First time. Stop each set with 2 or 3 good reps left.' : 'First time. Start light and change the weight if you have more than 3 reps left.',
     };
   }
   const read = (e: WorkoutExercise) => {
@@ -239,6 +254,13 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
 
   if (ex.load === 'bodyweight') {
     const base = Math.max(target, last.target);
+    // Back care is about moving comfortably, so it never pushes for more.
+    if (ex.backCare && ex.manual) return { kg: 0, reps: last.target, change: 'hold', reason: 'Same again. Keep it gentle, and only do more if nothing hurt.' };
+    if (ex.timed) {
+      const { step, max } = LONGER[ex.timed];
+      if (last.hit && last.easy && base < max) return { kg: 0, reps: Math.min(max, base + step), change: 'up', reason: `You did the full time, so aim for ${duration(Math.min(max, base + step))}.` };
+      return { kg: 0, reps: base, change: 'hold', reason: !last.hit ? `Work up to ${duration(base)} on every set.` : ex.timed === 'cardio' ? 'Same time again. Go a little faster if it felt easy.' : 'Same again. Keep the position strict.' };
+    }
     if (last.hit && last.easy && base < MAX_REPS) return { kg: 0, reps: base + 1, change: 'up', reason: `You hit every set, so aim for ${base + 1} reps.` };
     return { kg: 0, reps: base, change: 'hold', reason: last.hit ? 'Same again. Slow the lowering phase to make it harder.' : `Work up to ${base} reps on every set.` };
   }
@@ -278,6 +300,12 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
 export function makeSets(count: number, kg: number, reps: number): SetEntry[] {
   return Array.from({ length: count }, () => ({ id: newId(), kg, reps, rpe: null, done: false }));
 }
+
+/** The longest set worth saving, in seconds. Anything over is a timer left running. */
+export const MAX_SECONDS = { hold: 900, cardio: 10_800 };
+
+/** The seconds to log for a set that was timed, for each side when it has two. */
+export const timedReps = (ex: Exercise, startedAt: number, now = Date.now()): number => Math.min(MAX_SECONDS[ex.timed!], Math.max(1, Math.round((now - startedAt) / 1000 / (ex.perSide ? 2 : 1))));
 
 export type Session = Pick<PlanSession, 'title' | 'items'> & { routineId?: string; restSeconds?: number };
 

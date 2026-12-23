@@ -4,7 +4,7 @@ import { fits } from './setup';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { finished, monthStats, suggest, targetReps, validateCoachPlan, weekStreak } from './training';
-import type { Workout } from './types';
+import type { SetEntry, Workout } from './types';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -20,19 +20,20 @@ export function coachContext() {
     place: profile!.place,
     unit: profile!.unit,
     plan: plan?.sessions.map((s) => ({ title: s.title, items: s.items })),
-    library: EXERCISES.filter((e) => fits(e, profile!)).map((e) => ({ id: e.id, name: e.name, bodyPart: e.bodyPart })),
+    library: EXERCISES.filter((e) => !e.manual && fits(e, profile!)).map((e) => ({ id: e.id, name: e.timed ? `${e.name} (reps are seconds)` : e.name, bodyPart: e.bodyPart })),
     recentWorkouts: finished(workouts).slice(0, 8).map(brief),
   };
 }
 
 function brief(w: Workout) {
+  const did = (id: string, s: SetEntry) => (getExercise(id)?.timed ? `${s.reps} seconds` : `${s.kg}kg x ${s.reps}`);
   return {
     date: new Date(w.finishedAt!).toISOString().slice(0, 10),
     title: w.title,
     exercises: w.exercises.map((e) => ({
       id: getExercise(e.exerciseId)?.custom ? getExercise(e.exerciseId)!.name : e.exerciseId,
       targetReps: e.targetReps,
-      sets: e.sets.map((s) => (s.done ? `${s.kg}kg x ${s.reps}${s.rpe ? ` @RPE${s.rpe}` : ''}` : 'missed')),
+      sets: e.sets.map((s) => (s.done ? `${did(e.exerciseId, s)}${s.rpe ? ` @RPE${s.rpe}` : ''}` : 'missed')),
     })),
   };
 }
