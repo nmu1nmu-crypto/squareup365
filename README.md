@@ -84,6 +84,8 @@ GymPal chat needs two secrets on the `coach` function (Edge Functions > Secrets)
 
 `EXPO_PUBLIC_COACH_ENABLED=1` in `.env` shows the chat in the app. People must be signed in to use it.
 
+Supabase pauses a free project after a week with too little database activity. The "Keep Supabase awake" workflow makes a small read every four hours to prevent that. Delete it once the project is on a paid plan. GitHub turns schedules off after 60 days without repository activity, so switch it back on from the Actions tab after a long break.
+
 To change the server later, run `supabase link`, `supabase db push` and `supabase functions deploy`.
 
 ## iPhone and iPad builds (TestFlight)
