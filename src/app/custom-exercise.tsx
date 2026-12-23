@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, Card, Columns, Confirm, Field, Picks, Row, Screen, Switchy, T } from '@/components/ui';
+import { DeleteExercise } from '@/components/exercise-list';
+import { Button, Card, Columns, Field, Picks, Row, Screen, Switchy, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, type BodyPart, type Load } from '@/data/exercises';
 import { LOADS } from '@/lib/options';
 import { useStore } from '@/lib/store';
@@ -12,7 +13,7 @@ const PARTS = BODY_PARTS.map((value) => ({ value, label: BODY_PART_LABEL[value] 
 export default function CustomExerciseScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useStore((s) => s.customExercises.find((c) => c.id === id && !c.deletedAt));
-  const { saveExercise, deleteExercise } = useStore.getState();
+  const { saveExercise } = useStore.getState();
   const [name, setName] = useState(existing?.name ?? '');
   const [bodyPart, setBodyPart] = useState<BodyPart | null>(existing?.bodyPart ?? null);
   const [load, setLoad] = useState<Load>(existing?.load ?? 'pair');
@@ -49,7 +50,7 @@ export default function CustomExerciseScreen() {
           {existing && <Button kind="danger" icon="trash" label="Delete exercise" onPress={() => setDeleting(true)} />}
         </>
       </Columns>
-      <Confirm open={deleting} onClose={() => setDeleting(false)} onConfirm={() => { deleteExercise(id!); router.dismissTo('/exercises'); }} title="Delete this exercise?" message="It’s taken out of your library and routines. Past workouts keep it." action="Delete" />
+      {existing && <DeleteExercise open={deleting} exercise={existing} onClose={() => setDeleting(false)} onDeleted={() => router.dismissTo('/exercises')} />}
     </Screen>
   );
 }

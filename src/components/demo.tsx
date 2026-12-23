@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { BODY_PART_LABEL, type Effort, type Exercise } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
+import { OWN } from '@/data/media.generated';
 import { useReducedMotion } from '@/lib/hooks';
 import { useFile } from '@/lib/offline-media';
 import { useStore } from '@/lib/store';
@@ -18,15 +19,17 @@ export function useMedia(exerciseId: string) {
   return { ...mediaFor(exerciseId, body, t.name), body };
 }
 
-/** Still image of the exercise, or a placeholder until its clip has been added. */
+/** Still image of the exercise, the general figure for one you made yourself, or a placeholder until its clip has been added. */
 export function Poster({ exercise, compact, whole }: { exercise: Exercise; compact?: boolean; whole?: boolean }) {
   const t = useTheme();
-  const { poster, body } = useMedia(exercise.id);
-  if (poster) return <Image source={poster} contentFit={whole ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} accessibilityLabel={`${body} figure doing the ${exercise.name.toLowerCase()}`} />;
+  const media = useMedia(exercise.id);
+  const { body } = media;
+  const poster = exercise.custom ? OWN[`${body}/${t.name}`] : media.poster;
+  if (poster) return <Image source={poster} contentFit={whole ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} accessibilityLabel={exercise.custom ? `${body} figure for your exercise ${exercise.name}` : `${body} figure doing the ${exercise.name.toLowerCase()}`} />;
   return (
     <View style={[StyleSheet.absoluteFill, styles.placeholder, { backgroundColor: t.inset }]}>
       <Icon name="figure" size={compact ? 26 : 44} color={t.outline} />
-      {!compact && <T v="label" tone="muted">{exercise.custom ? 'Your exercise' : 'Demo coming soon'}</T>}
+      {!compact && <T v="label" tone="muted">Demo coming soon</T>}
     </View>
   );
 }
