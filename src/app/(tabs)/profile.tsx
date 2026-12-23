@@ -4,15 +4,16 @@ import { router } from 'expo-router';
 import { Children, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DashRing } from '@/components/charts';
+import { DeleteAccount } from '@/components/delete-account';
 import { HealthMore } from '@/components/health-more';
 import { Icon } from '@/components/icon';
 import { Swatches } from '@/components/swatches';
-import { Button, Card, Columns, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
+import { Button, Card, Columns, Confirm, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
 import { BODY_LAYERS } from '@/data/body.generated';
 import { EXERCISES } from '@/data/exercises';
 import { everythingJson, workoutsCsv } from '@/lib/export';
 import { plural, shortDate } from '@/lib/format';
-import { turnOnHealth } from '@/lib/account';
+import { signOut, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { useLayout } from '@/lib/hooks';
 import { EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
@@ -56,6 +57,7 @@ export default function ProfileTab() {
         <>
           <Group title="Account">
             <You />
+            {supabase && <Account />}
           </Group>
           <Group title="Preferences">
             <Lines>
@@ -112,7 +114,7 @@ export default function ProfileTab() {
               <Opens title="Export data" {...opener('Export data')}>
                 <ExportData />
               </Opens>
-              <LinkRow title={user ? 'Erase data or delete account' : 'Erase data'} onPress={() => router.push('/account')} />
+              <LinkRow title="Erase data on this device" onPress={() => router.push('/account')} />
             </Lines>
           </Group>
           {healthAvailable() && (
@@ -234,7 +236,7 @@ function You() {
         )}
         <View style={{ flex: 1, gap: 2 }}>
           <T v="heading">{user && backup ? 'You’re backed up' : 'On this device only'}</T>
-          <T v="small">{user ? `${usesApple(user) ? 'Signed in with Apple' : 'Signed in'}${!backup ? '. Backup is off.' : synced ? `. Last backup ${when}.` : ''}` : supabase ? 'Sign in to back up your workouts.' : 'Everything is saved here.'}</T>
+          <T v="small">{user ? (!backup ? 'You’re signed in, but backup is off.' : synced ? `Last backup ${when}.` : 'Backup is on.') : supabase ? 'Sign in to back up your workouts.' : 'Everything is saved here.'}</T>
         </View>
         <Icon name="chevron" size={18} color={t.muted} />
       </Pressable>
@@ -247,6 +249,59 @@ function You() {
         ))}
       </View>
     </Card>
+  );
+}
+
+/** Who is signed in, and the ways out. */
+function Account() {
+  const user = useUser();
+  // With no signal the session can be missing while the person is still signed in on this device.
+  const signedIn = useStore((s) => s.signedIn) || !!user;
+  const [asking, setAsking] = useState<'out' | 'delete' | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const run = (job: () => Promise<void>) => {
+    setStatus(null);
+    void job().catch((e: unknown) => setStatus(e instanceof Error ? e.message : 'Something went wrong. Try again.'));
+  };
+
+  if (!signedIn)
+    return (
+      <Lines>
+        <LinkRow title="Sign in" onPress={() => router.push('/account')} />
+      </Lines>
+    );
+  return (
+    <>
+      <Lines>
+        {user && (
+          <View style={[styles.line, { flexWrap: 'wrap', alignContent: 'center', columnGap: 8, rowGap: 0, paddingVertical: 8 }]}>
+            <T v="strong" style={{ flexGrow: 1 }}>{usesApple(user) ? 'Signed in with Apple' : 'Signed in with email'}</T>
+            {user.email && <T v="small" tone="muted" style={{ flexShrink: 1 }}>{user.email}</T>}
+          </View>
+        )}
+        <Action title="Log out" onPress={() => setAsking('out')} />
+        {user && <Action title="Delete account" danger onPress={() => setAsking('delete')} />}
+      </Lines>
+      {status && <T v="small" tone="soft" style={styles.inset}>{status}</T>}
+      <Confirm
+        open={asking === 'out'}
+        onClose={() => setAsking(null)}
+        onConfirm={() => run(signOut)}
+        title="Log out?"
+        message="Your workouts stay on this device. Sign in again with the same account to see them."
+        action="Log out"
+      />
+      <DeleteAccount open={asking === 'delete'} onClose={() => setAsking(null)} run={run} />
+    </>
+  );
+}
+
+/** A row that does something here, so it has no arrow. */
+function Action({ title, danger, onPress }: { title: string; danger?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.line, { opacity: pressed ? 0.7 : 1 }]}>
+      <T v="strong" tone={danger ? 'danger' : 'text'}>{title}</T>
+    </Pressable>
   );
 }
 

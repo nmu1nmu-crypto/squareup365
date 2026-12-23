@@ -9,6 +9,7 @@ export const accountForTests = {
     Object.assign(this, { user: null, next: 'me', error: null, profile: null, uploads: [] });
   },
   client: {
+    functions: { invoke: async () => ({ error: accountForTests.error }) },
     auth: {
       getSession: async () => ({ data: { session: accountForTests.user ? { user: { id: accountForTests.user } } : null } }),
       signInWithOtp: async () => ({ error: accountForTests.error }),

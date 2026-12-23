@@ -9,7 +9,7 @@ const PRIVACY: [string, string][] = [
   ['Notifications', 'The rest timer uses notifications made on your device. Nothing is sent to us.'],
   ['AI chat', 'If AI chat is available and you agree to use it, your goal, experience, training time, equipment, plan, recent sets and messages are sent to Anthropic to write the answer, or to a GLM model through OpenRouter when Claude isn’t available. We only use OpenRouter providers that say they don’t collect the data. Your name, your email and anything read from Apple Health are not included.'],
   ['What we don’t do', 'There are no adverts and no tracking, and we don’t sell your data.'],
-  ['Deleting your data', 'Delete your account under Manage data in your profile to remove your account and everything in it from our server and this device. Erase data on this device removes the copy kept here.'],
+  ['Deleting your data', 'Delete your account under Account in your profile to remove your account and everything in it from our server and this device. Erase data on this device removes the copy kept here.'],
 ];
 const TERMS: [string, string][] = [
   ['Training safely', 'The app gives general fitness information. It isn’t medical advice. Talk to a doctor before you start if you are pregnant, injured or have a health condition, and stop if something hurts.'],

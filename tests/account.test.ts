@@ -1,5 +1,5 @@
 import { accountForTests } from './account-server';
-import { answerBackup, codeSignIn, hasBackup, placeFor, sendCode, signOut } from '@/lib/account';
+import { answerBackup, codeSignIn, deleteAccount, hasBackup, placeFor, sendCode, signOut } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { sync } from '@/lib/sync';
 
@@ -85,4 +85,15 @@ test('email problems are reported in plain words', async () => {
   await expect(sendCode('a@example.com')).rejects.toThrow('Too many tries');
   accountForTests.error = { name: 'AuthApiError', status: 403, message: 'Token has expired or is invalid' };
   await expect(signIn()).rejects.toThrow('That code didn’t work');
+});
+
+test('deleting the account clears this device, but only once the server has done it', async () => {
+  await signIn();
+  useStore.setState({ workouts: [workout], profile });
+  accountForTests.error = { message: 'no' };
+  await expect(deleteAccount()).rejects.toThrow('Couldn’t delete the account');
+  expect(useStore.getState()).toMatchObject({ signedIn: true, workouts: [workout] });
+  accountForTests.error = null;
+  await deleteAccount();
+  expect(useStore.getState()).toMatchObject({ signedIn: false, accountId: null, workouts: [], profile: null });
 });

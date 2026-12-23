@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { AppleButton } from '@/components/apple-button';
+import { DeleteAccount } from '@/components/delete-account';
 import { Button, Card, Columns, Confirm, Row, Screen, Switchy, T } from '@/components/ui';
 import { appleSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, signOut } from '@/lib/account';
 import { useStore } from '@/lib/store';
@@ -51,7 +52,6 @@ function Account() {
         <T v="small">Sign-in and backup turn on once the app is connected to its server.</T>
       </Card>
     );
-  const client = supabase;
 
   const run = async (job: () => Promise<string | null>) => {
     setBusy(true);
@@ -82,7 +82,7 @@ function Account() {
             <Switchy label="Backup" value={backup} onChange={(on) => void run(async () => { useStore.setState({ backup: on }); if (!on) return null; await sync(); return 'Backed up.'; })} />
           </Row>
           {backup && <Button kind="quiet" label="Back up now" disabled={busy} onPress={() => run(async () => { await sync(); return 'Backed up.'; })} />}
-          <Button kind="quiet" label="Sign out" disabled={busy} onPress={() => run(async () => { await signOut(); return null; })} />
+          <Button kind="quiet" label="Log out" disabled={busy} onPress={() => run(async () => { await signOut(); return null; })} />
           <Button kind="danger" label="Delete account" disabled={busy} onPress={() => setDeleting(true)} />
         </>
       ) : !sent ? (
@@ -106,19 +106,7 @@ function Account() {
         </>
       )}
       {status && <T v="small" tone="soft">{status}</T>}
-      <Confirm
-        open={deleting}
-        onClose={() => setDeleting(false)}
-        onConfirm={() => run(async () => {
-          const { error } = await client.functions.invoke('delete-account', { method: 'POST' });
-          if (error) throw new Error('Couldn’t delete the account. Try again.');
-          await eraseDevice();
-          return null;
-        })}
-        title="Delete your account?"
-        message={`Your account and every workout, here and in the cloud, are deleted for good.${byApple ? ' To unlink your Apple Account too, open iPhone or iPad Settings, tap your name, then Sign in with Apple.' : ''}`}
-        action="Delete"
-      />
+      <DeleteAccount open={deleting} onClose={() => setDeleting(false)} run={(job) => void run(async () => { await job(); return null; })} />
     </Card>
   );
 }

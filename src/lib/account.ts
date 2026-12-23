@@ -75,6 +75,13 @@ export async function eraseDevice(): Promise<void> {
   await supabase?.auth.signOut({ scope: 'local' });
 }
 
+/** Deletes the account and its backup for good, then clears this device. Nothing here is touched if the server says no. */
+export async function deleteAccount(): Promise<void> {
+  const { error } = await supabase!.functions.invoke('delete-account', { method: 'POST' });
+  if (error) throw new Error('Couldn’t delete the account. Check your connection and try again.');
+  await eraseDevice();
+}
+
 /** Whether this account already has a backup, so people coming back get it before any questions. No answer in 5 seconds counts as no. */
 export async function hasBackup(): Promise<boolean> {
   const look = async () => {
