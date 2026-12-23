@@ -36,11 +36,14 @@ export function duration(seconds: number): string {
   return seconds % 60 ? `${clock(seconds * 1000)} min` : `${seconds / 60} min`;
 }
 
-/** What one set asks for: "10 reps", or "30 s" when it's timed. */
-export const amount = (ex: Exercise | undefined, reps: number) => (ex?.timed ? duration(reps) : plural(reps, 'rep'));
+/** What one set asks for: "10 reps", or "30 s" when it's timed, or "30 steps". */
+export const amount = (ex: Exercise | undefined, reps: number) => (ex?.timed ? duration(reps) : plural(reps, ex?.steps ? 'step' : 'rep'));
+
+/** The heading over a column of sets. */
+export const countLabel = (ex: Exercise) => (ex.timed === 'cardio' ? 'Minutes' : ex.timed ? 'Seconds' : ex.steps ? 'Steps' : 'Reps') + (ex.perSide ? ' a side' : '');
 
 /** "3 × 10", or "3 × 30 s" when it's timed. */
-export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `${sets} × ${ex?.timed ? duration(reps) : reps}`;
+export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `${sets} × ${ex?.timed ? duration(reps) : ex?.steps ? amount(ex, reps) : reps}`;
 
 /** Hard cardio done in short rounds, such as battle ropes, rather than one long steady stretch. */
 export const inRounds = (ex: Exercise) => ex.timed === 'cardio' && (ex.target ?? 0) > 0 && ex.target! <= 60;

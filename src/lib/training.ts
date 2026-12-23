@@ -142,10 +142,25 @@ function fitTime(week: PlanItem[][], minutes: number, spares: PlanItem[][], maxS
 
 const MAX_SETS = { new: 3, some: 4, experienced: 5 };
 
+/**
+ * The exercises plans and GymPal pick from by themselves: nothing hand-added only, one version of a move that has an easier
+ * one, and stand-ins only when your equipment offers nothing else for that body part.
+ */
+export function automatic(all: Exercise[], p: Setup): Exercise[] {
+  const newcomer = experienceOf(p) === 'new';
+  const usable = all.filter((e) => !e.manual && fits(e, p));
+  return usable.filter(
+    (e) =>
+      !(e.easierThan && !newcomer) &&
+      !(newcomer && usable.some((x) => x.easierThan === e.id)) &&
+      !(e.fallback && usable.some((x) => x.bodyPart === e.bodyPart && !x.fallback)),
+  );
+}
+
 /** Deterministic plan from plain rules. It works offline and is the fallback when the coach is unavailable. */
 export function buildPlan(p: PlanInput, now = Date.now()): Plan {
   const used: Partial<Record<BodyPart, number>> = {};
-  const available = EXERCISES.filter((e) => !e.manual && fits(e, p));
+  const available = automatic(EXERCISES, p);
   // People new to training start with easier movements, and with ones that train several muscles at once.
   if (experienceOf(p) === 'new') available.sort((a, b) => Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner') || Number(BIG.includes(a.bodyPart) && !!a.small) - Number(BIG.includes(b.bodyPart) && !!b.small));
   const sets = setsFor(p);
@@ -153,7 +168,9 @@ export function buildPlan(p: PlanInput, now = Date.now()): Plan {
   const sessions = SPLITS[p.daysPerWeek].map((split): PlanSession => {
     const items: PlanItem[] = [];
     for (const part of split.parts) {
-      const pool = available.filter((e) => e.bodyPart === part);
+      let pool = available.filter((e) => e.bodyPart === part);
+      // A big muscle group starts with a big lift, when there is one. Small moves can follow.
+      if (BIG.includes(part) && !items.some((i) => getExercise(i.exerciseId)!.bodyPart === part) && pool.some((e) => !e.small)) pool = pool.filter((e) => !e.small);
       // Rotate through the pool so later sessions use the other exercise for the same body part.
       for (let tries = 0; tries < pool.length; tries++) {
         const pick = pool[(used[part] ?? 0) % pool.length];
@@ -179,7 +196,7 @@ export function buildPlan(p: PlanInput, now = Date.now()): Plan {
 }
 
 /** Raise this when the rules above change enough that saved plans should be made again. */
-const PLAN_RULES = 2;
+const PLAN_RULES = 3;
 
 /** True when a saved plan was made by older rules or uses an exercise that is gone. A week the AI wrote is only replaced when an exercise is gone. */
 export const outdated = (plan: Plan | null | undefined): boolean =>
@@ -209,7 +226,7 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
       const ex = getExercise(String(i?.exerciseId));
       if (!ex || ex.manual || !fits(ex, p) || items.some((x) => x.exerciseId === ex.id)) continue;
       if (!Number.isFinite(i.sets) || !Number.isFinite(i.reps)) continue;
-      items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, experienceOf(p) === 'new' ? 3 : 5), reps: ex.timed ? targetReps(ex, p.goal) : clamp(Math.round(i.reps), ex.small || ex.load === 'bodyweight' ? 8 : 5, 20) });
+      items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, experienceOf(p) === 'new' ? 3 : 5), reps: ex.timed || ex.steps ? targetReps(ex, p.goal) : clamp(Math.round(i.reps), ex.small || ex.load === 'bodyweight' ? 8 : 5, 20) });
       if (items.length === 7) break;
     }
     if (items.length < 3) return null;
@@ -389,7 +406,7 @@ export function startWorkout(session: Session, setup: Setup, workouts: Workout[]
 // ---------------------------------------------------------------- stats
 
 export function setVolume(ex: Exercise | undefined, s: SetEntry): number {
-  if (!s.done || !ex) return 0;
+  if (!s.done || !ex || ex.steps) return 0;
   return s.kg * s.reps * (ex.load === 'pair' ? 2 : 1) * (ex.perSide ? 2 : 1);
 }
 
@@ -469,7 +486,7 @@ export function monthStats(workouts: Workout[], year: number, month: number): Mo
       for (const m of ex.muscles) share.set(m.part, Math.max(share.get(m.part) ?? 0, m.part === ex.bodyPart ? 1 : 0.5));
       for (const [part, weight] of share) parts.set(part, (parts.get(part) ?? 0) + done.length * weight);
       for (const s of done) {
-        const max = oneRepMax(s.kg, s.reps);
+        const max = ex.steps ? null : oneRepMax(s.kg, s.reps);
         if (max && (!bestLift || max > bestLift.kg)) bestLift = { exerciseId: ex.id, kg: max };
       }
     }

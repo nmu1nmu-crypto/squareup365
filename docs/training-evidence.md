@@ -21,7 +21,7 @@ This is a review of published research by an AI assistant. No qualified trainer,
 
 ## Known gaps
 
-- With no equipment, nothing in the library trains the back or biceps directly.
+- With no equipment, the back and biceps each have one direct exercise: the lying Y raise and the towel curl. Both are light, so pulling needs at least a band, a bar or a dumbbell to progress for long.
 - Resting heart rate as a sign of a hard day is a common rule of thumb. This review didn't look for evidence on it.
 - Most studies are short and use young adults, so advice for older people is less certain.
 

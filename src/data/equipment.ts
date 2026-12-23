@@ -58,6 +58,7 @@ export const EQUIPMENT_GROUPS = [
       { id: 'lying-leg-curl', label: 'Lying leg curl' },
       { id: 'seated-leg-curl', label: 'Seated leg curl' },
       { id: 'hip-abductor', label: 'Hip abductor' },
+      { id: 'hip-adductor', label: 'Hip adductor' },
       { id: 'glute-kickback', label: 'Glute kickback' },
       { id: 'standing-calf-raise', label: 'Standing calf raise' },
       { id: 'seated-calf-raise', label: 'Seated calf raise' },

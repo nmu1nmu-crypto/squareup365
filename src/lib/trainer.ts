@@ -1,6 +1,6 @@
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type BodyPart, type Exercise } from '@/data/exercises';
 import { fits, unloaded, DEFAULT_REST } from './setup';
-import { BIG, estimateMinutes, finished, historyFor, setsByPart, targetReps } from './training';
+import { automatic, BIG, estimateMinutes, finished, historyFor, setsByPart, targetReps } from './training';
 import type { PlanItem, Profile, Workout } from './types';
 
 /** The name people see for the built-in trainer. */
@@ -63,17 +63,23 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
   const parts = [...new Set(req.parts)].sort((a, b) => recent[a] - recent[b]);
   const newcomer = profile.experience === 'new';
   const pools = parts.map((part) => {
-    const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && !e.manual && fits(e, profile));
     const last = (e: Exercise) => historyFor(e.id, workouts)[0]?.at ?? 0;
+    const chosen = automatic([...EXERCISES, ...own], profile);
+    // Something you already do stays in, such as full push-ups when you’re new.
+    const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && !e.manual && fits(e, profile) && (chosen.includes(e) || last(e)));
     const usual = pool.filter((e) => last(e) > now - 42 * DAY).sort((a, b) => last(b) - last(a)).slice(0, ROTATION);
     // Until there are enough usual ones, something new comes first.
     const rank = (e: Exercise) => (usual.length === ROTATION && !usual.includes(e) ? 1 : 0);
-    return pool.sort(
+    pool.sort(
       (a, b) =>
         rank(a) - rank(b) ||
         (newcomer ? Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner') || Number(BIG.includes(part) && !!a.small) - Number(BIG.includes(part) && !!b.small) : 0) ||
         last(a) - last(b),
     );
+    // A big muscle group starts with a big lift, when there is one. Small moves can follow.
+    const lead = BIG.includes(part) ? pool.findIndex((e) => !e.small) : 0;
+    if (lead > 0) pool.unshift(...pool.splice(lead, 1));
+    return pool;
   });
   if (!pools.some((p) => p.length)) return null;
 
