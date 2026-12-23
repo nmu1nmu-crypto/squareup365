@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { placeFor } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { useHealthSync } from '@/lib/health-sync';
+import { useSaveAhead } from '@/lib/offline-media';
 import { useRestAlert } from '@/lib/rest-alert';
 import { useAutoSync } from '@/lib/sync';
 import { useTheme } from '@/lib/theme';
@@ -18,6 +19,7 @@ export default function RootLayout() {
   useAutoSync();
   useRestAlert();
   useHealthSync();
+  useSaveAhead();
 
   useEffect(() => {
     if (hydrated) void SplashScreen.hideAsync();

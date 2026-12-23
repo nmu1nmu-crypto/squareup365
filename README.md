@@ -2,7 +2,7 @@
 
 Gym and home workout app for iPhone, iPad, iPhone Duo, Samsung Galaxy Z Fold and other Android phones. Built with Expo (React Native) and TypeScript.
 
-People sign in the first time they open the app, then stay signed in. After that everything works offline: plans, exercise demos, set logging, weight suggestions and stats all run on the device. Backup is a separate choice.
+People sign in the first time they open the app, then stay signed in. After that everything works offline: plans, set logging, weight suggestions and stats all run on the device, and exercise clips are saved ahead of time (see Exercise media). Backup is a separate choice.
 
 The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. `placeFor` in `src/lib/account.ts` decides which screen comes next. To make sign-in optional, set `SIGN_IN_REQUIRED` to `false` in `src/lib/account.ts`, which shows "Not now". Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account, so a required sign-in may be questioned in review.
 
@@ -33,7 +33,28 @@ npm run lint && npm run typecheck && npm test
    - `<id>/heatmap-<male|female>-<ember|ice|green>.jpg`
 3. Run `npm run sync-media -- <folder that holds the id folders>` (needs ffmpeg).
 
+4. Commit `assets/media` and `src/data/media.generated.ts` together. Once they reach `main`, the clips go online by themselves.
+
+After a merge conflict in `media.generated.ts`, take either side and run `npm run sync-media` without a folder.
+
 Ice and Green versions are optional. Missing ones are made from Ember by rotating the colour. The app never shows the other body's clip as a fallback.
+
+## Exercise media
+
+Posters ship inside the app. Clips and muscle maps don't, which keeps the app small. The "Publish exercise media" workflow copies them from `assets/media` on `main` to the public `exercise-media` bucket in Supabase, and the app downloads them (`src/lib/offline-media.ts`):
+
+- Everything in the current workout, the weekly plan and the person's routines is saved ahead of time, in their body and theme only. That is about 150 KB an exercise.
+- Any other exercise is downloaded and kept the first time it is opened. Without signal it shows its poster, form cues and muscle list.
+- Files live in the cache folder, so they aren't in phone backups. Old versions and unused colours are cleared when the app opens.
+
+To see clips that aren't on `main` yet, serve the folder and point the app at it. On a phone, use the computer's network address instead of `localhost`:
+
+```bash
+npx serve assets/media -l 8090 --cors
+EXPO_PUBLIC_MEDIA_URL=http://localhost:8090 npx expo start --web
+```
+
+Supabase's free plan allows 5 GB of cached downloads a month for the whole organization, sign-in included, so check the usage page as people join. To host the files elsewhere, copy `assets/media` there and set `EXPO_PUBLIC_MEDIA_URL`. Leave the bucket in place for people who haven't updated.
 
 ## Muscle map
 
