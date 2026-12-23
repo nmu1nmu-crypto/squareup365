@@ -3,17 +3,20 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { SetTable } from '@/components/set-table';
 import { HealthMore } from '@/components/health-more';
-import { Button, Card, Confirm, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, RoundButton, Row, Screen, Segmented, T } from '@/components/ui';
 import { Icon } from '@/components/icon';
+import { Sheet, SheetRow } from '@/components/sheet';
+import { DeleteWorkout } from '@/components/workout-row';
 import { getExercise } from '@/data/exercises';
 import { bestLabel, clock, distance, longDate, plural, volume } from '@/lib/format';
 import { rateWorkout, useDistance, useWorkoutStats } from '@/lib/health-sync';
 import { useLayout } from '@/lib/hooks';
 import { earnedIn } from '@/lib/progress';
+import { EMPTY_TITLE, itemsOf } from '@/lib/routine';
 import { goalsOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { workoutVolume } from '@/lib/training';
+import { listed, workoutVolume } from '@/lib/training';
 import type { Unit } from '@/lib/types';
 
 /** Summary after finishing, and the editor for past workouts. */
@@ -25,17 +28,36 @@ export default function WorkoutDetail() {
   const workouts = useStore((s) => s.workouts);
   const profile = useStore((s) => s.profile)!;
   const { unit } = profile;
+  const routines = useStore((s) => s.routines);
+  const active = useStore((s) => s.active);
   const [asking, setAsking] = useState(false);
+  const [menu, setMenu] = useState(false);
   if (!workout) return <Redirect href="/history" />;
   const earned = earnedIn(workout, workouts, goalsOf(profile).week);
+  const mine = routines.find((r) => r.id === workout.routineId && listed(r));
+  const pick = (act: () => void) => () => {
+    setMenu(false);
+    act();
+  };
+  const again = () => {
+    useStore.getState().start({ title: workout.title, items: itemsOf(workout), restSeconds: workout.restSeconds, routineId: mine?.id });
+    router.dismissTo('/');
+  };
+  const save = () => {
+    const id = useStore.getState().createRoutine({ title: workout.title === EMPTY_TITLE ? '' : workout.title, items: itemsOf(workout), restSeconds: workout.restSeconds });
+    router.push({ pathname: '/routine/[id]', params: { id } });
+  };
   const sets = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 
   return (
     <Screen>
-      <View>
-        <T v="small" tone="muted">{longDate(workout.finishedAt!)}</T>
-        <T v="title" header>{done ? 'Workout done' : workout.title}</T>
-      </View>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <T v="small" tone="muted">{longDate(workout.finishedAt!)}</T>
+          <T v="title" header>{done ? 'Workout done' : workout.title}</T>
+        </View>
+        <RoundButton icon="more" label="Workout options" onPress={() => setMenu(true)} />
+      </Row>
       <Row style={{ alignItems: 'stretch' }}>
         <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Time</T><T v="number">{clock(workout.finishedAt! - workout.startedAt)}</T></Card>
         <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Volume</T><T v="number">{volume(workoutVolume(workout), unit)}</T></Card>
@@ -74,18 +96,16 @@ export default function WorkoutDetail() {
           ) : null;
         })}
       </View>
+      {done && !mine && <Button kind="quiet" icon="list" label="Save as a routine" onPress={save} />}
       {done && <Button label="Done" onPress={() => router.dismissTo('/')} />}
-      <Button kind="danger" icon="trash" label="Delete workout" onPress={() => setAsking(true)} />
-      <Confirm
-        open={asking}
-        onClose={() => setAsking(false)}
-        onConfirm={() => {
-          useStore.getState().deleteWorkout(workout.id);
-        }}
-        title="Delete this workout?"
-        message="It will be removed from your history."
-        action="Delete"
-      />
+      <Sheet open={menu} onClose={() => setMenu(false)} title={workout.title}>
+        <View>
+          {!active && <SheetRow first icon="repeat" title="Do it again" detail="Starts now, with weights for today" onPress={pick(again)} />}
+          <SheetRow first={!!active} icon="list" title="Save as a new routine" onPress={pick(save)} />
+          <SheetRow icon="trash" title="Delete workout" onPress={pick(() => setAsking(true))} />
+        </View>
+      </Sheet>
+      <DeleteWorkout open={asking} id={workout.id} onClose={() => setAsking(false)} />
     </Screen>
   );
 }

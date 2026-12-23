@@ -249,3 +249,11 @@ test('a workout on a day that was not planned still counts', () => {
   // Tuesday was a rest day.
   expect(progressOf(thisWeek(s, [did(MON), did(at('2026-12-22'))], NOW))).toEqual({ done: 2, planned: 4 });
 });
+
+test('undoing a change to one day leaves no trace of it', () => {
+  const [first] = on(WED).items;
+  store().editDay(WED, false, (items) => items.slice(1));
+  expect(on(WED).once).toBe(true);
+  store().editDay(WED, false, (items) => [first, ...items]);
+  expect(on(WED).once).toBe(false);
+});

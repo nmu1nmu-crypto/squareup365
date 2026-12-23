@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
 import { NewRoutineSheet } from '@/components/new-routine-sheet';
 import { Sheet, SheetRow } from '@/components/sheet';
-import { SwipeRow } from '@/components/swipe-row';
+import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Chip, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
-import { RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
+import { archive, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { BODY_PART_LABEL, BODY_PARTS } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { plural } from '@/lib/format';
@@ -142,10 +142,9 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
 
 function List({ routines, week, pictures, onChoose }: { routines: Routine[]; week: WeekDay[]; pictures: boolean; onChoose: (c: RoutineChoice) => void }) {
   const t = useTheme();
-  const { width: page } = useLayout();
+  const { two, wide } = useLayout();
+  const narrow = two && !wide;
   const profile = useStore((s) => s.profile)!;
-  const openRef = useRef<ScrollViewInstance>(null);
-  const [width, setWidth] = useState(page - 32);
   const when = (r: Routine) => {
     const days = daysOf(profile, r.id);
     if (days.length) return dayNames(days);
@@ -153,19 +152,17 @@ function List({ routines, week, pictures, onChoose }: { routines: Routine[]; wee
     return once ? `${once.today ? 'Today' : WEEKDAYS[once.weekday]}, this week only` : 'No set day';
   };
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.list}>
+    <SwipeList style={styles.list}>
       {routines.map((r, i) => (
         <SwipeRow
           key={r.id}
-          width={width}
-          openRef={openRef}
           actions={[
-            { icon: 'archive', label: 'Archive', onPress: () => useStore.getState().archiveRoutine(r.id) },
+            { icon: 'archive', label: 'Archive', onPress: () => archive(r) },
             { icon: 'trash', label: 'Delete', danger: true, onPress: () => onChoose({ id: r.id, mode: 'delete' }) },
           ]}>
           <View style={[styles.row, { borderColor: t.line, borderTopWidth: i ? 1 : 0 }]}>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
-              {pictures && <BodyMap levels={partLevels(r.items)} height={width < 330 ? 64 : 88} />}
+              {pictures && <BodyMap levels={partLevels(r.items)} height={narrow ? 64 : 88} />}
               <View style={{ flex: 1, gap: 2 }}>
                 <T v="heading">{nameOf(r)}</T>
                 <T v="small" tone="soft">{when(r)}</T>
@@ -176,7 +173,7 @@ function List({ routines, week, pictures, onChoose }: { routines: Routine[]; wee
           </View>
         </SwipeRow>
       ))}
-    </View>
+    </SwipeList>
   );
 }
 

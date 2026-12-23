@@ -2,6 +2,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
+import { UndoBar } from '@/components/undo-bar';
 import { placeFor } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { useHealthSync } from '@/lib/health-sync';
@@ -68,6 +69,7 @@ export default function RootLayout() {
         {/* Open to everyone, because people read it before they sign in. */}
         <Stack.Screen name="legal" options={{ title: 'Privacy and terms' }} />
       </Stack>
+      <UndoBar />
     </ThemeProvider>
   );
 }

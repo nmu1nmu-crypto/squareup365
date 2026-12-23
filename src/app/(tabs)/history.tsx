@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ring, WeekBars } from '@/components/charts';
 import { HealthMore } from '@/components/health-more';
 import { WorkoutRow } from '@/components/workout-row';
+import { SwipeList } from '@/components/swipe-row';
 import { Card, Columns, IconButton, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
 import type { WorkoutStats } from '@/lib/health';
 import { hours, MONTHS, plural, shortDate, volumeShort } from '@/lib/format';
@@ -178,7 +179,7 @@ function Calendar({ workouts, stats, now }: { workouts: Workout[]; stats: Readon
         ))}
       </View>
       <View style={{ borderTopWidth: 1, borderColor: t.line, paddingTop: 6 }}>
-        {shown < 0 ? <T v="small" tone="muted" style={{ paddingTop: 6 }}>Workouts you finish show up here.</T> : days[shown].map((w) => <WorkoutRow key={w.id} workout={w} bpm={stats.get(w.id)?.average} />)}
+        {shown < 0 ? <T v="small" tone="muted" style={{ paddingTop: 6 }}>Workouts you finish show up here.</T> : <SwipeList>{days[shown].map((w) => <WorkoutRow key={w.id} workout={w} bpm={stats.get(w.id)?.average} />)}</SwipeList>}
       </View>
     </Card>
   );

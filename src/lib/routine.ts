@@ -4,7 +4,7 @@ import { plural } from './format';
 import { WEEKDAYS } from './options';
 import { TRAINER_NAME } from './trainer';
 import { estimateMinutes } from './training';
-import type { PlanItem, Routine } from './types';
+import type { PlanItem, Routine, Workout } from './types';
 
 export const nameOf = (r: Pick<Routine, 'title'>): string => r.title.trim() || 'My routine';
 
@@ -35,6 +35,12 @@ export function dayNames(days: number[]): string {
 
 /** What to start for a routine. `items` can differ from its own on a day that was changed. */
 export const sessionOf = (r: Routine, items = r.items) => ({ title: nameOf(r), items, restSeconds: r.restSeconds, routineId: r.id });
+
+/** The name of a workout started with nothing in it. */
+export const EMPTY_TITLE = 'Workout';
+
+/** A workout's exercises, as a routine would list them. */
+export const itemsOf = (w: Pick<Workout, 'exercises'>): PlanItem[] => w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }));
 
 /** The things to save when a ready-made routine is copied. */
 export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, restSeconds: r.restSeconds, from: 'ready' as const, readyId: r.id });

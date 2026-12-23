@@ -5,15 +5,17 @@ import type { Exercise } from '@/data/exercises';
 import { MAX_SECONDS } from '@/lib/training';
 import { countLabel, fromUnit, weightNumber } from '@/lib/format';
 import { useStore } from '@/lib/store';
+import { offerUndo } from '@/lib/undo';
 import { useTheme } from '@/lib/theme';
 import type { SetEntry } from '@/lib/types';
 import { Icon } from './icon';
+import { SwipeList, SwipeRow } from './swipe-row';
 import { Button, Card, Row, T } from './ui';
 
 /** Edits the sets of the live workout, or of a finished one when `workoutId` is set. */
 export function SetTable({ workoutId, index, exercise, sets }: { workoutId: string | null; index: number; exercise: Exercise; sets: SetEntry[] }) {
   const t = useTheme();
-  const { editSet, addSet, removeSet, setRest, startRest } = useStore.getState();
+  const { editSet, addSet, removeSet, insertSet, setRest, startRest } = useStore.getState();
   const unit = useStore((s) => s.profile?.unit ?? 'kg');
   const weighted = exercise.load !== 'bodyweight';
 
@@ -26,6 +28,11 @@ export function SetTable({ workoutId, index, exercise, sets }: { workoutId: stri
     } else setRest(null);
   };
 
+  const remove = (i: number, s: SetEntry) => {
+    removeSet(workoutId, index, i);
+    offerUndo(`Set ${i + 1} removed`, () => insertSet(workoutId, index, i, s));
+  };
+
   return (
     <Card style={{ padding: 12, gap: 0 }}>
       <View style={styles.line}>
@@ -35,37 +42,41 @@ export function SetTable({ workoutId, index, exercise, sets }: { workoutId: stri
         <T v="label" tone="muted" style={styles.rpe}>RPE</T>
         <View style={[styles.tick, { height: 0 }]} />
       </View>
-      {sets.map((s, i) => (
-        <View key={s.id} style={[styles.line, styles.setLine, { borderColor: t.line }]}>
-          <View style={styles.badgeCol}>
-            <View style={[styles.badge, s.done ? { backgroundColor: t.accent, borderColor: t.accent } : { borderColor: '#3A3E47' }]}>
-              <T v="strong" tone={s.done ? 'onAccent' : 'body'}>{i + 1}</T>
+      <SwipeList>
+        {sets.map((s, i) => (
+          <SwipeRow key={s.id} actions={sets.length > 1 ? [{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i, s) }] : []}>
+            <View style={[styles.line, styles.setLine, { borderColor: t.line }]}>
+              <View style={styles.badgeCol}>
+                <View style={[styles.badge, s.done ? { backgroundColor: t.accent, borderColor: t.accent } : { borderColor: '#3A3E47' }]}>
+                  <T v="strong" tone={s.done ? 'onAccent' : 'body'}>{i + 1}</T>
+                </View>
+              </View>
+              {weighted && (
+                <NumberField label={`Set ${i + 1} weight in ${unit}`} decimal value={weightNumber(s.kg, unit)} onCommit={(v) => editSet(workoutId, index, i, { kg: Math.min(1000, fromUnit(v, unit)) })} />
+              )}
+              {exercise.timed === 'cardio' ? (
+                <NumberField label={`Set ${i + 1} minutes`} decimal value={String(Math.round(s.reps / 6) / 10)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.cardio, Math.round(v * 60)) })} />
+              ) : exercise.timed ? (
+                <NumberField label={`Set ${i + 1} seconds`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.hold, Math.round(v)) })} />
+              ) : (
+                <NumberField label={`Set ${i + 1} ${exercise.steps ? 'steps' : 'reps'}`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(200, Math.round(v)) })} />
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Set ${i + 1} effort, ${s.rpe ? `RPE ${s.rpe}` : 'not rated'}. Tap to change`}
+                onPress={() => editSet(workoutId, index, i, { rpe: s.rpe === null ? 7 : s.rpe >= 10 ? null : s.rpe + 1 })}
+                style={[styles.rpe, styles.rpeButton]}>
+                <T v="strong" tone={s.rpe ? 'text' : 'muted'}>{s.rpe ?? '–'}</T>
+              </Pressable>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} accessibilityLabel={`Set ${i + 1} done`} onPress={() => tick(i, s)} style={[styles.tick, { backgroundColor: s.done ? t.tint : t.raised }]}>
+                <Icon name="check" size={20} color={s.done ? t.accent : t.muted} />
+              </Pressable>
             </View>
-          </View>
-          {weighted && (
-            <NumberField label={`Set ${i + 1} weight in ${unit}`} decimal value={weightNumber(s.kg, unit)} onCommit={(v) => editSet(workoutId, index, i, { kg: Math.min(1000, fromUnit(v, unit)) })} />
-          )}
-          {exercise.timed === 'cardio' ? (
-            <NumberField label={`Set ${i + 1} minutes`} decimal value={String(Math.round(s.reps / 6) / 10)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.cardio, Math.round(v * 60)) })} />
-          ) : exercise.timed ? (
-            <NumberField label={`Set ${i + 1} seconds`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.hold, Math.round(v)) })} />
-          ) : (
-            <NumberField label={`Set ${i + 1} ${exercise.steps ? 'steps' : 'reps'}`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(200, Math.round(v)) })} />
-          )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Set ${i + 1} effort, ${s.rpe ? `RPE ${s.rpe}` : 'not rated'}. Tap to change`}
-            onPress={() => editSet(workoutId, index, i, { rpe: s.rpe === null ? 7 : s.rpe >= 10 ? null : s.rpe + 1 })}
-            style={[styles.rpe, styles.rpeButton]}>
-            <T v="strong" tone={s.rpe ? 'text' : 'muted'}>{s.rpe ?? '–'}</T>
-          </Pressable>
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} accessibilityLabel={`Set ${i + 1} done`} onPress={() => tick(i, s)} style={[styles.tick, { backgroundColor: s.done ? t.tint : t.raised }]}>
-            <Icon name="check" size={20} color={s.done ? t.accent : t.muted} />
-          </Pressable>
-        </View>
-      ))}
+          </SwipeRow>
+        ))}
+      </SwipeList>
       <Row style={{ marginTop: 10 }}>
-        <Button kind="quiet" icon="minus" label="Remove set" disabled={sets.length < 2} onPress={() => removeSet(workoutId, index)} style={styles.small} />
+        <Button kind="quiet" icon="minus" label="Remove set" disabled={sets.length < 2} onPress={() => remove(sets.length - 1, sets[sets.length - 1])} style={styles.small} />
         <Button kind="quiet" icon="plus" label="Add set" onPress={() => addSet(workoutId, index)} style={styles.small} />
       </Row>
     </Card>

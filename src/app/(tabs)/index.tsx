@@ -5,6 +5,7 @@ import { BodyMap } from '@/components/body-map';
 import { Poster } from '@/components/demo';
 import { Icon } from '@/components/icon';
 import { LiveWorkout } from '@/components/live-workout';
+import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
 import { ChangeDaySheet, DayItemSheet, QuickStartSheet } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
@@ -12,6 +13,7 @@ import { quoteFor } from '@/data/quotes';
 import { dose, loadLabel, longDate, plural, shortDate } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
+import { splice } from '@/lib/list';
 import { WEEKDAYS } from '@/lib/options';
 import { minutesOf } from '@/lib/progress';
 import { copyAt, infoOf, nameOf, sessionOf } from '@/lib/routine';
@@ -21,6 +23,7 @@ import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
 import { nextRoutine, suggest } from '@/lib/training';
 import type { PlanItem } from '@/lib/types';
+import { offerUndo } from '@/lib/undo';
 import { nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
 
 /** What to do today. While a workout is going, it is the workout. */
@@ -34,7 +37,7 @@ function Today() {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
-  const { start, startRoutine, moveDay } = useStore.getState();
+  const { start, startRoutine, moveDay, editDay } = useStore.getState();
   const recovery = useReadiness();
   const { width } = useLayout();
   // The day being looked at. Null follows today, so the page is right again after midnight.
@@ -107,6 +110,12 @@ function Today() {
     );
   }
 
+  const editable = !!day.routine && !day.past;
+  // Only for this day. Its … menu can change the routine itself.
+  const removeOnce = (item: PlanItem, i: number) => {
+    editDay(day.at, false, (items) => splice(items, i, 1));
+    offerUndo(`${getExercise(item.exerciseId)?.name ?? 'Exercise'} removed ${day.today ? 'for today' : `this ${WEEKDAYS[day.weekday]}`}`, () => editDay(day.at, false, (items) => splice(items, i, 0, item)));
+  };
   // A rest day's own card already says what is next.
   const soon = next && next.at !== day.at && !(day.today && !day.routine && !day.workout) && (
     <Card style={{ paddingVertical: 6 }}>
@@ -140,9 +149,13 @@ function Today() {
         <>
           {list.length > 0 && (
             <Card style={{ paddingVertical: 4, gap: 0 }}>
-              {list.map((item, i) => (
-                <ItemRow key={`${item.exerciseId}-${i}`} item={item} first={i === 0} onMore={day.routine && !day.past ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} />
-              ))}
+              <SwipeList>
+                {list.map((item, i) => (
+                  <SwipeRow key={`${item.exerciseId}-${i}`} actions={editable ? [{ icon: 'trash', label: 'Remove', danger: true, onPress: () => removeOnce(item, i) }] : []}>
+                    <ItemRow item={item} first={i === 0} onMore={editable ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} />
+                  </SwipeRow>
+                ))}
+              </SwipeList>
             </Card>
           )}
           {day.today && !day.workout && (

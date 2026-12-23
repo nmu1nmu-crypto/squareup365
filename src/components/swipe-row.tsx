@@ -1,21 +1,34 @@
-import { useRef, type PropsWithChildren, type RefObject } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { createContext, use, useRef, useState, type PropsWithChildren, type RefObject } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 import { T } from './ui';
 
 export type SwipeAction = { icon: IconName; label: string; danger?: boolean; onPress: () => void };
 const SLOT = 70;
+const List = createContext<{ width: number; openRef: RefObject<ScrollViewInstance | null> } | null>(null);
+
+/** Holds rows that can be swiped, and keeps only one of them open at a time. */
+export function SwipeList({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  const openRef = useRef<ScrollViewInstance>(null);
+  const [width, setWidth] = useState(0);
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={style}>
+      <List value={{ width, openRef }}>{children}</List>
+    </View>
+  );
+}
 
 /**
- * A row that slides left to show round buttons. They are out of reach of screen readers and keyboards, so the row must
- * offer the same choices another way. `openRef` is shared by the rows of a list, so that only one is open at a time.
+ * A row in a SwipeList that slides left to show round buttons. They are out of reach of screen readers and keyboards, so
+ * the page must offer the same choices another way.
  */
-export function SwipeRow({ width, actions, openRef, children }: PropsWithChildren<{ width: number; actions: SwipeAction[]; openRef: RefObject<ScrollViewInstance | null> }>) {
+export function SwipeRow({ actions, children }: PropsWithChildren<{ actions: SwipeAction[] }>) {
   const t = useTheme();
   const row = useRef<ScrollViewInstance>(null);
+  const { width, openRef } = use(List)!;
+  if (!width || !actions.length) return <View>{children}</View>;
   const room = actions.length * SLOT + 8;
-  const close = () => row.current?.scrollTo({ x: 0 });
   return (
     <ScrollView
       ref={row}
@@ -23,6 +36,8 @@ export function SwipeRow({ width, actions, openRef, children }: PropsWithChildre
       bounces={false}
       overScrollMode="never"
       directionalLockEnabled
+      // Otherwise the first tap on a row only closes the keyboard.
+      keyboardShouldPersistTaps="handled"
       showsHorizontalScrollIndicator={false}
       decelerationRate="fast"
       snapToOffsets={[0, room]}
@@ -33,11 +48,11 @@ export function SwipeRow({ width, actions, openRef, children }: PropsWithChildre
       <View style={{ width }}>{children}</View>
       <View aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.actions, { width: room }]}>
         {actions.map((a) => (
-          <Pressable key={a.label} tabIndex={-1} onPress={() => { close(); a.onPress(); }} style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}>
+          <Pressable key={a.label} tabIndex={-1} onPress={() => { row.current?.scrollTo({ x: 0 }); a.onPress(); }} style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}>
             <View style={[styles.circle, { backgroundColor: a.danger ? t.danger : t.raised }]}>
-              <Icon name={a.icon} size={22} color={a.danger ? '#000' : t.text} />
+              <Icon name={a.icon} size={20} color={a.danger ? '#000' : t.text} />
             </View>
-            <T v="small" tone="muted" style={{ fontSize: 12 }}>{a.label}</T>
+            <T v="small" tone="muted" style={{ fontSize: 12, lineHeight: 15 }}>{a.label}</T>
           </Pressable>
         ))}
       </View>
@@ -47,6 +62,6 @@ export function SwipeRow({ width, actions, openRef, children }: PropsWithChildre
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
-  action: { width: SLOT, alignItems: 'center', gap: 4 },
-  circle: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  action: { width: SLOT, alignItems: 'center', gap: 2 },
+  circle: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
 });

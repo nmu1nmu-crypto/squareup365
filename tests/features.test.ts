@@ -192,6 +192,43 @@ describe('store', () => {
     expect(routine().items.map((i) => i.exerciseId)).toEqual(['push-up']);
     expect(getExercise(done.exercises[0].exerciseId)!.name).toBe('Cable fly');
   });
+  it('changes the live workout without losing anything', () => {
+    const items = ['bench-press', 'goblet-squat', 'plank'].map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
+    const list = () => s().active!.exercises;
+    const names = () => list().map((e) => e.exerciseId);
+    s().start({ title: 'Mine', items });
+    // A new weight carries down to the sets still to do, one typed number at a time.
+    s().editSet(null, 0, 0, { done: true });
+    s().editSet(null, 0, 2, { kg: 99 });
+    s().editSet(null, 0, 1, { kg: 7 });
+    s().editSet(null, 1, 0, { kg: 3 });
+    s().editSet(null, 1, 0, { kg: 30 });
+    expect(list()[0].sets.map((x) => x.kg).slice(1)).toEqual([7, 99]);
+    expect(list()[1].sets.map((x) => x.kg)).toEqual([30, 30, 30]);
+    // One set out, and back.
+    const [, second] = list()[1].sets;
+    s().removeSet(null, 1, 1);
+    expect(list()[1].sets).toHaveLength(2);
+    s().insertSet(null, 1, 1, second);
+    expect(list()[1].sets[1]).toBe(second);
+    s().postponeExercise(1);
+    expect(names()).toEqual(['bench-press', 'plank', 'goblet-squat']);
+    s().swapExercise(1, 'crunch');
+    expect(names()[1]).toBe('crunch');
+    // Sets already done stay logged when the rest are swapped.
+    s().swapExercise(0, 'push-up');
+    expect(names()).toEqual(['bench-press', 'push-up', 'crunch', 'goblet-squat']);
+    expect(list().map((e) => e.sets.length).slice(0, 2)).toEqual([1, 2]);
+    const gone = list()[2];
+    s().removeExercise(2);
+    s().insertExercise(2, gone);
+    expect(list()[2]).toBe(gone);
+    // A finished workout is only changed where you change it.
+    const done = s().finish()!;
+    s().addSet(done.id, 0);
+    s().editSet(done.id, 0, 0, { kg: 50 });
+    expect(s().workouts[0].exercises[0].sets[1].kg).not.toBe(50);
+  });
   it('gives imported exercises new ids', () => {
     const id = s().importRoutine({ title: 'Theirs', restSeconds: 60, items: [{ exerciseId: mine.id, sets: 3, reps: 10 }], custom: [mine] });
     const item = s().routines.find((r) => r.id === id)!.items[0];

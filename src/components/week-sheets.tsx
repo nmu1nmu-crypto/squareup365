@@ -5,9 +5,10 @@ import { getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { dose } from '@/lib/format';
 import { WEEKDAYS } from '@/lib/options';
-import { changeItem, copyOf, infoOf, nameOf, sourceOf } from '@/lib/routine';
+import { changeItem, copyOf, EMPTY_TITLE, infoOf, nameOf, sourceOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { TRAINER_NAME } from '@/lib/trainer';
+import { offerUndo } from '@/lib/undo';
 import { listed, startSets, targetReps } from '@/lib/training';
 import type { PlanItem, Routine } from '@/lib/types';
 import { daysOf, planFor, thisWeek, type WeekDay } from '@/lib/week';
@@ -88,11 +89,17 @@ export function RoutineDays({ routine, onSaved, label = 'Save days' }: { routine
   );
 }
 
+/** Puts a routine away, and offers to bring it straight back. */
+export function archive(r: Routine) {
+  useStore.getState().archiveRoutine(r.id);
+  offerUndo(`${nameOf(r)} archived`, () => useStore.getState().restoreRoutine(r.id));
+}
+
 /** Which routine a sheet is about, and what it opens on. `added` is for one that was just copied in, so it asks for days. */
 export type RoutineChoice = { id: string; mode: 'menu' | 'days' | 'added' | 'delete' };
 
-/** Everything you can do with a routine in your list. */
-export function RoutineSheet({ choice, onClose }: { choice: RoutineChoice | null; onClose: () => void }) {
+/** Everything you can do with a routine in your list. `editing` leaves out what its own page already shows. */
+export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoice | null; editing?: boolean; onClose: () => void }) {
   const [last, setLast] = useState(choice);
   const [mode, setMode] = useState(choice?.mode);
   if (choice && choice !== last) {
@@ -104,8 +111,8 @@ export function RoutineSheet({ choice, onClose }: { choice: RoutineChoice | null
   // Found even once it is archived or deleted, so the words stay while the sheet fades out.
   const r = routines.find((x) => x.id === last?.id);
   if (!r) return null;
-  const { startRoutine, archiveRoutine, deleteRoutine } = useStore.getState();
-  const free = !active && r.items.length > 0;
+  const { startRoutine, createRoutine, deleteRoutine } = useStore.getState();
+  const free = !editing && !active && r.items.length > 0;
   const then = (act: () => void) => () => {
     act();
     onClose();
@@ -122,7 +129,7 @@ export function RoutineSheet({ choice, onClose }: { choice: RoutineChoice | null
       {mode === 'delete' ? (
         <>
           <Button kind="danger" icon="trash" label="Delete" onPress={then(() => deleteRoutine(r.id))} />
-          {!r.archived && <Button kind="quiet" icon="archive" label="Archive it instead" onPress={then(() => archiveRoutine(r.id))} />}
+          {!r.archived && <Button kind="quiet" icon="archive" label="Archive it instead" onPress={then(() => archive(r))} />}
           <Button kind="quiet" label="Cancel" onPress={onClose} />
         </>
       ) : mode === 'days' || mode === 'added' ? (
@@ -133,9 +140,10 @@ export function RoutineSheet({ choice, onClose }: { choice: RoutineChoice | null
       ) : (
         <View>
           {free && <SheetRow first icon="play" title="Start now" onPress={then(() => { startRoutine(r.id); router.navigate('/'); })} />}
-          <SheetRow first={!free} icon="today" title="Choose its days" onPress={() => setMode('days')} />
-          <SheetRow icon="edit" title="Edit name and exercises" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: r.id } }))} />
-          <SheetRow icon="archive" title="Archive" detail="Hides it until you want it back" onPress={then(() => archiveRoutine(r.id))} />
+          {!editing && <SheetRow first={!free} icon="today" title="Choose its days" onPress={() => setMode('days')} />}
+          {!editing && <SheetRow icon="edit" title="Edit name and exercises" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: r.id } }))} />}
+          <SheetRow first={editing} icon="copy" title="Make a copy" detail="To change without touching this one" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: `${name} copy`, items: r.items, restSeconds: r.restSeconds }) } }))} />
+          <SheetRow icon="archive" title="Archive" detail="Hides it until you want it back" onPress={then(() => archive(r))} />
           <SheetRow icon="trash" title="Delete" onPress={() => setMode('delete')} />
         </View>
       )}
@@ -162,7 +170,7 @@ export function QuickStartSheet({ open, week, onClose }: { open: boolean; week: 
     <Sheet open={open} onClose={onClose} title="Quick start" detail="Tap a routine and it begins.">
       <View>
         {rows.map((r, i) => <SheetRow key={r.id} first={i === 0} icon="play" title={nameOf(r)} detail={`${when(r)}${infoOf(r.items, r.restSeconds)}`} onPress={then(() => startRoutine(r.id))} />)}
-        <SheetRow first={!rows.length} icon="plus" title="Empty workout" detail="Add exercises as you go" onPress={then(() => { start({ title: 'Workout', items: [] }); router.push('/add-exercise'); })} />
+        <SheetRow first={!rows.length} icon="plus" title="Empty workout" detail="Add exercises as you go" onPress={then(() => { start({ title: EMPTY_TITLE, items: [] }); router.push('/add-exercise'); })} />
         <SheetRow icon="spark" title={`Let ${TRAINER_NAME} pick`} detail="From your goal, time and equipment" onPress={then(() => router.push({ pathname: '/trainer', params: { way: 'pick' } }))} />
       </View>
     </Sheet>
@@ -234,9 +242,11 @@ export function AddToDaySheet({ at, exerciseId, onClose, onAdded }: { at: number
   );
 }
 
-/** From an exercise's page: puts it in one of your routines. */
+/** From an exercise's page: puts it in the workout you are doing, or one of your routines. */
 export function AddToRoutineSheet({ exerciseId, open, onClose }: { exerciseId: string; open: boolean; onClose: () => void }) {
   const routines = useStore((s) => s.routines).filter(listed);
+  const active = useStore((s) => s.active);
+  const now = !!active && !active.exercises.some((e) => e.exerciseId === exerciseId);
   const [added, setAdded] = useState<string | null>(null);
   const to = routines.find((r) => r.id === added);
   const close = () => {
@@ -253,7 +263,7 @@ export function AddToRoutineSheet({ exerciseId, open, onClose }: { exerciseId: s
   };
   const name = getExercise(exerciseId)?.name ?? 'Exercise';
   return (
-    <Sheet open={open} onClose={close} title={to ? `Added to ${nameOf(to)}` : 'Add to a routine'} detail={to ? 'Open it to change the sets and reps or the order.' : name}>
+    <Sheet open={open} onClose={close} title={to ? `Added to ${nameOf(to)}` : 'Add to'} detail={to ? 'Open it to change the sets and reps or the order.' : name}>
       {to ? (
         <>
           <Button label={`Open ${nameOf(to)}`} onPress={() => see(to.id)} />
@@ -261,8 +271,9 @@ export function AddToRoutineSheet({ exerciseId, open, onClose }: { exerciseId: s
         </>
       ) : (
         <View>
-          {routines.map((r, i) => <SheetRow key={r.id} first={i === 0} icon={sourceOf(r).icon} title={nameOf(r)} detail={r.items.some((x) => x.exerciseId === exerciseId) ? 'Already has this exercise' : infoOf(r.items, r.restSeconds)} onPress={() => (r.items.some((x) => x.exerciseId === exerciseId) ? see(r.id) : add(r.id))} />)}
-          <SheetRow first={!routines.length} icon="plus" title="New routine" detail="Starts with this exercise" onPress={() => { const id = useStore.getState().createRoutine(); useStore.getState().addToRoutine(id, exerciseId); see(id); }} />
+          {now && <SheetRow first icon="play" title="The workout you’re doing now" onPress={() => { useStore.getState().addExercise(exerciseId); close(); router.dismissTo('/'); }} />}
+          {routines.map((r, i) => <SheetRow key={r.id} first={i === 0 && !now} icon={sourceOf(r).icon} title={nameOf(r)} detail={r.items.some((x) => x.exerciseId === exerciseId) ? 'Already has this exercise' : infoOf(r.items, r.restSeconds)} onPress={() => (r.items.some((x) => x.exerciseId === exerciseId) ? see(r.id) : add(r.id))} />)}
+          <SheetRow first={!routines.length && !now} icon="plus" title="New routine" detail="Starts with this exercise" onPress={() => { const id = useStore.getState().createRoutine(); useStore.getState().addToRoutine(id, exerciseId); see(id); }} />
         </View>
       )}
     </Sheet>

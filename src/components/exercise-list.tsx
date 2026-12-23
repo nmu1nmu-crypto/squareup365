@@ -32,8 +32,8 @@ const KIT_FILTERS: { value: KitFilter; label: string }[] = [
   { value: 'mine', label: 'Only what I have equipment for' },
 ];
 
-/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. Your own exercises have an x to delete them. */
-export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exercise, locked: boolean) => void }) {
+/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. `startAt` opens on one body part, and `without` leaves an exercise out. Your own exercises have an x to delete them. */
+export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean; startAt?: BodyPart; without?: string; onPick: (e: Exercise, locked: boolean) => void }) {
   const t = useTheme();
   const { width, two } = useLayout();
   const entitlement = useEntitlement();
@@ -41,7 +41,7 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
   const [kit, setKit] = useState<KitFilter | null>(null);
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
-  const [group, setGroup] = useState<BodyPart | Special | null>(null);
+  const [group, setGroup] = useState<BodyPart | Special | null>(startAt ?? null);
   // Kept after the question closes, so its text doesn't vanish while it fades out.
   const [chosen, setChosen] = useState<Exercise | null>(null);
   const [asking, setAsking] = useState(false);
@@ -52,9 +52,9 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
     const q = query.trim().toLowerCase();
     const own = custom.filter((c) => !c.deletedAt).map((c) => ({ e: toExercise(c), i: 0 }));
     return [...own, ...EXERCISES.map((e, i) => ({ e, i }))].filter(
-      ({ e }) => (kit !== 'none' || noEquipment(e)) && (kit !== 'mine' || !profile || fits(e, profile)) && inGroup(e, group) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
+      ({ e }) => e.id !== without && (kit !== 'none' || noEquipment(e)) && (kit !== 'mine' || !profile || fits(e, profile)) && inGroup(e, group) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
     );
-  }, [query, group, kit, profile, custom]);
+  }, [query, group, kit, profile, custom, without]);
 
   return (
     <>

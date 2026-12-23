@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { getExercise, setCustomExercises } from '@/data/exercises';
 import type { HealthMeasure } from './health';
 import { toExercise } from './library';
+import { splice } from './list';
 import type { Entitlement } from './premium';
 import { DEFAULT_REST } from './setup';
 import type { Shared } from './share';
@@ -83,6 +84,12 @@ type Actions = {
   start(session: Session): void;
   addExercise(exerciseId: string): void;
   removeExercise(index: number): void;
+  /** Puts back an exercise that was removed from the live workout. */
+  insertExercise(index: number, entry: Workout['exercises'][number]): void;
+  /** Moves an exercise to the end of the live workout. */
+  postponeExercise(index: number): void;
+  /** Does another exercise in its place in the live workout. */
+  swapExercise(index: number, exerciseId: string): void;
   finish(): Workout | null;
   discard(): void;
   /** Starts timing a set, which ends any rest. */
@@ -93,7 +100,9 @@ type Actions = {
   /** Edits the active workout, or a finished one when `workoutId` is given. */
   editSet(workoutId: string | null, exercise: number, set: number, change: Partial<SetEntry>): void;
   addSet(workoutId: string | null, exercise: number): void;
-  removeSet(workoutId: string | null, exercise: number): void;
+  /** Removes one set, or the last one. The only set stays. */
+  removeSet(workoutId: string | null, exercise: number, set?: number): void;
+  insertSet(workoutId: string | null, exercise: number, index: number, set: SetEntry): void;
   /** How hard a finished workout felt, from 1 to 10. Null clears it. */
   setEffort(id: string, score: number | null): void;
   deleteWorkout(id: string): void;
@@ -222,6 +231,19 @@ export const useStore = create<State & Actions>()(
           edit(null, (w) => ({ ...w, exercises: [...w.exercises, { exerciseId, targetReps: s.reps, sets: makeSets(startSets(ex), s.kg, s.reps) }] }));
         },
         removeExercise: (index) => edit(null, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== index) })),
+        insertExercise: (index, entry) => edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 0, entry) })),
+        postponeExercise: (index) => edit(null, (w) => ({ ...w, exercises: [...splice(w.exercises, index, 1), w.exercises[index]] })),
+        swapExercise: (index, exerciseId) => {
+          const ex = getExercise(exerciseId);
+          const { active, profile, workouts } = get();
+          const old = active?.exercises[index];
+          if (!ex || !profile || !old) return;
+          const s = suggest(ex, targetReps(ex, profile.goal), workouts, { ...profile, place: active.place });
+          // Sets already done stay logged, and the new exercise takes the ones that were left.
+          const done = old.sets.filter((x) => x.done);
+          const left = old.sets.length - done.length || startSets(ex);
+          edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 1, ...(done.length ? [{ ...old, sets: done }] : []), { exerciseId, targetReps: s.reps, sets: makeSets(left, s.kg, s.reps) }) }));
+        },
         finish: () => {
           const { active } = get();
           if (!active) return null;
@@ -248,17 +270,23 @@ export const useStore = create<State & Actions>()(
             };
           }),
         setRest: (restEndsAt) => set(restEndsAt === null ? { restEndsAt, restStartedAt: null } : { restEndsAt }),
-        editSet: (id, exercise, index, change) => editSets(id, exercise, (sets) => sets.map((s, i) => (i === index ? { ...s, ...change } : s))),
+        editSet: (id, exercise, index, change) => editSets(id, exercise, (sets) => {
+            const was = sets[index]?.kg;
+            // In a live workout a new weight carries on to the sets still to do, unless they were given their own.
+            const follows = (s: SetEntry, i: number) => id === null && change.kg !== undefined && i > index && !s.done && s.kg === was;
+            return sets.map((s, i) => (i === index ? { ...s, ...change } : follows(s, i) ? { ...s, kg: change.kg! } : s));
+          }),
         addSet: (id, exercise) =>
           editSets(id, exercise, (sets) => {
             const last = sets[sets.length - 1];
             return [...sets, { id: newId(), kg: last?.kg ?? 0, reps: last?.reps ?? 10, rpe: null, done: id !== null }];
           }),
-        removeSet: (id, exercise) => editSets(id, exercise, (sets) => (sets.length > 1 ? sets.slice(0, -1) : sets)),
+        removeSet: (id, exercise, index = -1) => editSets(id, exercise, (sets) => (sets.length > 1 ? splice(sets, index, 1) : sets)),
+        insertSet: (id, exercise, index, entry) => editSets(id, exercise, (sets) => splice(sets, index, 0, entry)),
         setEffort: (id, effort) => edit(id, (w) => ({ ...w, effort })),
         deleteWorkout: (id) => edit(id, (w) => ({ ...w, deletedAt: Date.now() })),
         createRoutine: (from) => {
-          const routine: Routine = { id: newId(), title: '', items: [], restSeconds: get().profile?.restSeconds ?? DEFAULT_REST, ...from, updatedAt: Date.now() };
+          const routine: Routine = { id: newId(), title: '', items: [], ...from, restSeconds: from?.restSeconds ?? get().profile?.restSeconds ?? DEFAULT_REST, updatedAt: Date.now() };
           set((s) => ({ routines: [routine, ...s.routines] }));
           return routine.id;
         },

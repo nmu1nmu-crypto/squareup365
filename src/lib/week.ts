@@ -110,7 +110,12 @@ export function moveDay(s: Weekly, from: number, to: number, now = Date.now()): 
 export function editDay(s: Weekly, at: number, every: boolean, edit: (items: PlanItem[]) => PlanItem[], now = Date.now()): Weekly {
   const { routine, items } = planFor(at, s);
   if (!routine) return s;
-  if (!every) return { ...s, profile: setOnce(s.profile, at, { routineId: routine.id, items: edit(items) }, now) };
+  if (!every) {
+    const next = edit(items);
+    // Back to the usual, as after Undo, so later changes to the routine show up on this day again.
+    const usual = weekOf(s.profile).days[weekdayOf(at)] === routine.id && JSON.stringify(next) === JSON.stringify(routine.items);
+    return { ...s, profile: setOnce(s.profile, at, usual ? null : { routineId: routine.id, items: next }, now) };
+  }
   const change = weekOf(s.profile).once?.[dateKey(at)];
   return {
     routines: s.routines.map((r) => (r.id === routine.id ? { ...r, items: edit(r.items), updatedAt: now } : r)),

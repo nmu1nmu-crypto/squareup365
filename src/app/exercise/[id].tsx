@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { TrendChart } from '@/components/charts';
 import { Demo, MuscleMap, TempoGuide } from '@/components/demo';
 import { BackCareNote } from '@/components/back-care';
-import { Button, Card, Chip, Columns, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Chip, Columns, RoundButton, Row, Screen, Segmented, T } from '@/components/ui';
 import { AddToRoutineSheet } from '@/components/week-sheets';
 import { BODY_PART_LABEL, EXERCISES, getExercise } from '@/data/exercises';
 import { amount, loadLabel, shortDate, weight } from '@/lib/format';
@@ -18,7 +18,6 @@ export default function ExerciseScreen() {
   const exercise = getExercise(id);
   const profile = useStore((s) => s.profile)!;
   const workouts = useStore((s) => s.workouts);
-  const active = useStore((s) => s.active);
   const entitlement = useEntitlement();
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<'muscles' | 'cues'>('muscles');
@@ -37,10 +36,13 @@ export default function ExerciseScreen() {
       <Columns>
         <>
           <Demo exercise={exercise} />
-          <View style={{ gap: 4 }}>
-            <T v="title" header>{exercise.name}</T>
-            <T v="small" tone="muted">{BODY_PART_LABEL[exercise.bodyPart]} · {exercise.custom ? 'Yours' : exercise.level} · {exercise.equipment}</T>
-          </View>
+          <Row style={{ alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <T v="title" header>{exercise.name}</T>
+              <T v="small" tone="muted">{BODY_PART_LABEL[exercise.bodyPart]} · {exercise.custom ? 'Yours' : exercise.level} · {exercise.equipment}</T>
+            </View>
+            <RoundButton primary icon="plus" label="Add to a workout or routine" onPress={() => setAdding(true)} />
+          </Row>
           {exercise.custom ? <Button kind="quiet" icon="edit" label="Edit exercise" onPress={() => router.push({ pathname: '/custom-exercise', params: { id: exercise.id } })} /> : !exercise.timed && <TempoGuide exercise={exercise} />}
           {exercise.backCare && <BackCareNote />}
         </>
@@ -76,10 +78,6 @@ export default function ExerciseScreen() {
               <Chip label={`Next: ${amount(exercise, next.reps)}${exercise.perSide ? ' a side' : ''} · ${loadLabel(exercise, next.kg, profile.unit)}`} />
             </View>
             <T v="small" tone="muted">{next.reason}</T>
-            {active && !active.exercises.some((e) => e.exerciseId === exercise.id) && (
-              <Button kind="quiet" icon="plus" label="Add to current workout" onPress={() => { useStore.getState().addExercise(exercise.id); router.dismissTo('/'); }} />
-            )}
-            <Button kind="quiet" icon="list" label="Add to a routine" onPress={() => setAdding(true)} />
           </Card>
         </>
       </Columns>
