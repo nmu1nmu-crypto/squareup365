@@ -1,5 +1,5 @@
 import { accountForTests } from './account-server';
-import { answerBackup, codeSignIn, needsWelcome, sendCode, signOut } from '@/lib/account';
+import { answerBackup, codeSignIn, hasBackup, placeFor, sendCode, signOut } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { sync } from '@/lib/sync';
 
@@ -16,19 +16,27 @@ beforeEach(() => {
 const signIn = () => codeSignIn('a@example.com', '123456');
 
 test('the welcome shows until it is finished, and again after signing out', () => {
-  expect(needsWelcome({ welcomed: false, signedIn: false }, true)).toBe(true);
-  expect(needsWelcome({ welcomed: false, signedIn: true }, true)).toBe(true);
-  expect(needsWelcome({ welcomed: true, signedIn: true }, true)).toBe(false);
-  expect(needsWelcome({ welcomed: true, signedIn: false }, true)).toBe(true);
-  expect(needsWelcome({ welcomed: true, signedIn: false }, false)).toBe(false);
+  const fresh = { greeted: false, welcomed: false, signedIn: false, profile: null };
+  expect(placeFor(fresh, true)).toBe('welcome');
+  expect(placeFor(fresh, false)).toBe('welcome');
+  // Signed in, and still being asked whether to bring a backup back.
+  expect(placeFor({ ...fresh, signedIn: true }, true)).toBe('welcome');
+  expect(placeFor({ ...fresh, signedIn: true, greeted: true }, true)).toBe('onboarding');
+  // Privacy and Apple Health come after the questions.
+  expect(placeFor({ ...fresh, signedIn: true, greeted: true, profile }, true)).toBe('welcome');
+  expect(placeFor({ greeted: true, welcomed: true, signedIn: true, profile }, true)).toBe('(tabs)');
+  // Set up before the order changed.
+  expect(placeFor({ greeted: false, welcomed: true, signedIn: true, profile }, true)).toBe('(tabs)');
+  expect(placeFor({ greeted: true, welcomed: true, signedIn: false, profile }, true)).toBe('welcome');
+  expect(placeFor({ greeted: true, welcomed: true, signedIn: false, profile }, false)).toBe('(tabs)');
 });
 
 test('losing the session, as with no signal, does not ask people to sign in again', async () => {
   await signIn();
-  useStore.setState({ welcomed: true });
+  useStore.setState({ welcomed: true, profile });
   accountForTests.user = null;
   await sync();
-  expect(needsWelcome(useStore.getState(), true)).toBe(false);
+  expect(placeFor(useStore.getState(), true)).toBe('(tabs)');
 });
 
 test('nothing is uploaded until the user agrees, or after they say no', async () => {
@@ -40,6 +48,15 @@ test('nothing is uploaded until the user agrees, or after they say no', async ()
   expect(accountForTests.uploads).toEqual([]);
   await answerBackup(true);
   expect(accountForTests.uploads.map((u) => u.table)).toEqual(['profiles', 'workouts']);
+});
+
+test('a backup is only found when this account has one', async () => {
+  expect(await hasBackup()).toBe(false);
+  await signIn();
+  expect(await hasBackup()).toBe(false);
+  accountForTests.profile = profile;
+  expect(await hasBackup()).toBe(true);
+  expect(useStore.getState().profile).toBeNull();
 });
 
 test('agreeing on a new phone brings the saved profile back', async () => {

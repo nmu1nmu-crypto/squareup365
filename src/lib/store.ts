@@ -51,7 +51,9 @@ type State = {
   signedIn: boolean;
   /** The last account signed in here. Until the data is erased, it belongs to this account. */
   accountId: string | null;
-  /** Went through the welcome, privacy and Apple Health steps. */
+  /** Signed in and ready for the setup questions. */
+  greeted: boolean;
+  /** Went through everything: the welcome, the setup questions, privacy and Apple Health. */
   welcomed: boolean;
   /** The user agreed to keep a copy on our server. Null until they answer. */
   backup: boolean | null;
@@ -122,6 +124,7 @@ const initial: Omit<State, 'hydrated'> = {
   recordCursor: null,
   signedIn: false,
   accountId: null,
+  greeted: false,
   welcomed: false,
   backup: null,
   coachConsent: false,

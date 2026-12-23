@@ -21,6 +21,12 @@ export type Profile = {
   equipment?: Partial<Record<Place, Kit[]>>;
   /** Dumbbells you own, in kg. Missing or empty means any weight is available. */
   dumbbells?: Partial<Record<Place, number[]>>;
+  /** The days you plan to train, 0 for Monday. A guide only: sessions still run in order. */
+  weekdays?: number[];
+  /** Longest a planned session should take. Missing means the plan doesn't look at time. */
+  minutes?: number;
+  /** Makes their own workouts, so Today leads with a routine instead of the plan. */
+  own?: boolean;
   goals?: Goals;
   restSeconds?: number;
   hideQuotes?: boolean;

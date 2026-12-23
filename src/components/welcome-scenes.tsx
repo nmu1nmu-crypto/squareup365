@@ -258,25 +258,6 @@ export function GrowScene({ still }: { still: boolean }) {
   );
 }
 
-/** A dot going back and forth along a line, for the Apple Health step. */
-export function Flow({ color, back, still }: { color: string; back?: boolean; still: boolean }) {
-  const t = useTheme();
-  const [v] = useState(() => new Animated.Value(0.5));
-  useEffect(() => {
-    v.setValue(still ? 0.5 : 0);
-    if (still) return;
-    const run = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1800, delay: back ? 500 : 0, easing: Easing.inOut(Easing.quad), useNativeDriver: native }));
-    run.start();
-    return () => run.stop();
-  }, [v, still, back]);
-  return (
-    <View style={{ width: 70, height: 12, justifyContent: 'center' }}>
-      <View style={{ height: 1, backgroundColor: t.muted, opacity: 0.4 }} />
-      <Animated.View style={{ position: 'absolute', width: 11, height: 11, borderRadius: 3, backgroundColor: color, opacity: track(v, [0, 0.15, 0.85, 1], [0, 1, 1, 0]), transform: [{ translateX: track(v, [0, 1], back ? [59, 0] : [0, 59]) }] }} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   scene: { width: SCENE, height: SCENE },
   middle: { alignItems: 'center', justifyContent: 'center' },

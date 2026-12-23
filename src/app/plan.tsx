@@ -2,10 +2,12 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
+import { DayPicker, isPlannable, TimePicker, type Days } from '@/components/choices';
 import { Button, Card, Columns, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise } from '@/data/exercises';
 import { plural } from '@/lib/format';
-import { DAYS, GOALS, PLACES } from '@/lib/options';
+import { GOALS, PLACES, WEEKDAYS } from '@/lib/options';
+import { SPREAD, weekdaysOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
 import { buildPlan, estimateMinutes, planKey } from '@/lib/training';
@@ -16,22 +18,26 @@ export default function PlanScreen() {
   const current = useStore((s) => s.plan);
   const { createRoutine, setPlan, updateProfile } = useStore.getState();
   const [goal, setGoal] = useState(profile.goal);
-  const [daysPerWeek, setDays] = useState(profile.daysPerWeek);
+  const [weekdays, setWeekdays] = useState(weekdaysOf(profile) ?? SPREAD[profile.daysPerWeek]);
+  const [minutes, setMinutes] = useState(profile.minutes);
+  // One day isn't a plan, so the week below keeps its shape until there are two.
+  const ready = isPlannable(weekdays);
+  const daysPerWeek = ready ? (weekdays.length as Days) : 2;
   const [place, setPlace] = useState(profile.place);
-  const plan = useMemo(() => buildPlan({ ...profile, goal, daysPerWeek, place }), [profile, goal, daysPerWeek, place]);
+  const plan = useMemo(() => buildPlan({ ...profile, goal, daysPerWeek, place, minutes }), [profile, goal, daysPerWeek, place, minutes]);
   const all = plan.sessions.flatMap((s) => s.items);
   const levels = partLevels(all);
   const missing = BODY_PARTS.filter((p) => !all.some((i) => getExercise(i.exerciseId)!.bodyPart === p));
-  const unchanged = current?.source === 'rules' && current.key === planKey({ ...profile, goal, daysPerWeek, place });
+  const unchanged = !profile.own && current?.source === 'rules' && current.key === planKey({ ...profile, goal, daysPerWeek, place, minutes }) && weekdays.join() === weekdaysOf(profile)?.join();
 
   return (
     <Screen
       footer={
         <Button
-          label={unchanged ? 'This is your plan now' : 'Use this week'}
-          disabled={unchanged}
+          label={!ready ? 'Pick at least 2 days' : unchanged ? 'This is your plan now' : 'Use this week'}
+          disabled={!ready || unchanged}
           onPress={() => {
-            updateProfile({ goal, daysPerWeek, place });
+            updateProfile({ goal, daysPerWeek, weekdays, minutes, place, own: false });
             setPlan(plan);
             router.dismissTo('/workout');
           }}
@@ -39,8 +45,10 @@ export default function PlanScreen() {
       }>
       <Columns>
         <>
-          <T v="strong">How many days?</T>
-          <Segmented label="Days a week" options={DAYS} value={daysPerWeek} onChange={setDays} />
+          <T v="strong">Which days?</T>
+          <DayPicker value={weekdays} onChange={setWeekdays} />
+          <T v="strong">How long each time?</T>
+          <TimePicker value={minutes} onChange={setMinutes} />
           <T v="strong">What for?</T>
           <Segmented label="Goal" options={GOALS.map((g) => ({ value: g.value, label: g.value[0].toUpperCase() + g.value.slice(1) }))} value={goal} onChange={setGoal} />
           <T v="strong">Where?</T>
@@ -59,7 +67,7 @@ export default function PlanScreen() {
               <Row style={{ gap: 14 }}>
                 <View style={styles.map}><BodyMap levels={partLevels(s.items)} height={92} /></View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <T v="small" tone="muted">Day {i + 1}</T>
+                  <T v="small" tone="muted">{WEEKDAYS[weekdays[i]] ?? `Day ${i + 1}`}</T>
                   <T v="heading">{s.title}</T>
                   <T v="small">{plural(s.items.length, 'exercise')} · about {estimateMinutes(s.items)} min</T>
                 </View>
@@ -68,7 +76,7 @@ export default function PlanScreen() {
               <Button kind="quiet" icon="edit" label="Copy to my routines and edit" onPress={() => router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: s.title, items: s.items }) } })} />
             </Card>
           ))}
-          <T v="small" tone="muted">Do them in order on any days that suit you. Missing a day never skips a workout.</T>
+          <T v="small" tone="muted">If you miss a day, do that workout next time. Nothing is skipped.</T>
         </>
       </Columns>
     </Screen>

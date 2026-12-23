@@ -1,6 +1,6 @@
 import { EXERCISES, getExercise, type BodyPart, type Exercise, type Place } from '@/data/exercises';
-import { experienceOf, fits, unloaded, weightsFor, type Setup } from './setup';
-import type { Goal, Plan, PlanItem, PlanSession, Profile, SetEntry, Workout, WorkoutExercise } from './types';
+import { DEFAULT_REST, experienceOf, fits, unloaded, weightsFor, type Setup } from './setup';
+import type { Goal, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout, WorkoutExercise } from './types';
 
 export function newId(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -48,12 +48,12 @@ export function targetReps(ex: Exercise, goal: Goal): number {
   return ex.load === 'bodyweight' ? Math.max(10, DOSE[goal].reps) : DOSE[goal].reps;
 }
 
-type PlanInput = Pick<Profile, 'goal' | 'daysPerWeek'> & Setup;
+type PlanInput = Pick<Profile, 'goal' | 'daysPerWeek' | 'minutes'> & Setup;
 
 /** Changes when the plan would. Parts left at their defaults add nothing, so plans from the first version keep their key. */
 export function planKey(p: PlanInput): string {
   const kit = p.equipment?.[p.place];
-  return [p.goal, p.daysPerWeek, p.place, ...(p.experience && p.experience !== 'some' ? [p.experience] : []), ...(kit ? [[...kit].sort().join('+')] : [])].join('/');
+  return [p.goal, p.daysPerWeek, p.place, ...(p.experience && p.experience !== 'some' ? [p.experience] : []), ...(kit ? [[...kit].sort().join('+')] : []), ...(p.minutes ? [`${p.minutes}min`] : [])].join('/');
 }
 
 /** People new to training do one set fewer. Experienced ones do one more, except on heavy strength work. */
@@ -61,6 +61,41 @@ function setsFor(p: PlanInput): number {
   const level = experienceOf(p);
   return DOSE[p.goal].sets + (level === 'new' ? -1 : level === 'experienced' && p.goal !== 'strength' ? 1 : 0);
 }
+
+/** Minutes a session takes at the usual rest, without rounding. */
+const minutesOf = (items: PlanItem[]) => items.reduce((t, i) => t + i.sets * (40 + DEFAULT_REST) + 60, 0) / 60;
+
+/** Drops sets, then the last exercises, until the session fits the time. */
+function trim(items: PlanItem[], minutes: number): PlanItem[] {
+  const out = items.map((i) => ({ ...i }));
+  while (minutesOf(out) > minutes) {
+    const most = Math.max(...out.map((i) => i.sets));
+    if (most > 2) out.findLast((i) => i.sets === most)!.sets--;
+    else if (out.length > 2) out.pop();
+    else break;
+  }
+  return out;
+}
+
+/** Makes a session as long as the time allows: more sets first, then more exercises for the same body parts. */
+function fitTime(items: PlanItem[], minutes: number, spare: PlanItem[], maxSets: number): PlanItem[] {
+  const out = trim(items, minutes);
+  for (let added = true; added; ) {
+    added = false;
+    for (const item of out) {
+      if (item.sets >= maxSets) continue;
+      item.sets++;
+      if (minutesOf(out) <= minutes) added = true;
+      else item.sets--;
+    }
+  }
+  for (const item of spare) {
+    if (!out.some((i) => i.exerciseId === item.exerciseId) && minutesOf([...out, item]) <= minutes) out.push(item);
+  }
+  return out;
+}
+
+const MAX_SETS = { new: 3, some: 4, experienced: 5 };
 
 /** Deterministic plan from plain rules. It works offline and is the fallback when the coach is unavailable. */
 export function buildPlan(p: PlanInput, now = Date.now()): Plan {
@@ -88,13 +123,14 @@ export function buildPlan(p: PlanInput, now = Date.now()): Plan {
       if (items.length >= 4) break;
       if (!items.some((i) => i.exerciseId === e.id)) items.push({ exerciseId: e.id, sets, reps: targetReps(e, p.goal) });
     }
-    return { title: split.title, note: p.equipment?.[p.place] ? 'Built around the equipment you picked.' : PLACE_NOTE[p.place], items };
+    const spare = available.filter((e) => split.parts.includes(e.bodyPart)).map((e) => ({ exerciseId: e.id, sets, reps: targetReps(e, p.goal) }));
+    return { title: split.title, note: p.equipment?.[p.place] ? 'Built around the equipment you picked.' : PLACE_NOTE[p.place], items: p.minutes ? fitTime(items, p.minutes, spare, MAX_SETS[experienceOf(p)]) : items };
   });
   return { source: 'rules', key: planKey(p), sessions, createdAt: now };
 }
 
 const PLACE_NOTE: Record<Place, string> = {
-  gym: 'Uses dumbbells, a bench and the cable machine.',
+  gym: 'Built for a well-equipped gym.',
   home: 'Built for dumbbells, a chair and a mat.',
   travel: 'No equipment beyond a sturdy chair. Quiet enough for a hotel room.',
 };
@@ -118,7 +154,7 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
       if (items.length === 7) break;
     }
     if (items.length < 3) return null;
-    clean.push({ title: s.title.slice(0, 40), note: String(s.note ?? '').slice(0, 200), items });
+    clean.push({ title: s.title.slice(0, 40), note: String(s.note ?? '').slice(0, 200), items: p.minutes ? trim(items, p.minutes) : items });
   }
   return { source: 'coach', key: planKey(p), sessions: clean, createdAt: now };
 }
@@ -241,6 +277,12 @@ export function makeSets(count: number, kg: number, reps: number): SetEntry[] {
 }
 
 export type Session = Pick<PlanSession, 'title' | 'items'> & { routineId?: string; restSeconds?: number };
+
+/** The routine to do next when someone makes their own workouts: the one they've left longest, oldest first when none is done. */
+export function nextRoutine(routines: Routine[], workouts: Workout[]): Routine | null {
+  const last = (r: Routine) => finished(workouts).find((w) => w.routineId === r.id)?.finishedAt ?? 0;
+  return routines.filter((r) => !r.deletedAt && r.items.length).sort((a, b) => last(a) - last(b) || a.updatedAt - b.updatedAt)[0] ?? null;
+}
 
 export function startWorkout(session: Session, setup: Setup, workouts: Workout[], now = Date.now()): Workout {
   return {

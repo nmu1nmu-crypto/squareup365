@@ -4,11 +4,11 @@ import { AccessibilityInfo, PanResponder, Platform, Pressable, ScrollView, Style
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppleButton } from '@/components/apple-button';
 import { Glow } from '@/components/glow';
-import { Icon, type IconName } from '@/components/icon';
+import { HealthArt, ShieldArt } from '@/components/setup-art';
 import { Lifter } from '@/components/lifter';
-import { Button, Confirm, Field, IconButton, T } from '@/components/ui';
-import { Enter, Flow, GrowScene, INTRO_MS, LiftingLogo, MusclesScene, SCENE, SCENE_MS, TimerScene } from '@/components/welcome-scenes';
-import { answerBackup, appleSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, turnOnHealth } from '@/lib/account';
+import { Button, Card, Confirm, Field, IconButton, LinkRow, T } from '@/components/ui';
+import { Enter, GrowScene, INTRO_MS, LiftingLogo, MusclesScene, SCENE, SCENE_MS, TimerScene } from '@/components/welcome-scenes';
+import { answerBackup, appleSignIn, codeSignIn, eraseDevice, hasBackup, sendCode, signInRequired, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { HEALTH_WAY_OUT } from '@/lib/health-sync';
 import { useLayout, useReducedMotion } from '@/lib/hooks';
@@ -17,16 +17,19 @@ import { supabase } from '@/lib/supabase';
 import { WrongAccountError } from '@/lib/sync';
 import { useTheme } from '@/lib/theme';
 
-type Step = 'intro' | 'hello' | 'email' | 'code' | 'privacy' | 'health' | 'done';
+type Step = 'intro' | 'hello' | 'email' | 'code' | 'check' | 'privacy' | 'health' | 'done';
 
 /** Where to begin, including after the app was closed part of the way through. */
 function firstStep(): Step {
   const s = useStore.getState();
-  if (!s.signedIn) return s.accountId ? 'hello' : 'intro';
-  return s.backup === null ? 'privacy' : 'done';
+  if (signInRequired ? !s.signedIn : !s.signedIn && !s.greeted) return s.accountId ? 'hello' : 'intro';
+  return s.profile && s.backup === null ? 'privacy' : 'check';
 }
 
-/** The first open: what the app does, sign-in, privacy, Apple Health. Finishing it opens the app or the setup. */
+/**
+ * The first open: what the app does and sign-in, then the setup questions (in `onboarding`), then back here for privacy and
+ * Apple Health. Someone with a backup is offered it straight after sign-in, so they never answer the questions twice.
+ */
 export default function Welcome() {
   const [step, setStep] = useState<Step>(firstStep);
   const [email, setEmail] = useState('');
@@ -37,7 +40,8 @@ export default function Welcome() {
   const [erasing, setErasing] = useState(false);
   const still = useReducedMotion();
   const t = useTheme();
-  const returning = useStore((s) => s.profile !== null);
+  // Found a backup on the server, so the privacy step offers to bring it back.
+  const [restoring, setRestoring] = useState(false);
 
   const go = (next: Step) => {
     setProblem(null);
@@ -57,11 +61,21 @@ export default function Welcome() {
       setBusy(false);
     }
   };
-  // Someone who has done the other steps before goes straight back into the app.
-  const signedIn = () => go(useStore.getState().backup === null ? 'privacy' : 'done');
-  const afterPrivacy = () => go(healthAvailable() && !useStore.getState().health ? 'health' : 'done');
-  const answer = (yes: boolean) => run(async () => { await answerBackup(yes); afterPrivacy(); });
-  const skip = () => { useStore.setState({ backup: false }); afterPrivacy(); };
+  const finish = () => useStore.setState({ greeted: true, welcomed: true });
+  // People who just answered the questions go straight to Today. People coming back get a hello first.
+  const end = () => (useStore.getState().greeted ? finish() : go('done'));
+  /** Moves to whatever is still unanswered. Each of these can also be reached by closing the app part of the way through. */
+  const next = async () => {
+    const s = useStore.getState();
+    if (s.backup === null && (s.profile || (await hasBackup()))) {
+      setRestoring(!s.profile);
+      go('privacy');
+    } else if (!s.profile) useStore.setState({ greeted: true });
+    else if (healthAvailable() && !s.health) go('health');
+    else end();
+  };
+  const answer = (yes: boolean) => run(async () => { await answerBackup(yes); await next(); });
+  const skip = () => void run(async () => { useStore.setState({ backup: false }); await next(); });
 
   const trouble = problem && (
     <View accessibilityLiveRegion="polite" style={{ gap: 8 }}>
@@ -75,6 +89,13 @@ export default function Welcome() {
     const id = setTimeout(() => setStep('hello'), still ? 1200 : INTRO_MS);
     return () => clearTimeout(id);
   }, [step, still]);
+  useEffect(() => {
+    if (step !== 'check') return;
+    const id = setTimeout(() => void next(), 0);
+    return () => clearTimeout(id);
+    // Only when the step opens. `next` reads the store itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, overflow: 'hidden' }}>
@@ -85,12 +106,13 @@ export default function Welcome() {
           <Enter still={still} delay={1500}><T v="title" header style={{ fontSize: 32, lineHeight: 40, textAlign: 'center' }}>Ready to square up?</T></Enter>
         </View>
       )}
+      {step === 'check' && <View style={styles.intro}><LiftingLogo size={150} still={still} /></View>}
       {step === 'hello' && (
         <Hello still={still}>
           {trouble}
           {supabase ? (
             <>
-              {AppleButton && <AppleButton onPress={() => void run(async () => { if (await appleSignIn()) signedIn(); })} />}
+              {AppleButton && <AppleButton onPress={() => void run(async () => { if (await appleSignIn()) await next(); })} />}
               <Button kind={AppleButton ? 'quiet' : 'primary'} label={AppleButton ? 'Use email instead' : 'Continue with email'} disabled={busy} onPress={() => go('email')} />
               {!signInRequired && <Quiet label="Not now" disabled={busy} onPress={skip} />}
             </>
@@ -114,7 +136,7 @@ export default function Welcome() {
           <Heading title="Check your email" text={`Enter the code we sent to ${email.trim()}.`} />
           <T v="strong">Code</T>
           <Field label="Code" value={code} onChangeText={setCode} autoComplete="one-time-code" inputMode="numeric" style={{ fontWeight: '600', fontSize: 22, letterSpacing: 6 }} />
-          <Button label={busy ? 'Signing in' : 'Sign in'} disabled={busy || code.trim().length < 6} onPress={() => void run(async () => { await codeSignIn(email, code); signedIn(); })} />
+          <Button label={busy ? 'Signing in' : 'Sign in'} disabled={busy || code.trim().length < 6} onPress={() => void run(async () => { await codeSignIn(email, code); await next(); })} />
           <Quiet label="Send a new code" disabled={busy} onPress={() => void run(() => sendCode(email))} />
           {trouble}
         </Page>
@@ -128,13 +150,14 @@ export default function Welcome() {
               <Quiet label="Keep my data on this device" disabled={busy} onPress={() => void answer(false)} />
             </>
           }>
-          <Heading title="You decide what we keep" text="Agree, and we back up your workouts and any body measurements you add, so they’re there on your next phone." />
-          <Point icon="lock" title="Private to you" text="Your backup is stored in London. We don’t sell it, and there are no adverts." />
-          {healthAvailable() && <Point icon="heart" title="Health data stays here" text="Anything read from Apple Health never leaves this device." />}
-          <Point icon="trash" title="Delete it any time" text="Deleting your account in your profile removes everything in it." />
-          <Pressable accessibilityRole="link" onPress={() => router.push('/legal')} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <T style={styles.link}>Read the full Privacy Policy</T>
-          </Pressable>
+          <ShieldArt />
+          <Heading center title={restoring ? 'Bring your training back?' : 'You decide what we keep'} text={restoring ? 'This account has a backup. Agree, and your workouts and measurements come back, and stay backed up.' : 'Agree, and your workouts and measurements are backed up for your next phone.'} />
+          <Card style={{ paddingVertical: 4, gap: 0 }}>
+            <LinkRow title="Terms" onPress={() => router.push('/legal')} />
+            <View style={{ height: 1, backgroundColor: t.line }} />
+            <LinkRow title="Privacy Policy" onPress={() => router.push('/legal')} />
+          </Card>
+          <T v="small" tone="muted" style={{ textAlign: 'center' }}>Your backup is stored in London, never sold, and deleted when you delete your account.{healthAvailable() && ' Anything read from Apple Health stays on this device.'}</T>
         </Page>
       )}
       {step === 'health' && (
@@ -143,32 +166,21 @@ export default function Welcome() {
           footer={
             <>
               {trouble}
-              <Button label="Connect Apple Health" disabled={busy} onPress={() => void run(async () => { if (!(await turnOnHealth())) throw new Error('Apple Health isn’t connected. Try again, or skip it and turn it on later in your profile.'); go('done'); })} />
-              <Quiet label="Skip for now" disabled={busy} onPress={() => go('done')} />
+              <Button label="Connect Apple Health" disabled={busy} onPress={() => void run(async () => { if (!(await turnOnHealth())) throw new Error('Apple Health isn’t connected. Try again, or skip it and turn it on later in your profile.'); end(); })} />
+              <Quiet label="Skip for now" disabled={busy} onPress={end} />
             </>
           }>
-          <View style={styles.health} aria-hidden>
-            <View style={[styles.tile, { backgroundColor: '#064E3B' }]}><Lifter size={72} color="#6EE7B7" figure="#FFFFFF" /></View>
-            <View style={{ gap: 10 }}>
-              <Flow color={t.accent} still={still} />
-              <Flow color={t.rest} back still={still} />
-            </View>
-            <View style={[styles.tile, { backgroundColor: t.card, borderWidth: 1, borderColor: t.muted }]}><T v="heading" style={{ textAlign: 'center', fontSize: 19, lineHeight: 22 }}>{'Apple\nHealth'}</T></View>
-          </View>
-          <Heading title="Connect Apple Health" text="Apple asks you next, and you switch on only what you want." />
-          <Point icon="exercises" title="Your workouts go in" text="So do the weight, body fat and waist you enter." />
-          <Point icon="ruler" title="Your measures come back" text="Weight, body fat, waist and height show up in your body measures." />
-          <Point icon="heart" title="Your effort and rest count" text="See heart rate and calories for each workout, and get an easier session after a short night." />
-          <T v="small" tone="muted">{HEALTH_WAY_OUT}</T>
+          <HealthArt />
+          <Heading center title="Connect Apple Health" text="See your effort in every workout, keep your measures up to date, and get an easier session after a short night." />
+          <T v="small" style={{ textAlign: 'center' }}>Your workouts are saved there too. Apple asks next, and you switch on only what you want.</T>
+          <T v="small" tone="muted" style={{ textAlign: 'center' }}>{HEALTH_WAY_OUT}</T>
         </Page>
       )}
       {step === 'done' && (
-        <Page still={still} middle footer={<Button label={returning ? 'Start training' : 'Set up my plan'} onPress={() => useStore.setState({ welcomed: true })} />}>
+        <Page still={still} middle footer={<Button label="Start training" onPress={finish} />}>
           <View style={{ alignItems: 'center', gap: 24 }}>
             <LiftingLogo size={170} still={still} />
-            <Enter still={still} delay={1200}>
-              <Heading center title={returning ? 'Welcome back' : 'You’re in'} text={returning ? 'Everything is ready where you left it.' : 'Three short steps and your plan is ready.'} />
-            </Enter>
+            <Enter still={still} delay={1200}><Heading center title="Welcome back" text="Everything is ready where you left it." /></Enter>
           </View>
         </Page>
       )}
@@ -282,19 +294,6 @@ function Heading({ title, text, center }: { title: string; text: string; center?
   );
 }
 
-function Point({ icon, title, text }: { icon: IconName; title: string; text: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', gap: 14 }}>
-      <View style={[styles.icon, { backgroundColor: t.tint }]}><Icon name={icon} size={22} color={t.ink} /></View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <T v="strong" style={{ fontSize: 16 }}>{title}</T>
-        <T>{text}</T>
-      </View>
-    </View>
-  );
-}
-
 function Quiet({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ minHeight: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed || disabled ? 0.6 : 1 })}>
@@ -320,8 +319,5 @@ const styles = StyleSheet.create({
   dot: { width: 44, height: 32, alignItems: 'center', justifyContent: 'center' },
   page: { flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 24 },
   footer: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 12, gap: 6 },
-  health: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 28 },
-  tile: { width: 92, height: 92, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  icon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   link: { color: '#F4F5F7', textDecorationLine: 'underline' },
 });

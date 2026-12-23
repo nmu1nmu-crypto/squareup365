@@ -27,6 +27,7 @@ const PATHS = {
   ruler: 'M4 15L15 4l5 5L9 20zM8 11l2 2M11 8l2 2M14 5l2 2',
   edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   heart: 'M12 20C5 15 3 12 3 8.5a4.5 4.5 0 0 1 9-1a4.5 4.5 0 0 1 9 1C21 12 19 15 12 20',
+  pulse: 'M3 12h4l2-6 5 12 3-8 1 2h3',
   figure: 'M12 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M4 9h16M12 9v6M12 15l-4 6M12 15l4 6',
 };
 export type IconName = keyof typeof PATHS;

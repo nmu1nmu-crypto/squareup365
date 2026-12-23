@@ -4,13 +4,13 @@ Gym and home workout app for iPhone, iPad, iPhone Duo, Samsung Galaxy Z Fold and
 
 People sign in the first time they open the app, then stay signed in. After that everything works offline: plans, exercise demos, set logging, weight suggestions and stats all run on the device. Backup is a separate choice.
 
-The first open (`src/app/welcome.tsx`) is an animated introduction, sign-in, the privacy choice, Apple Health, then the setup questions. To make sign-in optional, set `SIGN_IN_REQUIRED` to `false` in `src/lib/account.ts`, which shows "Not now". Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account, so a required sign-in may be questioned in review.
+The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. `placeFor` in `src/lib/account.ts` decides which screen comes next. To make sign-in optional, set `SIGN_IN_REQUIRED` to `false` in `src/lib/account.ts`, which shows "Not now". Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account, so a required sign-in may be questioned in review.
 
 What's in it:
 
 - **GymPal**, the trainer (`src/lib/trainer.ts`): builds a session from the muscles, time, energy and equipment you pick, or from a typed or dictated sentence. It is plain rules on the device, not AI. The name lives in `TRAINER_NAME`.
-- **Weekly plan** for 2 to 5 days, your own routines, ready-made routines and sharing by link.
-- **Your equipment** per place, including which dumbbells you own. Suggestions only use those.
+- **Weekly plan** for the 2 to 5 days you pick, fitted to how long you have, your own routines, ready-made routines and sharing by link.
+- **Your equipment** per place, from 63 pictured pieces (`src/data/equipment.ts`), including which dumbbells you own. Suggestions only use those. An exercise names what it needs in `needs`; pieces no exercise needs yet can still be picked.
 - **History** (`src/app/(tabs)/history.tsx`): one tab for the weekly chart, calendar, goals, monthly and weekly summaries, every workout, awards and body measures.
 - **Apple Health** (`src/lib/health.ios.ts`): off until switched on in the first open or in the profile. It saves finished workouts and the weight, body fat and waist you enter. It reads weight, body fat, waist and height for body measures, heart rate and active calories for workout summaries and the History tab, and sleep and resting heart rate for GymPal's easier-day suggestion (`src/lib/readiness.ts`). Nothing read from Health is backed up or sent to the AI chat, and it must stay that way: Apple's rules 5.1.2(i) and 5.1.3 restrict sharing it. The app has no way to measure calories, so it never saves them. Health Connect for Android is not built yet.
 - **Rest alert**: a local notification when rest ends. No push server.

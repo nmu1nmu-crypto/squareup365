@@ -2,7 +2,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
-import { needsWelcome } from '@/lib/account';
+import { placeFor } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { useHealthSync } from '@/lib/health-sync';
 import { useRestAlert } from '@/lib/rest-alert';
@@ -14,8 +14,6 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const hydrated = useStore((s) => s.hydrated);
-  const welcoming = useStore((s) => needsWelcome(s));
-  const onboarded = useStore((s) => s.profile !== null);
   const t = useTheme();
   useAutoSync();
   useRestAlert();
@@ -26,7 +24,7 @@ export default function RootLayout() {
   }, [hydrated]);
 
   // Privacy and terms are always open, so the router needs telling which screen each person belongs on.
-  const start = welcoming ? 'welcome' : onboarded ? '(tabs)' : 'onboarding';
+  const start = useStore((s) => placeFor(s));
   const nav = useMemo(() => ({ ...DarkTheme, colors: { ...DarkTheme.colors, primary: t.accent, background: t.bg, card: t.bg, text: t.text, border: t.line } }), [t]);
   if (!hydrated) return null;
 

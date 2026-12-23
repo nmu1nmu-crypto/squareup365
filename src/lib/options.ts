@@ -17,6 +17,13 @@ export const DAYS: { value: Profile['daysPerWeek']; label: string }[] = [
   { value: 4, label: '4 days' },
   { value: 5, label: '5 days' },
 ];
+export const MINUTES: { value: number; label: string }[] = [
+  { value: 20, label: 'Quick' },
+  { value: 30, label: 'Short' },
+  { value: 45, label: 'Standard' },
+  { value: 60, label: 'Long' },
+];
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const UNITS: { value: Unit; label: string }[] = [
   { value: 'kg', label: 'kg' },
   { value: 'lb', label: 'lb' },
@@ -25,6 +32,11 @@ export const EXPERIENCE: { value: Experience; label: string }[] = [
   { value: 'new', label: 'New' },
   { value: 'some', label: 'Some' },
   { value: 'experienced', label: 'Lots' },
+];
+export const LEVELS: { value: Experience; label: string; detail: string }[] = [
+  { value: 'new', label: 'Beginner', detail: 'New to lifting, or coming back after a long break.' },
+  { value: 'some', label: 'Intermediate', detail: 'Training on and off for a few months or more.' },
+  { value: 'experienced', label: 'Advanced', detail: 'Training steadily for years and confident with form.' },
 ];
 export const LOADS: { value: Load; label: string }[] = [
   { value: 'pair', label: 'Two dumbbells' },

@@ -12,7 +12,15 @@ const SIGN_IN_REQUIRED = true;
 /** Never required in a build with no server, such as the browser preview, because nobody could get in. */
 export const signInRequired = SIGN_IN_REQUIRED && supabase !== null;
 
-export const needsWelcome = (s: { welcomed: boolean; signedIn: boolean }, required = signInRequired): boolean => !s.welcomed || (required && !s.signedIn);
+/**
+ * Where someone belongs: signing in, the setup questions, then privacy and Apple Health (also in `welcome`), then the app.
+ * People who set up before this order have `welcomed` and go straight in.
+ */
+export function placeFor(s: { greeted: boolean; welcomed: boolean; signedIn: boolean; profile: object | null }, required = signInRequired): 'welcome' | 'onboarding' | '(tabs)' {
+  if ((required && !s.signedIn) || !(s.greeted || s.welcomed)) return 'welcome';
+  if (!s.profile) return 'onboarding';
+  return s.welcomed ? '(tabs)' : 'welcome';
+}
 
 /** The server's own wording is for developers, so people get ours. */
 function explain(error: AuthError, otherwise: string): Error {
@@ -63,6 +71,18 @@ export async function signOut(): Promise<void> {
 export async function eraseDevice(): Promise<void> {
   useStore.getState().reset();
   await supabase?.auth.signOut({ scope: 'local' });
+}
+
+/** Whether this account already has a backup, so people coming back get it before any questions. No answer in 5 seconds counts as no. */
+export async function hasBackup(): Promise<boolean> {
+  const look = async () => {
+    const id = (await supabase!.auth.getSession()).data.session?.user.id;
+    return id !== undefined && (await supabase!.from('profiles').select('data').eq('user_id', id).maybeSingle()).data !== null;
+  };
+  return new Promise((done) => {
+    const limit = setTimeout(done, 5000, false);
+    void look().catch(() => false).then((found) => { clearTimeout(limit); done(found); });
+  });
 }
 
 /** Records the answer about backup, and brings back anything saved before. Waits a few seconds at most. */

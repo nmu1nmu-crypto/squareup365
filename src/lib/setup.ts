@@ -1,5 +1,5 @@
-import { FULL_GYM, type Kit } from '@/data/equipment';
-import type { Exercise, Place } from '@/data/exercises';
+import { EQUIPMENT_GROUPS, FULL_GYM, type Kit } from '@/data/equipment';
+import { EXERCISES, type Exercise, type Place } from '@/data/exercises';
 import type { Experience, Goals, Profile } from './types';
 
 /** The parts of a profile that decide which exercises and weights you get. */
@@ -11,7 +11,16 @@ const DEFAULT_KIT: Record<Place, Kit[]> = {
   travel: ['chair'],
 };
 
+/** Ready-made answers to "what can you train with?". */
+export const PRESETS: { id: string; label: string; place: Place; kit: Kit[] }[] = [
+  { id: 'gym', label: 'Full gym', place: 'gym', kit: DEFAULT_KIT.gym },
+  { id: 'home', label: 'Home weights', place: 'home', kit: DEFAULT_KIT.home },
+  { id: 'travel', label: 'Hotel or travel', place: 'travel', kit: DEFAULT_KIT.travel },
+  { id: 'none', label: 'No equipment', place: 'home', kit: [] },
+];
+
 export const kitFor = (s: Setup, place = s.place): Kit[] => s.equipment?.[place] ?? DEFAULT_KIT[place];
+export const sameKit = (a: Kit[], b: Kit[]): boolean => a.length === b.length && a.every((k) => b.includes(k));
 export const experienceOf = (s: { experience?: Experience }): Experience => s.experience ?? 'some';
 
 export function fits(ex: Exercise, s: Setup): boolean {
@@ -37,3 +46,36 @@ export function goalsOf(p: Pick<Profile, 'goals' | 'daysPerWeek'>): Goals {
 }
 
 export const DEFAULT_REST = 90;
+
+/** What to start with for each level. Every body part is trained about twice a week. */
+export const SUGGESTED: Record<Experience, { days: Profile['daysPerWeek']; minutes: number; why: string }> = {
+  new: { days: 2, minutes: 30, why: 'Full body twice a week leaves time to recover.' },
+  some: { days: 4, minutes: 45, why: 'Upper and lower body, each trained twice.' },
+  experienced: { days: 5, minutes: 60, why: 'Shorter, more focused sessions.' },
+};
+/** Spreads training days out, 0 for Monday. */
+export const SPREAD: Record<Profile['daysPerWeek'], number[]> = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5] };
+
+/** Your training days, or null when you never picked them or have since changed how many. */
+export const weekdaysOf = (p: Pick<Profile, 'weekdays' | 'daysPerWeek'>): number[] | null => (p.weekdays?.length === p.daysPerWeek ? p.weekdays : null);
+
+/** Equipment at least one exercise asks for. A mat counts, because the floor exercises are kinder with one. */
+const USED = new Set<Kit>(['mat', ...EXERCISES.flatMap((e) => e.needs.flat())]);
+export const hasExercises = (k: Kit): boolean => USED.has(k);
+
+/** Gym machines aren't a sensible suggestion for a home, and little fits in a suitcase. */
+const WORTH_ADDING: Record<Place, Kit[]> = {
+  gym: EQUIPMENT_GROUPS.flatMap((g) => g.items.map((i) => i.id)),
+  home: EQUIPMENT_GROUPS.filter((g) => !/machines/i.test(g.title)).flatMap((g) => g.items.map((i) => i.id)),
+  travel: ['dumbbells', 'bands', 'loop-bands', 'suspension-straps', 'doorway-bar', 'mat', 'chair'],
+};
+
+/** The one missing piece that would open up the most exercises. */
+export function bestAddition(s: Setup): { kit: Kit; adds: Exercise[] } | null {
+  const kit = kitFor(s);
+  const missing = EXERCISES.filter((e) => !fits(e, s));
+  const options = WORTH_ADDING[s.place]
+    .filter((k) => !kit.includes(k))
+    .map((k) => ({ kit: k, adds: missing.filter((e) => fits(e, { ...s, equipment: { ...s.equipment, [s.place]: [...kit, k] } })) }));
+  return options.reduce<{ kit: Kit; adds: Exercise[] } | null>((a, b) => (b.adds.length > (a?.adds.length ?? 0) ? b : a), null);
+}

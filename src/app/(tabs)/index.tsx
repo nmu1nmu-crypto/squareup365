@@ -12,11 +12,11 @@ import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { PLACES } from '@/lib/options';
 import { addWeeks, weekDays, weekSummary } from '@/lib/progress';
-import { goalsOf } from '@/lib/setup';
+import { goalsOf, weekdaysOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
-import { daysTrainedInYear, estimateMinutes, nextSession, suggest, weekStart, weekStreak } from '@/lib/training';
+import { daysTrainedInYear, estimateMinutes, nextRoutine, nextSession, suggest, weekStart, weekStreak, type Session } from '@/lib/training';
 
 export default function Today() {
   const t = useTheme();
@@ -28,7 +28,11 @@ export default function Today() {
   const { start, updateProfile } = useStore.getState();
   const recovery = useReadiness();
 
-  const { session, index } = nextSession(plan, workouts);
+  const routines = useStore((s) => s.routines);
+  const planned = nextSession(plan, workouts);
+  // People who make their own workouts see those first, once there is one with exercises in it.
+  const routine = profile.own ? nextRoutine(routines, workouts) : null;
+  const session: Session = routine ? { title: routine.title.trim() || 'My routine', items: routine.items, routineId: routine.id, restSeconds: routine.restSeconds } : planned.session;
   const days = daysTrainedInYear(workouts, now);
   const streak = weekStreak(workouts, now);
   const items = session.items.map((i) => ({ ...i, exercise: getExercise(i.exerciseId)! }));
@@ -56,7 +60,7 @@ export default function Today() {
       </Row>
       <Columns>
         <>
-          <Week days={weekDays(workouts, now)} />
+          <Week days={weekDays(workouts, now)} planned={(!profile.own && weekdaysOf(profile)) || []} />
           <Card style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-around', gap: 18 }}>
             <View accessible accessibilityLabel={`${thisWeek.count} of ${goal} workouts this week`}>
               <DashRing size={132} fraction={thisWeek.count / goal} dashes={18} stroke={7} round color={t.accent} track={t.raised}>
@@ -80,7 +84,7 @@ export default function Today() {
               </View>
               <View style={{ marginTop: 8 }}><BodyMap levels={partLevels(shownItems)} height={width < 380 ? 190 : 224} /></View>
             </View>
-            <Button icon="play" label={active ? 'Continue workout' : 'Start workout'} onPress={() => { start(); router.navigate('/workout'); }} style={{ marginHorizontal: 14, borderRadius: 26 }} />
+            <Button icon="play" label={active ? 'Continue workout' : 'Start workout'} onPress={() => { start(session); router.navigate('/workout'); }} style={{ marginHorizontal: 14, borderRadius: 26 }} />
           </Card>
           <Segmented label="Where you’re training" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
           <Card style={{ paddingBottom: 6 }}>
@@ -101,7 +105,7 @@ export default function Today() {
           <Card>
             <Row>
               <T v="heading" header>{active ? 'Next session' : 'In this session'}</T>
-              <T v="small" tone="muted">{index + 1} of {plan.sessions.length}</T>
+              <T v="small" tone="muted">{routine ? 'Your routine' : `${planned.index + 1} of ${plan.sessions.length}`}</T>
             </Row>
             {items.map((i) => {
               const s = suggest(i.exercise, i.reps, workouts, profile);
@@ -134,24 +138,25 @@ export default function Today() {
 }
 
 /** This week at a glance. A day you trained opens that workout. */
-function Week({ days }: { days: ReturnType<typeof weekDays> }) {
+function Week({ days, planned }: { days: ReturnType<typeof weekDays>; planned: number[] }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 6 }}>
-      {days.map((d) => {
+      {days.map((d, i) => {
+        const due = planned.includes(i);
         const done = d.workoutId !== null;
         return (
           <Pressable
             key={d.at}
             accessibilityRole={done ? 'button' : 'text'}
-            accessibilityLabel={`${shortDate(d.at)}${d.today ? ', today' : ''}${done ? ', trained. Open workout' : ''}`}
+            accessibilityLabel={`${shortDate(d.at)}${d.today ? ', today' : ''}${done ? ', trained. Open workout' : due ? ', training day' : ''}`}
             disabled={!done}
             onPress={() => router.push({ pathname: '/history/[id]', params: { id: d.workoutId! } })}
             style={{ flex: 1, alignItems: 'center', gap: 6 }}>
             <T v="label" tone={d.today ? 'text' : 'muted'}>{shortDate(d.at)[0]}</T>
             <View style={[styles.day, { backgroundColor: done ? t.accent : 'rgba(255,255,255,0.05)', borderColor: d.today ? (done ? t.text : t.accent) : 'transparent' }]}>
               <T v="number" tone={done ? 'onAccent' : d.today ? 'text' : 'muted'} style={{ fontSize: 17, lineHeight: 20 }}>{new Date(d.at).getDate()}</T>
-              {done && <Icon name="check" size={14} color={t.onAccent} />}
+              {done ? <Icon name="check" size={14} color={t.onAccent} /> : due && <View style={{ width: 6, height: 6, borderRadius: 2, marginVertical: 4, backgroundColor: t.accent }} />}
             </View>
           </Pressable>
         );
