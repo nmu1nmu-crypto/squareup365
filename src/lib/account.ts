@@ -2,6 +2,7 @@ import type { AuthError } from '@supabase/supabase-js';
 import { signInWithApple } from './apple';
 import { connectHealth } from './health';
 import { healthAnswered, pullMeasures } from './health-sync';
+import { clearShared } from './share-file';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { ownedBy, sync, WrongAccountError } from './sync';
@@ -70,6 +71,7 @@ export async function signOut(): Promise<void> {
 /** Clears this device. Anything backed up stays in the account. */
 export async function eraseDevice(): Promise<void> {
   useStore.getState().reset();
+  clearShared();
   await supabase?.auth.signOut({ scope: 'local' });
 }
 

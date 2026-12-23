@@ -7,9 +7,10 @@ import { DashRing } from '@/components/charts';
 import { HealthMore } from '@/components/health-more';
 import { Icon } from '@/components/icon';
 import { Swatches } from '@/components/swatches';
-import { Card, Columns, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
+import { Button, Card, Columns, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
 import { BODY_LAYERS } from '@/data/body.generated';
 import { EXERCISES } from '@/data/exercises';
+import { everythingJson, workoutsCsv } from '@/lib/export';
 import { plural, shortDate } from '@/lib/format';
 import { turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
@@ -18,13 +19,16 @@ import { EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
 import { goalProgress } from '@/lib/progress';
 import { changeRestAlerts, useRestAlertsOn } from '@/lib/rest-alert';
 import { DEFAULT_REST, experienceOf } from '@/lib/setup';
+import { shareFile } from '@/lib/share-file';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
+import { emailSupport, SUPPORT_EMAIL } from '@/lib/support';
 import { THEMES, useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
-import { daysTrainedInYear, weekStreak } from '@/lib/training';
+import { daysTrainedInYear, finished, weekStreak } from '@/lib/training';
 import type { Body } from '@/lib/types';
 import { usesApple, useUser } from '@/lib/user';
+import { dateKey } from '@/lib/week';
 
 const BODIES: { value: Body; label: string }[] = [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }];
 
@@ -37,6 +41,7 @@ export default function ProfileTab() {
   const routines = useStore((s) => s.routines.filter((r) => !r.deletedAt).length);
   const own = useStore((s) => s.customExercises.filter((c) => !c.deletedAt).length);
   const alerts = useRestAlertsOn();
+  const [noMail, setNoMail] = useState(false);
   const opener = (title: string) => ({ open: open === title, onToggle: () => setOpen(open === title ? null : title) });
   const choice = <V extends string | number>(title: string, value: V, options: { value: V; label: string }[], onChange: (v: V) => void) => (
     <Choice title={title} value={value} options={options} onChange={onChange} {...opener(title)} />
@@ -104,6 +109,9 @@ export default function ProfileTab() {
           <Group title="Manage data">
             <Lines>
               {supabase && <LinkRow title="Backup" value={user && backup ? 'On' : 'Off'} onPress={() => router.push('/account')} />}
+              <Opens title="Export data" {...opener('Export data')}>
+                <ExportData />
+              </Opens>
               <LinkRow title={user ? 'Erase data or delete account' : 'Erase data'} onPress={() => router.push('/account')} />
             </Lines>
           </Group>
@@ -117,6 +125,7 @@ export default function ProfileTab() {
           )}
           <Group title="About">
             <Lines>
+              <LinkRow title="Contact support" detail={noMail ? `No email app is set up. Write to ${SUPPORT_EMAIL}.` : SUPPORT_EMAIL} onPress={() => void emailSupport().then((opened) => setNoMail(!opened))} />
               <LinkRow title="Privacy and terms" onPress={() => router.push('/legal')} />
               <Row style={styles.line}>
                 <T v="strong">Version</T>
@@ -154,14 +163,14 @@ function Lines({ children }: { children: ReactNode }) {
 type Opener = { open: boolean; onToggle: () => void };
 
 /** Shows the setting's value, and opens what changes it underneath when tapped. */
-function Opens({ title, now, dot, open, onToggle, children }: PropsWithChildren<Opener & { title: string; now: string; dot?: string }>) {
+function Opens({ title, now, dot, open, onToggle, children }: PropsWithChildren<Opener & { title: string; now?: string; dot?: string }>) {
   const t = useTheme();
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${now}`} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={onToggle} style={({ pressed }) => [styles.line, { opacity: pressed ? 0.7 : 1 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={now ? `${title}, ${now}` : title} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={onToggle} style={({ pressed }) => [styles.line, { opacity: pressed ? 0.7 : 1 }]}>
         <T v="strong" style={{ flex: 1 }}>{title}</T>
         {dot && <View style={[styles.dot, { backgroundColor: dot }]} />}
-        <T v="small" tone="muted">{now}</T>
+        {now && <T v="small" tone="muted">{now}</T>}
         <Icon name={open ? 'up' : 'down'} size={18} color={t.muted} />
       </Pressable>
       {open && <View style={{ paddingBottom: 14 }}>{children}</View>}
@@ -174,6 +183,30 @@ function Choice<V extends string | number>({ title, value, options, onChange, ..
     <Opens title={title} now={options.find((o) => o.value === value)?.label ?? `${value}`} {...opener}>
       <Segmented label={title} options={options} value={value} onChange={onChange} />
     </Opens>
+  );
+}
+
+function ExportData() {
+  const [status, setStatus] = useState<string | null>(null);
+  const save = async (kind: 'csv' | 'json') => {
+    setStatus(null);
+    const s = useStore.getState();
+    const name = `SquareUpGym-${kind === 'csv' ? 'workouts' : 'everything'}-${dateKey(Date.now())}.${kind}`;
+    try {
+      if (kind === 'csv') await shareFile(name, workoutsCsv(s.workouts, s.profile!.unit), 'text/csv');
+      else await shareFile(name, everythingJson(s), 'application/json');
+    } catch {
+      setStatus('Couldn’t make the file. Try again.');
+    }
+  };
+  const any = useStore((s) => finished(s.workouts).length > 0);
+  return (
+    <View style={{ gap: 10 }}>
+      <T v="small">The spreadsheet has every set you’ve logged. The full copy also has your routines, own exercises, measures and settings. Readings from Apple Health are left out.</T>
+      <Button kind="quiet" icon="share" label="Workouts as a spreadsheet" disabled={!any} onPress={() => void save('csv')} />
+      <Button kind="quiet" icon="share" label="Full copy" onPress={() => void save('json')} />
+      {status && <T v="small" tone="soft">{status}</T>}
+    </View>
   );
 }
 
