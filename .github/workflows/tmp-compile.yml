@@ -1,0 +1,24 @@
+name: Temporary compile check
+on:
+  push:
+    branches: [tmp-effort-compile]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - name: HealthKit code alone
+        run: xcrun -sdk iphonesimulator swiftc -typecheck -swift-version 5 -target arm64-apple-ios16.4-simulator modules/workout-effort/ios/WorkoutEffort.swift
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: |
+          npx expo prebuild --platform ios --no-install && cd ios && pod install
+      - name: The module with Expo
+        run: |
+          cd ios && set -o pipefail && xcodebuild -project Pods/Pods.xcodeproj -scheme WorkoutEffort -sdk iphonesimulator -configuration Release ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "error|warning: .*Effort|BUILD|WorkoutEffort" | tail -40
