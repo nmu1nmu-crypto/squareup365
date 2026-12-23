@@ -27,8 +27,9 @@ export function volumeShort(kg: number, unit: Unit): string {
   return `${(v / 1000).toFixed(v < 100_000 ? 1 : 0)}${unit === 'kg' ? ' t' : 'k lb'}`;
 }
 
-/** "22.5 kg each", "12 kg", "Bodyweight" */
+/** "22.5 kg each", "12 kg", "Band", "Bodyweight" */
 export function loadLabel(ex: Exercise, kg: number, unit: Unit): string {
+  if (ex.needs.flat().includes('bands')) return 'Band';
   if (ex.load === 'bodyweight' || kg === 0) return 'Bodyweight';
   return weight(kg, unit) + (ex.load === 'pair' ? ' each' : '');
 }

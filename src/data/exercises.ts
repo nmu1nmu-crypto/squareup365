@@ -17,8 +17,8 @@ export const BODY_PART_LABEL: Record<BodyPart, string> = {
 export type Place = 'gym' | 'home' | 'travel';
 
 
-/** How the logged weight maps to total load: a pair counts twice, bodyweight has no external load. */
-export type Load = 'pair' | 'single' | 'machine' | 'bodyweight';
+/** How the logged weight maps to total load: a pair counts twice, a barbell includes the bar, bodyweight has no external load. */
+export type Load = 'pair' | 'barbell' | 'single' | 'machine' | 'bodyweight';
 
 /** How hard a muscle works in the movement. A coaching guide, not a measurement. */
 export type Effort = 'main' | 'strong' | 'light';
@@ -34,7 +34,7 @@ export type Exercise = {
   load: Load;
   /** Reps are counted per side, so volume doubles. */
   perSide?: boolean;
-  /** Suggested first-session weight in kg, per dumbbell or on the stack. */
+  /** Suggested first-session weight in kg, per dumbbell, with the bar, or on the stack. */
   startKg: number;
   /** Smallest sensible jump in kg. */
   stepKg: number;
@@ -54,6 +54,30 @@ export type Exercise = {
  * the id, and run `npm run sync-media -- <folder>`. Until clips exist the app shows a placeholder.
  */
 export const EXERCISES: Exercise[] = [
+  {
+    id: 'bench-press',
+    name: 'Barbell bench press',
+    bodyPart: 'chest',
+    level: 'Intermediate',
+    equipment: 'Barbell, bench and rack',
+    needs: [['barbell'], ['bench', 'incline-bench'], ['squat-rack']],
+    load: 'barbell',
+    startKg: 30,
+    stepKg: 2.5,
+    tempo: { lower: 2, pause: 0.25, lift: 1 },
+    liftWord: 'Press',
+    muscles: [
+      { name: 'Chest', part: 'chest', effort: 'main' },
+      { name: 'Triceps', part: 'triceps', effort: 'strong' },
+      { name: 'Front delts', part: 'shoulders', effort: 'strong' },
+    ],
+    cues: [
+      'Eyes under the bar, feet flat, shoulder blades pulled back.',
+      'Lower the bar to the middle of your chest, elbows about 45° from your body.',
+      'Touch lightly without bouncing, then press back over your shoulders.',
+      'Set the safety bars or ask for a spotter when it gets heavy.',
+    ],
+  },
   {
     id: 'incline-press',
     name: 'Incline dumbbell press',
@@ -101,6 +125,32 @@ export const EXERCISES: Exercise[] = [
       'Lower until your chest is a fist’s height from the floor.',
       'Keep elbows about 45° from your body and your hips level.',
       'Too hard? Put your hands on a bench or worktop.',
+    ],
+  },
+  {
+    id: 'bent-over-row',
+    name: 'Barbell bent-over row',
+    bodyPart: 'back',
+    level: 'Intermediate',
+    equipment: 'Barbell',
+    needs: [['barbell']],
+    load: 'barbell',
+    startKg: 30,
+    stepKg: 2.5,
+    tempo: { lower: 2, pause: 0.5, lift: 1 },
+    liftWord: 'Row',
+    muscles: [
+      { name: 'Lats', part: 'back', effort: 'main' },
+      { name: 'Mid back', part: 'back', effort: 'main' },
+      { name: 'Rear delts', part: 'shoulders', effort: 'strong' },
+      { name: 'Biceps', part: 'biceps', effort: 'strong' },
+      { name: 'Lower back', part: 'back', effort: 'light' },
+    ],
+    cues: [
+      'Push your hips back until your chest leans well forward, back flat.',
+      'Let the bar hang below your shoulders with your arms straight.',
+      'Pull it to your lower ribs, driving your elbows back.',
+      'Lower slowly. If your body swings, go lighter.',
     ],
   },
   {
@@ -155,6 +205,31 @@ export const EXERCISES: Exercise[] = [
     ],
   },
   {
+    id: 'band-row',
+    name: 'Seated band row',
+    bodyPart: 'back',
+    level: 'Beginner',
+    equipment: 'Resistance band',
+    needs: [['bands']],
+    load: 'bodyweight',
+    startKg: 0,
+    stepKg: 0,
+    tempo: { lower: 2, pause: 0.5, lift: 1 },
+    liftWord: 'Row',
+    muscles: [
+      { name: 'Lats', part: 'back', effort: 'main' },
+      { name: 'Mid back', part: 'back', effort: 'main' },
+      { name: 'Rear delts', part: 'shoulders', effort: 'strong' },
+      { name: 'Biceps', part: 'biceps', effort: 'light' },
+    ],
+    cues: [
+      'Sit tall with the band looped securely round both feet.',
+      'Pull your hands to your ribs, elbows close to your sides.',
+      'Squeeze your shoulder blades together for a moment.',
+      'Return slowly. Hold the band shorter to make it harder.',
+    ],
+  },
+  {
     id: 'shoulder-press',
     name: 'Seated dumbbell shoulder press',
     bodyPart: 'shoulders',
@@ -201,6 +276,56 @@ export const EXERCISES: Exercise[] = [
       'Raise the dumbbells out to shoulder height, no higher.',
       'Lead with your elbows and keep your shoulders away from your ears.',
       'Lower slowly. If you need to swing, go lighter.',
+    ],
+  },
+  {
+    id: 'kettlebell-press',
+    name: 'One-arm kettlebell press',
+    bodyPart: 'shoulders',
+    level: 'Beginner',
+    equipment: 'Kettlebell',
+    needs: [['kettlebells']],
+    load: 'single',
+    perSide: true,
+    startKg: 8,
+    stepKg: 4,
+    tempo: { lower: 2, pause: 0.25, lift: 1 },
+    liftWord: 'Press',
+    muscles: [
+      { name: 'Front delts', part: 'shoulders', effort: 'main' },
+      { name: 'Side delts', part: 'shoulders', effort: 'main' },
+      { name: 'Triceps', part: 'triceps', effort: 'strong' },
+      { name: 'Upper traps', part: 'back', effort: 'light' },
+      { name: 'Core', part: 'core', effort: 'light' },
+    ],
+    cues: [
+      'Start with the bell resting on your forearm at shoulder height.',
+      'Squeeze your glutes and keep your ribs down.',
+      'Press straight up until your arm is by your ear.',
+      'Lower slowly to your shoulder. Finish one side, then swap.',
+    ],
+  },
+  {
+    id: 'band-pull-apart',
+    name: 'Band pull-apart',
+    bodyPart: 'shoulders',
+    level: 'Beginner',
+    equipment: 'Resistance band',
+    needs: [['bands']],
+    load: 'bodyweight',
+    startKg: 0,
+    stepKg: 0,
+    tempo: { lower: 2, pause: 0.5, lift: 1 },
+    liftWord: 'Pull',
+    muscles: [
+      { name: 'Rear delts', part: 'shoulders', effort: 'main' },
+      { name: 'Mid back', part: 'back', effort: 'strong' },
+    ],
+    cues: [
+      'Hold the band at shoulder height with straight arms.',
+      'Pull your hands apart until the band meets your chest.',
+      'Keep your shoulders down, away from your ears.',
+      'Return slowly. Hold it wider to make it easier.',
     ],
   },
   {
@@ -300,6 +425,30 @@ export const EXERCISES: Exercise[] = [
     ],
   },
   {
+    id: 'back-squat',
+    name: 'Barbell back squat',
+    bodyPart: 'quads',
+    level: 'Intermediate',
+    equipment: 'Barbell and squat rack',
+    needs: [['barbell'], ['squat-rack']],
+    load: 'barbell',
+    startKg: 30,
+    stepKg: 2.5,
+    tempo: { lower: 2, pause: 0.25, lift: 1 },
+    liftWord: 'Stand',
+    muscles: [
+      { name: 'Quads', part: 'quads', effort: 'main' },
+      { name: 'Glutes', part: 'glutes', effort: 'strong' },
+      { name: 'Core', part: 'core', effort: 'light' },
+    ],
+    cues: [
+      'Rest the bar on your upper back, not your neck.',
+      'Feet shoulder width, toes turned out slightly.',
+      'Sit down between your hips with your chest up and heels flat.',
+      'Drive up through your whole foot. Set the safety bars first.',
+    ],
+  },
+  {
     id: 'goblet-squat',
     name: 'Goblet squat',
     bodyPart: 'quads',
@@ -321,6 +470,52 @@ export const EXERCISES: Exercise[] = [
       'Feet shoulder width, toes turned out slightly.',
       'Sit down between your heels with your chest up.',
       'Drive through your whole foot to stand.',
+    ],
+  },
+  {
+    id: 'leg-press',
+    name: 'Leg press',
+    bodyPart: 'quads',
+    level: 'Beginner',
+    equipment: 'Leg press machine',
+    needs: [['leg-press']],
+    load: 'machine',
+    startKg: 40,
+    stepKg: 5,
+    tempo: { lower: 2, pause: 0.25, lift: 1 },
+    liftWord: 'Press',
+    muscles: [
+      { name: 'Quads', part: 'quads', effort: 'main' },
+      { name: 'Glutes', part: 'glutes', effort: 'strong' },
+      { name: 'Hamstrings', part: 'glutes', effort: 'light' },
+    ],
+    cues: [
+      'Back and hips flat on the pad, feet shoulder width apart.',
+      'Lower until your knees reach about 90°.',
+      'Stop before your lower back lifts off the pad.',
+      'Press through your whole foot without locking your knees.',
+    ],
+  },
+  {
+    id: 'leg-extension',
+    name: 'Leg extension',
+    bodyPart: 'quads',
+    level: 'Beginner',
+    equipment: 'Leg extension machine',
+    needs: [['leg-extension']],
+    load: 'machine',
+    startKg: 20,
+    stepKg: 2.5,
+    tempo: { lower: 2, pause: 0.5, lift: 1 },
+    liftWord: 'Extend',
+    muscles: [
+      { name: 'Quads', part: 'quads', effort: 'main' },
+    ],
+    cues: [
+      'Line your knees up with the pivot of the machine.',
+      'Rest the roller just above your feet.',
+      'Straighten your legs and squeeze at the top.',
+      'Lower for 2 seconds without letting the weights drop.',
     ],
   },
   {
@@ -349,6 +544,32 @@ export const EXERCISES: Exercise[] = [
     ],
   },
   {
+    id: 'deadlift',
+    name: 'Barbell deadlift',
+    bodyPart: 'glutes',
+    level: 'Intermediate',
+    equipment: 'Barbell and plates',
+    needs: [['barbell'], ['plates']],
+    load: 'barbell',
+    startKg: 40,
+    stepKg: 5,
+    tempo: { lower: 2, pause: 0.25, lift: 1 },
+    liftWord: 'Stand',
+    muscles: [
+      { name: 'Glutes', part: 'glutes', effort: 'main' },
+      { name: 'Hamstrings', part: 'glutes', effort: 'main' },
+      { name: 'Lower back', part: 'back', effort: 'strong' },
+      { name: 'Quads', part: 'quads', effort: 'light' },
+      { name: 'Upper back', part: 'back', effort: 'light' },
+    ],
+    cues: [
+      'Bar over the middle of your feet, hands just outside your legs.',
+      'Back flat, chest up, arms straight before you lift.',
+      'Push the floor away and keep the bar close to your legs.',
+      'Stand tall without leaning back, then lower with control.',
+    ],
+  },
+  {
     id: 'romanian-deadlift',
     name: 'Dumbbell Romanian deadlift',
     bodyPart: 'glutes',
@@ -370,6 +591,80 @@ export const EXERCISES: Exercise[] = [
       'Push your hips back and keep your back flat.',
       'Slide the dumbbells down your thighs until your hamstrings pull.',
       'Squeeze your glutes to stand up straight.',
+    ],
+  },
+  {
+    id: 'hip-thrust',
+    name: 'Barbell hip thrust',
+    bodyPart: 'glutes',
+    level: 'Intermediate',
+    equipment: 'Barbell and bench',
+    needs: [['barbell'], ['bench', 'incline-bench']],
+    load: 'barbell',
+    startKg: 30,
+    stepKg: 5,
+    tempo: { lower: 2, pause: 1, lift: 1 },
+    liftWord: 'Lift',
+    muscles: [
+      { name: 'Glutes', part: 'glutes', effort: 'main' },
+      { name: 'Hamstrings', part: 'glutes', effort: 'strong' },
+      { name: 'Quads', part: 'quads', effort: 'light' },
+      { name: 'Core', part: 'core', effort: 'light' },
+    ],
+    cues: [
+      'Upper back on the bench, padded bar across your hips.',
+      'Feet flat, so your shins are upright at the top.',
+      'Drive your hips up until your body is level from shoulders to knees.',
+      'Hold for 1 second, chin tucked, then lower slowly.',
+    ],
+  },
+  {
+    id: 'kettlebell-swing',
+    name: 'Kettlebell swing',
+    bodyPart: 'glutes',
+    level: 'Intermediate',
+    equipment: 'Kettlebell',
+    needs: [['kettlebells']],
+    load: 'single',
+    startKg: 12,
+    stepKg: 4,
+    tempo: { lower: 1, pause: 0, lift: 0.5 },
+    liftWord: 'Swing',
+    muscles: [
+      { name: 'Glutes', part: 'glutes', effort: 'main' },
+      { name: 'Hamstrings', part: 'glutes', effort: 'main' },
+      { name: 'Lower back', part: 'back', effort: 'strong' },
+      { name: 'Core', part: 'core', effort: 'light' },
+      { name: 'Front delts', part: 'shoulders', effort: 'light' },
+    ],
+    cues: [
+      'Push your hips back and swing the bell between your legs.',
+      'Snap your hips forward to float it to chest height.',
+      'Your arms only guide it. The power comes from your hips.',
+      'Keep your back flat. Stop if you feel it in your lower back.',
+    ],
+  },
+  {
+    id: 'leg-curl',
+    name: 'Lying leg curl',
+    bodyPart: 'glutes',
+    level: 'Beginner',
+    equipment: 'Lying leg curl machine',
+    needs: [['lying-leg-curl']],
+    load: 'machine',
+    startKg: 20,
+    stepKg: 2.5,
+    tempo: { lower: 2, pause: 0.5, lift: 1 },
+    liftWord: 'Curl',
+    muscles: [
+      { name: 'Hamstrings', part: 'glutes', effort: 'main' },
+      { name: 'Glutes', part: 'glutes', effort: 'light' },
+    ],
+    cues: [
+      'Lie face down with your knees just off the edge of the pad.',
+      'Rest the roller just above your heels.',
+      'Curl your heels towards your bum, hips pressed down.',
+      'Lower slowly until your legs are nearly straight.',
     ],
   },
   {

@@ -198,6 +198,8 @@ const FIRST: Record<NonNullable<Profile['experience']>, number> = { new: 1, some
 /** With no heavier dumbbell, or a big jump to the next one, reps build up first. */
 const EXTRA_REPS = 4;
 const MAX_REPS = 20;
+/** A standard bar with nothing on it, in kg. */
+const EMPTY_BAR = 20;
 
 /**
  * Next weight and reps, in plain code so it stays predictable:
@@ -259,6 +261,7 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
   if (!last.hit && prev && !prev.hit && prev.kg === last.kg && last.kg > 0) {
     const step = ex.stepKg || 1;
     const kg = Math.max(0, Math.min(last.kg - step, Math.floor((last.kg * 0.9) / step) * step));
+    if (ex.load === 'barbell' && kg < EMPTY_BAR) return { kg: last.kg, reps: target, change: 'hold', reason: 'You’re close to an empty bar, so stay here until you hit every set.' };
     return { kg: pick(kg), reps: target, change: 'down', reason: 'You missed reps twice at this weight. Drop a little and build back up.' };
   }
   const kg = pick(last.kg);
