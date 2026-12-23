@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Linking, Platform } from 'react-native';
 import { useStore } from './store';
 
 const CHANNEL = 'rest';
@@ -66,4 +66,23 @@ export function useRestAlert() {
       cancel();
     };
   }, []);
+}
+
+/** Whether rest alerts are allowed. Checked again on coming back from the phone's settings. Null until known. */
+export function useRestAlertsOn(): boolean | null {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    const check = () => void Notifications.getPermissionsAsync().then((p) => setOn(p.granted)).catch(() => undefined);
+    check();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && check());
+    return () => sub.remove();
+  }, []);
+  return on;
+}
+
+/** Asks the first time. After that only the phone's settings can change it. */
+export async function changeRestAlerts(): Promise<void> {
+  const now = await Notifications.getPermissionsAsync();
+  if (!now.granted && now.canAskAgain) await allowed();
+  else await Linking.openSettings();
 }
