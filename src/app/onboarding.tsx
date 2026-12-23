@@ -18,7 +18,7 @@ import { bestAddition, fits, kitFor, PRESETS, sameKit, SPREAD, SUGGESTED } from 
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
-import { buildPlan, estimateMinutes, startSets, targetReps } from '@/lib/training';
+import { buildPlan, estimateMinutes, isGentle, startSets, targetReps } from '@/lib/training';
 import type { Body, Experience, Goal, Profile, Unit } from '@/lib/types';
 
 type Step = 'start' | 'body' | 'level' | 'kit' | 'goal' | 'time' | 'week' | 'pick';
@@ -53,8 +53,8 @@ export default function Onboarding() {
   const minutes = ownMinutes ?? suggested.minutes;
   // The usual kit for a place is left out, so it can grow with the app.
   const setup = { place, dumbbells: kit.dumbbells, equipment: sameKit(kitFor({ place, equipment: kit.equipment }), kitFor({ place })) ? undefined : kit.equipment };
-  // Back care comes with advice to read first, so it waits for its own section.
-  const usable = EXERCISES.filter((e) => !(e.backCare && e.manual) && fits(e, setup));
+  // Back care and stretches wait for their own sections.
+  const usable = EXERCISES.filter((e) => !isGentle(e) && fits(e, setup));
   const planned = { ...setup, goal, experience, minutes, daysPerWeek: (isPlannable(weekdays) ? weekdays.length : suggested.days) as Days };
 
   const path = PATHS[mode];

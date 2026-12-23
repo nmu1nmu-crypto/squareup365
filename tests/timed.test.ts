@@ -3,8 +3,8 @@ import { amount, bestLabel, dose, loadLabel } from '@/lib/format';
 import { personalBests, weekSummary } from '@/lib/progress';
 import { PRESETS } from '@/lib/setup';
 import { readShared, shareText } from '@/lib/share';
-import { buildSession } from '@/lib/trainer';
-import { buildPlan, estimateMinutes, startSets, suggest, targetReps, timedReps, validateCoachPlan } from '@/lib/training';
+import { buildSession, recentSets } from '@/lib/trainer';
+import { buildPlan, estimateMinutes, monthStats, startSets, suggest, targetReps, timedReps, validateCoachPlan } from '@/lib/training';
 import type { Profile, SetEntry, Workout } from '@/lib/types';
 
 const plank = getExercise('plank')!;
@@ -22,7 +22,7 @@ describe('timed exercises', () => {
   it('start with a time, not reps, and carry no weight', () => {
     for (const e of EXERCISES.filter((x) => x.timed)) expect(e).toMatchObject({ load: 'bodyweight', startKg: 0, target: expect.any(Number) });
     expect(targetReps(plank, 'strength')).toBe(30);
-    expect([startSets(run), startSets(plank), startSets(bird)]).toEqual([1, 3, 2]);
+    expect([startSets(run), startSets(plank), startSets(bird), startSets(getExercise('calf-stretch')!)]).toEqual([1, 3, 2, 1]);
   });
   it('read as time', () => {
     expect([dose(plank, 3, 30), dose(run, 1, 600), dose(bird, 2, 6), amount(plank, 90), amount(bird, 6)]).toEqual(['3 × 30 s', '1 × 10 min', '2 × 6', '1:30 min', '6 reps']);
@@ -34,6 +34,12 @@ describe('timed exercises', () => {
     expect(suggest(plank, 30, [log('2026-12-10', 'plank', 40, [set(40), set(31)])])).toMatchObject({ reps: 40, change: 'hold' });
     expect(suggest(plank, 30, [log('2026-12-10', 'plank', 60, [set(60)])])).toMatchObject({ reps: 60, change: 'hold' });
     expect(suggest(run, 600, [log('2026-12-10', 'treadmill-run', 600, [set(600)])])).toMatchObject({ reps: 660, change: 'up' });
+  });
+  it('build up in small steps when done in rounds', () => {
+    const ropes = getExercise('battle-ropes')!;
+    expect(startSets(ropes)).toBe(3);
+    expect(loadLabel(ropes, 0, 'kg')).toBe('Short rounds');
+    expect(suggest(ropes, 30, [log('2026-12-10', 'battle-ropes', 30, [set(30)])])).toMatchObject({ reps: 40, change: 'up' });
   });
   it('log what the timer measured, split between two sides', () => {
     expect(timedReps(plank, 0, 31_600)).toBe(32);
@@ -62,9 +68,10 @@ describe('back care', () => {
     expect(EXERCISES.filter((e) => e.backCare).map((e) => e.id).sort()).toEqual(['back-extension', 'bird-dog', 'cat-cow', 'curl-up', 'dead-bug', 'glute-bridge', 'knee-rolls', 'knee-to-chest', 'pelvic-tilt', 'plank', 'side-plank']);
     for (const e of EXERCISES.filter((x) => x.backCare)) expect(e.needs).toEqual([]);
   });
-  it('is never put into a plan or a GymPal session for you, and neither is cardio', () => {
+  it('is never put into a plan or a GymPal session for you, and neither are cardio and stretches', () => {
     const manual = new Set(EXERCISES.filter((e) => e.manual).map((e) => e.id));
-    expect(manual.size).toBe(11);
+    for (const e of EXERCISES.filter((x) => x.timed === 'cardio' || x.stretch)) expect(manual).toContain(e.id);
+    expect(manual.size).toBe(29);
     for (const { place, kit } of PRESETS)
       for (const daysPerWeek of [2, 3, 4, 5] as const)
         for (const s of buildPlan({ goal: 'fitness', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);
@@ -75,5 +82,22 @@ describe('back care', () => {
   });
   it('never pushes for more', () => {
     expect(suggest(bird, 6, [log('2026-12-10', 'bird-dog', 6, [set(9), set(9)])])).toMatchObject({ reps: 6, change: 'hold' });
+  });
+});
+
+describe('stretch and mobility', () => {
+  const stretches = EXERCISES.filter((e) => e.stretch);
+  it('has moving ones for before training and timed holds for after', () => {
+    expect(stretches).toHaveLength(12);
+    for (const e of stretches.filter((x) => x.stretch === 'after')) expect(e).toMatchObject({ timed: 'hold', target: 30, needs: [] });
+    expect(stretches.filter((e) => e.stretch === 'before').map((e) => e.id).sort()).toEqual(['foam-roll-quads', 'leg-swings', 'open-book', 'worlds-greatest']);
+  });
+  it('never pushes for more, sets records or counts as training the muscle', () => {
+    const past = [log('2026-12-22T10:00', 'calf-stretch', 30, [set(60)]), log('2026-12-21T10:00', 'calf-stretch', 30, [set(30)])];
+    expect(suggest(getExercise('calf-stretch')!, 30, past)).toMatchObject({ reps: 30, change: 'hold' });
+    expect(personalBests(past)).toEqual([]);
+    expect(monthStats(past, 2026, 11)).toMatchObject({ count: 2, parts: [] });
+    expect(recentSets(past, new Date('2026-12-23T10:00').getTime()).calves).toBe(0);
+    expect(weekSummary(past, new Date('2026-12-23T10:00').getTime()).trained).toEqual([]);
   });
 });

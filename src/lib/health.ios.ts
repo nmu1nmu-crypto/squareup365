@@ -16,6 +16,7 @@ import {
   saveWorkoutSample,
   WorkoutActivityType,
 } from '@kingstinct/react-native-healthkit';
+import { getExercise } from '@/data/exercises';
 import type { HealthMeasure, WorkoutStats } from './health';
 import type { Recovery } from './readiness';
 import type { Measure, Workout } from './types';
@@ -64,7 +65,8 @@ const canSave = (type: typeof WORKOUT | typeof WEIGHT | typeof FAT | typeof WAIS
 /** Saves the time and type only. We don't measure calories, so we don't guess them. */
 export async function saveToHealth(w: Workout): Promise<void> {
   if (!w.finishedAt || !canSave(WORKOUT)) return;
-  await saveWorkoutSample(WorkoutActivityType.traditionalStrengthTraining, [], new Date(w.startedAt), new Date(w.finishedAt), undefined, { HKExternalUUID: w.id });
+  const stretching = w.exercises.length > 0 && w.exercises.every((e) => getExercise(e.exerciseId)?.stretch);
+  await saveWorkoutSample(stretching ? WorkoutActivityType.flexibility : WorkoutActivityType.traditionalStrengthTraining, [], new Date(w.startedAt), new Date(w.finishedAt), undefined, { HKExternalUUID: w.id });
 }
 
 /** Saves what the person typed into Body measures. Anything they didn't allow is skipped. */
