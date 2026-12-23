@@ -65,13 +65,13 @@ describe('timed exercises', () => {
 describe('back care', () => {
   const profile: Profile = { body: 'male', goal: 'muscle', daysPerWeek: 5, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 0 };
   it('has its own section of ten or more floor exercises', () => {
-    expect(EXERCISES.filter((e) => e.backCare).map((e) => e.id).sort()).toEqual(['back-extension', 'bird-dog', 'cat-cow', 'curl-up', 'dead-bug', 'glute-bridge', 'knee-rolls', 'knee-to-chest', 'pelvic-tilt', 'plank', 'side-plank']);
+    expect(EXERCISES.filter((e) => e.backCare).map((e) => e.id).sort()).toEqual(['back-extension', 'bird-dog', 'cat-cow', 'curl-up', 'dead-bug', 'glute-bridge', 'knee-rolls', 'knee-to-chest', 'pelvic-tilt', 'plank', 'side-plank', 'superman']);
     for (const e of EXERCISES.filter((x) => x.backCare)) expect(e.needs).toEqual([]);
   });
   it('is never put into a plan or a GymPal session for you, and neither are cardio and stretches', () => {
     const manual = new Set(EXERCISES.filter((e) => e.manual).map((e) => e.id));
     for (const e of EXERCISES.filter((x) => x.timed === 'cardio' || x.stretch)) expect(manual).toContain(e.id);
-    expect(manual.size).toBe(29);
+    expect(manual.size).toBe(30);
     for (const { place, kit } of PRESETS)
       for (const daysPerWeek of [2, 3, 4, 5] as const)
         for (const s of buildPlan({ goal: 'fitness', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);
