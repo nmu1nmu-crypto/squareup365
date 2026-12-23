@@ -364,10 +364,13 @@ export const timedReps = (ex: Exercise, startedAt: number, now = Date.now()): nu
 
 export type Session = Pick<PlanSession, 'title' | 'items'> & { routineId?: string; restSeconds?: number };
 
+/** In the person's list: not deleted and not archived. */
+export const listed = (r: Routine): boolean => !r.deletedAt && !r.archived;
+
 /** The routine to do next when someone makes their own workouts: the one they've left longest, oldest first when none is done. */
 export function nextRoutine(routines: Routine[], workouts: Workout[]): Routine | null {
   const last = (r: Routine) => finished(workouts).find((w) => w.routineId === r.id)?.finishedAt ?? 0;
-  return routines.filter((r) => !r.deletedAt && r.items.length).sort((a, b) => last(a) - last(b) || a.updatedAt - b.updatedAt)[0] ?? null;
+  return routines.filter((r) => listed(r) && r.items.length).sort((a, b) => last(a) - last(b) || a.updatedAt - b.updatedAt)[0] ?? null;
 }
 
 export function startWorkout(session: Session, setup: Setup, workouts: Workout[], now = Date.now()): Workout {

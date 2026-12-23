@@ -33,6 +33,9 @@ export function dayNames(days: number[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
 }
 
+/** What to start for a routine. `items` can differ from its own on a day that was changed. */
+export const sessionOf = (r: Routine, items = r.items) => ({ title: nameOf(r), items, restSeconds: r.restSeconds, routineId: r.id });
+
 /** The things to save when a ready-made routine is copied. */
 export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, restSeconds: r.restSeconds, from: 'ready' as const, readyId: r.id });
 

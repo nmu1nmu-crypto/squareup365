@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { READY_ROUTINES } from '@/data/routines';
 import { changeItem, copyAt, copyOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
-import { buildPlan } from '@/lib/training';
+import { buildPlan, listed, nextRoutine } from '@/lib/training';
 import type { PlanItem, Profile, Routine, Workout } from '@/lib/types';
 import { dateKey, daysOf, mergeWeekly, nextPlanned, planFor, progressOf, settle, thisWeek, weekRoutines } from '@/lib/week';
 
@@ -91,7 +91,7 @@ test('doing another day’s workout swaps the two, and a missed one is just move
 test('the week counts planned days that were trained', () => {
   const [a] = store().routines;
   const week = thisWeek(weekly(), [did(MON), did(THU)], NOW);
-  expect(progressOf(week)).toEqual({ done: 1, planned: 3 });
+  expect(progressOf(week)).toEqual({ done: 2, planned: 4 });
   expect(week.map((d) => !!d.workout)).toEqual([true, false, false, true, false, false, false]);
   // The planned workout is shown when there were two that day.
   expect(thisWeek(weekly(), [did(MON + 5, 'other'), did(MON, a.id)], NOW)[0].workout!.routineId).toBe(a.id);
@@ -197,4 +197,55 @@ describe('two devices', () => {
     const edited = { ...mine, profile: { ...mine.profile, updatedAt: 9999 } };
     expect(mergeWeekly(edited, theirs.profile, mine.routines, false).profile).toBe(edited.profile);
   });
+});
+
+test('an archived routine leaves the week and comes back on its free days', () => {
+  const [a, b] = store().routines;
+  store().setRoutineDays(a.id, [0, 5]);
+  store().archiveRoutine(a.id);
+  expect(store().profile!.week!.days[0]).toBeNull();
+  expect(store().routines.find((r) => r.id === a.id)).toMatchObject({ title: a.title, archived: { days: [0, 5] } });
+  expect(nextRoutine([store().routines.find((r) => r.id === a.id)!], [])).toBeNull();
+  // Monday goes to another routine while it is away.
+  store().changeDay(NEXT_WED - 2 * 864e5, b.id, true);
+  store().restoreRoutine(a.id);
+  expect(daysOf(store().profile!, a.id)).toEqual([5]);
+  expect(daysOf(store().profile!, b.id)).toEqual([0, 2]);
+  expect(store().routines.filter(listed)).toHaveLength(3);
+});
+
+test('a new suggested week leaves archived routines alone', () => {
+  const [a] = store().routines;
+  store().archiveRoutine(a.id);
+  store().planWeek(buildPlan(profile, NOW).sessions, [1, 3, 5], 'setup');
+  expect(store().routines.find((r) => r.id === a.id)).toMatchObject({ archived: { days: [0] } });
+  expect(store().routines.find((r) => r.id === a.id)!.deletedAt).toBeUndefined();
+});
+
+test('starting a later routine now does it today instead of then', () => {
+  const [, b, c] = store().routines;
+  store().editDay(FRI, false, (items) => items.slice(0, 2));
+  store().startRoutine(c.id);
+  expect(store().active).toMatchObject({ title: c.title, routineId: c.id });
+  expect(store().active!.exercises).toHaveLength(2);
+  expect(on(WED).routine!.id).toBe(c.id);
+  expect(on(FRI).routine!.id).toBe(b.id);
+});
+
+test('starting a missed routine leaves what is planned today', () => {
+  const [a, b] = store().routines;
+  store().startRoutine(a.id);
+  expect(store().active!.routineId).toBe(a.id);
+  expect(on(WED).routine!.id).toBe(b.id);
+  expect(on(MON).routine!.id).toBe(a.id);
+});
+
+test('a workout on a day that was not planned still counts', () => {
+  const s = weekly();
+  expect(progressOf(thisWeek(s, [did(MON)], NOW))).toEqual({ done: 1, planned: 3 });
+  // Its routine was archived afterwards.
+  store().archiveRoutine(store().routines[0].id);
+  expect(progressOf(thisWeek(weekly(), [did(MON)], NOW))).toEqual({ done: 1, planned: 3 });
+  // Tuesday was a rest day.
+  expect(progressOf(thisWeek(s, [did(MON), did(at('2026-12-22'))], NOW))).toEqual({ done: 2, planned: 4 });
 });

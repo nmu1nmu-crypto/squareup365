@@ -26,7 +26,7 @@ import { supabase } from '@/lib/supabase';
 import { emailSupport, SUPPORT_EMAIL } from '@/lib/support';
 import { THEMES, useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
-import { daysTrainedInYear, finished, weekStreak } from '@/lib/training';
+import { daysTrainedInYear, finished, listed, weekStreak } from '@/lib/training';
 import type { Body } from '@/lib/types';
 import { usesApple, useUser } from '@/lib/user';
 import { dateKey } from '@/lib/week';
@@ -39,7 +39,7 @@ export default function ProfileTab() {
   const [open, setOpen] = useState<string | null>(null);
   const user = useUser();
   const backup = useStore((s) => s.backup);
-  const routines = useStore((s) => s.routines.filter((r) => !r.deletedAt).length);
+  const routines = useStore((s) => s.routines.filter(listed).length);
   const own = useStore((s) => s.customExercises.filter((c) => !c.deletedAt).length);
   const alerts = useRestAlertsOn();
   const [noMail, setNoMail] = useState(false);

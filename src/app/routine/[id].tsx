@@ -8,24 +8,24 @@ import { Button, Card, Columns, Confirm, Field, IconButton, Row, Screen, Segment
 import { RoutineDays } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { REST_OPTIONS } from '@/lib/options';
-import { nameOf, sourceOf } from '@/lib/routine';
+import { nameOf, sessionOf, sourceOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { partLevels } from '@/lib/trainer';
-import { estimateMinutes } from '@/lib/training';
+import { estimateMinutes, listed } from '@/lib/training';
 import type { PlanItem } from '@/lib/types';
 
 /** Editor for one of your routines. Every change saves straight away. */
 export default function RoutineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
-  const routine = useStore((s) => s.routines.find((r) => r.id === id && !r.deletedAt));
+  const routine = useStore((s) => s.routines.find((r) => r.id === id && listed(r)));
   const profile = useStore((s) => s.profile)!;
   const custom = useStore((s) => s.customExercises);
   const active = useStore((s) => s.active);
-  const { updateRoutine, deleteRoutine, start } = useStore.getState();
+  const { updateRoutine, deleteRoutine, archiveRoutine, start } = useStore.getState();
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   if (!routine) return <Redirect href="/routines" />;
@@ -55,7 +55,7 @@ export default function RoutineScreen() {
       footer={
         <Row>
           <Button kind="quiet" icon="share" label="Share" disabled={!items.length} onPress={() => void share()} style={{ flex: 1 }} />
-          <Button icon="play" label={active ? 'Workout in progress' : 'Start'} disabled={!items.length || !!active} style={{ flex: 2 }} onPress={() => { start({ title, items, restSeconds: routine.restSeconds, routineId: id }); router.dismissTo('/'); }} />
+          <Button icon="play" label={active ? 'Workout in progress' : 'Start'} disabled={!items.length || !!active} style={{ flex: 2 }} onPress={() => { start(sessionOf(routine)); router.dismissTo('/'); }} />
         </Row>
       }>
       <Stack.Screen options={{ title: 'Routine' }} />
@@ -112,6 +112,8 @@ export default function RoutineScreen() {
               <Field label="Shared routine text" value={copied} multiline selectTextOnFocus editable style={{ color: t.body, fontSize: 13 }} />
             </Card>
           )}
+          <Button kind="quiet" icon="archive" label="Archive routine" onPress={() => { archiveRoutine(id); router.dismissTo('/routines'); }} />
+          <T v="small" tone="muted">Archiving hides it. You can bring it back from the Routines page at any time.</T>
           <Button kind="danger" icon="trash" label="Delete routine" onPress={() => setDeleting(true)} />
         </>
       </Columns>

@@ -1,5 +1,5 @@
 import { DEFAULT_REST, SPREAD, weekdaysOf } from './setup';
-import { buildPlan, finished, newId, outdated, weekStart } from './training';
+import { buildPlan, finished, listed, newId, outdated, weekStart } from './training';
 import type { DayChange, Plan, PlanItem, PlanSession, Profile, Routine, Week, Workout } from './types';
 
 /** The person's week and the routines it points at. Every function here returns a new copy. */
@@ -16,7 +16,7 @@ export const weekdayOf = (at: number): number => (new Date(at).getDay() + 6) % 7
 
 export const EMPTY_WEEK = (madeAt = Date.now()): Week => ({ days: Array<null>(7).fill(null), madeAt });
 const weekOf = (p: Profile): Week => p.week ?? EMPTY_WEEK(0);
-const live = (routines: Routine[], id: string | null) => routines.find((r) => r.id === id && !r.deletedAt) ?? null;
+const live = (routines: Routine[], id: string | null) => routines.find((r) => r.id === id && listed(r)) ?? null;
 
 export type DayPlan = {
   /** Midnight at the start of the day. */
@@ -124,7 +124,7 @@ export function setRoutineDays(p: Profile, routineId: string, days: number[], no
   return withWeek(p, { days: weekOf(p).days.map((id, i) => (days.includes(i) ? routineId : id === routineId ? null : id)) }, now);
 }
 
-/** Takes a routine out of the week, for when it is deleted. */
+/** Takes a routine out of the week, for when it is deleted or archived. */
 export function dropRoutine(p: Profile, routineId: string, now = Date.now()): Profile {
   const w = weekOf(p);
   const once = Object.entries(w.once ?? {});
@@ -132,8 +132,20 @@ export function dropRoutine(p: Profile, routineId: string, now = Date.now()): Pr
   return withWeek(p, { days: w.days.map((id) => (id === routineId ? null : id)), once: Object.fromEntries(once.filter(([, c]) => c.routineId !== routineId)) }, now);
 }
 
+/** Puts a routine away. It keeps its days in mind for when it comes back. */
+export function archive(s: Weekly, id: string, now = Date.now()): Weekly {
+  const days = daysOf(s.profile, id);
+  return { routines: s.routines.map((r) => (r.id === id ? { ...r, archived: { at: now, days }, updatedAt: now } : r)), profile: dropRoutine(s.profile, id, now) };
+}
+
+/** Brings a routine back, on its old days where nothing has taken them since. */
+export function restore(s: Weekly, id: string, now = Date.now()): Weekly {
+  const days = (s.routines.find((r) => r.id === id)?.archived?.days ?? []).filter((d) => !live(s.routines, weekOf(s.profile).days[d]));
+  return { routines: s.routines.map((r) => (r.id === id ? { ...r, archived: null, updatedAt: now } : r)), profile: days.length ? setRoutineDays(s.profile, id, days, now) : s.profile };
+}
+
 /** Made by a suggested week and not changed since. */
-export const untouched = (r: Routine): boolean => r.madeAt !== undefined && r.madeAt === r.updatedAt;
+export const untouched = (r: Routine): boolean => !r.archived && r.madeAt !== undefined && r.madeAt === r.updatedAt;
 
 /**
  * Turns a suggested week into real routines and puts them on these weekdays. Routines from the last suggested week go,
@@ -185,8 +197,13 @@ export function mergeWeekly(mine: Weekly | null, theirs: Profile | undefined, ro
   return settle({ profile: theirs, routines: routines.map((r) => (doubles(r) && !r.deletedAt ? { ...r, deletedAt: now, updatedAt: now } : r)) }, null, now);
 }
 
-/** Done and planned workouts this week, for "1 of 3 done". */
+/**
+ * For "1 of 3 done". Every day trained counts, also one that wasn't planned or whose routine has since been put away.
+ * `planned` is 0 when the week has no routines in it.
+ */
 export function progressOf(week: WeekDay[]): { done: number; planned: number } {
-  const planned = week.filter((d) => d.routine);
-  return { done: planned.filter((d) => d.workout).length, planned: planned.length };
+  const planned = week.filter((d) => d.routine).length;
+  const done = week.filter((d) => d.workout).length;
+  const left = week.filter((d) => d.routine && !d.workout && !d.past).length;
+  return { done, planned: planned && Math.max(planned, done + left) };
 }

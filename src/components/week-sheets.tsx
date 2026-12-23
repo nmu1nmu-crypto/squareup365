@@ -4,11 +4,11 @@ import { View } from 'react-native';
 import { getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { dose } from '@/lib/format';
-import { useNow } from '@/lib/hooks';
 import { WEEKDAYS } from '@/lib/options';
-import { changeItem, copyOf, dayNames, infoOf, nameOf, sourceOf } from '@/lib/routine';
+import { changeItem, copyOf, infoOf, nameOf, sourceOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
-import { startSets, targetReps } from '@/lib/training';
+import { TRAINER_NAME } from '@/lib/trainer';
+import { listed, startSets, targetReps } from '@/lib/training';
 import type { PlanItem, Routine } from '@/lib/types';
 import { daysOf, planFor, thisWeek, type WeekDay } from '@/lib/week';
 import { DayPicker } from './choices';
@@ -20,13 +20,13 @@ type Scope = 'once' | 'every';
 const dayName = (day: { today: boolean; weekday: number }) => (day.today ? 'today' : WEEKDAYS[day.weekday]);
 
 /** Picks the routine for a day: one of yours, a ready-made one, or rest. */
-export function ChangeDaySheet({ day, onClose, every = false }: { day: WeekDay | null; onClose: () => void; every?: boolean }) {
+export function ChangeDaySheet({ day, onClose }: { day: WeekDay | null; onClose: () => void }) {
   // Kept while it fades out, so its words don't vanish. A new day starts with the usual choice again.
   const [last, setLast] = useState(day);
-  const [scope, setScope] = useState<Scope>(every ? 'every' : 'once');
+  const [scope, setScope] = useState<Scope>('once');
   if (day && day !== last) {
     setLast(day);
-    if (day.at !== last?.at) setScope(every ? 'every' : 'once');
+    if (day.at !== last?.at) setScope('once');
   }
   const shown = day ?? last;
   return shown && <ChangeDay open={!!day} day={shown} scope={scope} setScope={setScope} onClose={onClose} />;
@@ -34,7 +34,7 @@ export function ChangeDaySheet({ day, onClose, every = false }: { day: WeekDay |
 
 function ChangeDay({ open, day, scope, setScope, onClose }: { open: boolean; day: WeekDay; scope: Scope; setScope: (s: Scope) => void; onClose: () => void }) {
   const profile = useStore((s) => s.profile)!;
-  const routines = useStore((s) => s.routines).filter((r) => !r.deletedAt);
+  const routines = useStore((s) => s.routines).filter(listed);
   const ready = READY_ROUTINES.filter((r) => !routines.some((x) => x.readyId === r.id));
   const usual = profile.week?.days[day.weekday] ?? null;
   const current = scope === 'every' ? usual : (day.routine?.id ?? null);
@@ -76,7 +76,7 @@ export function RoutineDays({ routine, onSaved, label = 'Save days' }: { routine
   const days = picked ?? saved;
   const changed = days.join() !== saved.join();
   const replaced = days.flatMap((d) => {
-    const other = routines.find((r) => r.id === profile.week?.days[d] && r.id !== routine.id && !r.deletedAt);
+    const other = routines.find((r) => r.id === profile.week?.days[d] && r.id !== routine.id && listed(r));
     return other ? [`${nameOf(other)} on ${WEEKDAYS[d]}`] : [];
   });
   return (
@@ -88,50 +88,83 @@ export function RoutineDays({ routine, onSaved, label = 'Save days' }: { routine
   );
 }
 
-/** What you can do with a routine in your list. `added` is for one that was just copied in, so it goes straight to the days. */
-export function UseRoutineSheet({ routine, added, onClose }: { routine: Routine | null; added?: boolean; onClose: () => void }) {
-  const [last, setLast] = useState(routine);
-  const [choosing, setChoosing] = useState(false);
-  if (routine && routine !== last) {
-    setLast(routine);
-    setChoosing(false);
+/** Which routine a sheet is about, and what it opens on. `added` is for one that was just copied in, so it asks for days. */
+export type RoutineChoice = { id: string; mode: 'menu' | 'days' | 'added' | 'delete' };
+
+/** Everything you can do with a routine in your list. */
+export function RoutineSheet({ choice, onClose }: { choice: RoutineChoice | null; onClose: () => void }) {
+  const [last, setLast] = useState(choice);
+  const [mode, setMode] = useState(choice?.mode);
+  if (choice && choice !== last) {
+    setLast(choice);
+    setMode(choice.mode);
   }
-  const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const active = useStore((s) => s.active);
-  const workouts = useStore((s) => s.workouts);
-  const now = useNow(60_000);
-  const shown = routine ?? last;
-  if (!shown) return null;
-  const today = thisWeek({ profile, routines }, workouts, now).find((d) => d.today)!;
-  const days = daysOf(profile, shown.id);
-  const free = !active && !today.workout && today.routine?.id !== shown.id && shown.items.length > 0;
+  // Found even once it is archived or deleted, so the words stay while the sheet fades out.
+  const r = routines.find((x) => x.id === last?.id);
+  if (!r) return null;
+  const { startRoutine, archiveRoutine, deleteRoutine } = useStore.getState();
+  const free = !active && r.items.length > 0;
+  const then = (act: () => void) => () => {
+    act();
+    onClose();
+  };
+  const name = nameOf(r);
+  const words = {
+    menu: { title: name, detail: `${infoOf(r.items, r.restSeconds)}. ${sourceOf(r).label}.` },
+    days: { title: name, detail: 'Which days do you do it on?' },
+    added: { title: 'Added to your routines', detail: `Put ${name} in your week?` },
+    delete: { title: `Delete ${name}?`, detail: 'This can’t be undone. Workouts you already did with it stay in your history.' },
+  }[mode ?? 'menu'];
   return (
-    <Sheet open={!!routine} onClose={onClose} title={added ? 'Added to My routines' : nameOf(shown)} detail={added ? `Put ${nameOf(shown)} in your week?` : `${infoOf(shown.items, shown.restSeconds)}${days.length ? `. Every ${dayNames(days)}` : ''}`}>
-      {added || choosing ? (
+    <Sheet open={!!choice} onClose={onClose} {...words}>
+      {mode === 'delete' ? (
         <>
-          <RoutineDays routine={shown} label="Save" onSaved={onClose} />
-          <Button kind="quiet" label={added ? 'Not now, just keep it in the list' : 'Cancel'} onPress={onClose} />
+          <Button kind="danger" icon="trash" label="Delete" onPress={then(() => deleteRoutine(r.id))} />
+          {!r.archived && <Button kind="quiet" icon="archive" label="Archive it instead" onPress={then(() => archiveRoutine(r.id))} />}
+          <Button kind="quiet" label="Cancel" onPress={onClose} />
+        </>
+      ) : mode === 'days' || mode === 'added' ? (
+        <>
+          <RoutineDays routine={r} label="Save" onSaved={onClose} />
+          <Button kind="quiet" label={mode === 'added' ? 'Not now, just keep it in the list' : 'Cancel'} onPress={onClose} />
         </>
       ) : (
         <View>
-          {free && (
-            <SheetRow
-              first
-              icon="play"
-              title={today.routine ? `Do it today instead of ${nameOf(today.routine)}` : 'Do it today'}
-              detail="Just this once"
-              onPress={() => {
-                useStore.getState().changeDay(now, shown.id, false);
-                onClose();
-                router.navigate('/');
-              }}
-            />
-          )}
-          <SheetRow first={!free} icon="today" title="Put it in my week" detail="Pick the days it repeats on" onPress={() => setChoosing(true)} />
-          <SheetRow icon="edit" title="See or edit its exercises" onPress={() => { onClose(); router.push({ pathname: '/routine/[id]', params: { id: shown.id } }); }} />
+          {free && <SheetRow first icon="play" title="Start now" onPress={then(() => { startRoutine(r.id); router.navigate('/'); })} />}
+          <SheetRow first={!free} icon="today" title="Choose its days" onPress={() => setMode('days')} />
+          <SheetRow icon="edit" title="Edit name and exercises" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: r.id } }))} />
+          <SheetRow icon="archive" title="Archive" detail="Hides it until you want it back" onPress={then(() => archiveRoutine(r.id))} />
+          <SheetRow icon="trash" title="Delete" onPress={() => setMode('delete')} />
         </View>
       )}
+    </Sheet>
+  );
+}
+
+/** Every way to start a workout straight away. */
+export function QuickStartSheet({ open, week, onClose }: { open: boolean; week: WeekDay[]; onClose: () => void }) {
+  const all = useStore((s) => s.routines);
+  const { startRoutine, start } = useStore.getState();
+  const then = (act: () => void) => () => {
+    onClose();
+    act();
+  };
+  // What is planned comes first, soonest first, then the rest of the list.
+  const planned = week.filter((d) => d.routine?.items.length && !d.workout && !d.past);
+  const rows = [...new Set([...planned.map((d) => d.routine!), ...all.filter((r) => listed(r) && r.items.length)])];
+  const when = (r: Routine) => {
+    const day = planned.find((d) => d.routine === r);
+    return day ? `${day.today ? 'Today' : WEEKDAYS[day.weekday]}, ` : '';
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Quick start" detail="Tap a routine and it begins.">
+      <View>
+        {rows.map((r, i) => <SheetRow key={r.id} first={i === 0} icon="play" title={nameOf(r)} detail={`${when(r)}${infoOf(r.items, r.restSeconds)}`} onPress={then(() => startRoutine(r.id))} />)}
+        <SheetRow first={!rows.length} icon="plus" title="Empty workout" detail="Add exercises as you go" onPress={then(() => { start({ title: 'Workout', items: [] }); router.push('/add-exercise'); })} />
+        <SheetRow icon="spark" title={`Let ${TRAINER_NAME} pick`} detail="From your goal, time and equipment" onPress={then(() => router.push({ pathname: '/trainer', params: { way: 'pick' } }))} />
+      </View>
     </Sheet>
   );
 }
@@ -203,7 +236,7 @@ export function AddToDaySheet({ at, exerciseId, onClose, onAdded }: { at: number
 
 /** From an exercise's page: puts it in one of your routines. */
 export function AddToRoutineSheet({ exerciseId, open, onClose }: { exerciseId: string; open: boolean; onClose: () => void }) {
-  const routines = useStore((s) => s.routines).filter((r) => !r.deletedAt);
+  const routines = useStore((s) => s.routines).filter(listed);
   const [added, setAdded] = useState<string | null>(null);
   const to = routines.find((r) => r.id === added);
   const close = () => {

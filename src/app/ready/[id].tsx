@@ -11,16 +11,16 @@ import { copyOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
-import { estimateMinutes } from '@/lib/training';
+import { estimateMinutes, listed } from '@/lib/training';
 
 export default function ReadyRoutineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const profile = useStore((s) => s.profile)!;
   const active = useStore((s) => s.active);
   const { start, createRoutine } = useStore.getState();
-  const mine = useStore((s) => s.routines.find((x) => x.readyId === id && !x.deletedAt));
+  const mine = useStore((s) => s.routines.find((x) => x.readyId === id && listed(x)));
   const r = READY_ROUTINES.find((x) => x.id === id);
-  if (!r) return <Redirect href="/routines" />;
+  if (!r) return <Redirect href="/ready" />;
 
   const exercises = r.items.map((i) => ({ ...i, ex: getExercise(i.exerciseId)! }));
   const levels = partLevels(r.items);

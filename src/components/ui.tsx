@@ -62,6 +62,16 @@ export function IconButton({ icon, label, onPress, active, disabled }: { icon: I
   );
 }
 
+/** The round buttons beside a tab's title. */
+export function RoundButton({ icon, label, onPress, primary }: { icon: IconName; label: string; onPress: () => void; primary?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.round, { backgroundColor: primary ? t.accent : t.raised, opacity: pressed ? 0.8 : 1 }]}>
+      <Icon name={icon} size={24} color={primary ? t.onAccent : t.text} />
+    </Pressable>
+  );
+}
+
 export function Chip({ label }: { label: string }) {
   const t = useTheme();
   return (
@@ -230,6 +240,7 @@ export function Confirm({ open, title, message, action, onConfirm, onClose }: { 
 const styles = StyleSheet.create({
   card: { borderRadius: 24, borderWidth: 1, padding: 18, gap: 12 },
   button: { minHeight: 52, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   iconButton: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   chip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
   segmented: { flexDirection: 'row', gap: 4, borderRadius: 16, borderWidth: 1, padding: 4 },

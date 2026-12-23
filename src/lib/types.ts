@@ -32,6 +32,9 @@ export type Profile = {
   goals?: Goals;
   restSeconds?: number;
   hideQuotes?: boolean;
+  /** How the Routines tab looks. By weekday, with muscle pictures, unless changed. */
+  routinesByName?: boolean;
+  hideRoutinePictures?: boolean;
   updatedAt: number;
 };
 
@@ -98,6 +101,8 @@ export type Routine = Synced & {
   readyId?: string;
   /** Set on routines made by a suggested week. While it matches `updatedAt` nobody has changed the routine, so the next suggested week can replace it. */
   madeAt?: number;
+  /** Put away: out of every list and the week, but can be brought back. `days` are the weekdays it was on. */
+  archived?: { at: number; days: number[] } | null;
 };
 export type CustomExercise = Synced & { name: string; bodyPart: BodyPart; load: Load; perSide: boolean; notes: string };
 export type Measure = Synced & {

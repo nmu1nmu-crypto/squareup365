@@ -9,8 +9,9 @@ import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
 import { makeSets, newId, startSets, startWorkout, suggest, targetReps, type Session } from './training';
+import { sessionOf } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
-import { applyPlan, changeDay, dropRoutine, editDay, moveDay, setRoutineDays, settle, untouched } from './week';
+import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, restore, setRoutineDays, settle, thisWeek, untouched } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
 export type TimerStyle = 'ring' | 'digits' | 'squares';
@@ -77,6 +78,8 @@ type Actions = {
   /** Changes the exercises for one date only, or in that day's routine. */
   editDay(at: number, every: boolean, edit: (items: PlanItem[]) => PlanItem[]): void;
   setRoutineDays(id: string, days: number[]): void;
+  /** Starts one of your routines now. If it is on another day this week, it is done today instead of then. */
+  startRoutine(id: string): void;
   start(session: Session): void;
   addExercise(exerciseId: string): void;
   removeExercise(index: number): void;
@@ -98,6 +101,9 @@ type Actions = {
   createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'from' | 'readyId'>>): string;
   updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): void;
   deleteRoutine(id: string): void;
+  /** Hides a routine from the lists and the week until it is restored. */
+  archiveRoutine(id: string): void;
+  restoreRoutine(id: string): void;
   addToRoutine(id: string, exerciseId: string, dose?: Pick<PlanItem, 'sets' | 'reps'>): void;
   /** Saves someone else's routine, along with any exercises they made for it. */
   importRoutine(shared: Shared): string;
@@ -191,6 +197,18 @@ export const useStore = create<State & Actions>()(
         moveDay: (from, to) => set((s) => (s.profile ? { profile: moveDay({ profile: s.profile, routines: s.routines }, from, to) } : s)),
         editDay: (at, every, fn) => set((s) => (s.profile ? editDay({ profile: s.profile, routines: s.routines }, at, every, fn) : s)),
         setRoutineDays: (id, days) => set((s) => (s.profile ? { profile: setRoutineDays(s.profile, id, days) } : s)),
+        startRoutine: (id) => {
+          const { active, profile, routines, workouts, start, moveDay } = get();
+          const routine = routines.find((r) => r.id === id);
+          if (active || !profile || !routine) return;
+          const week = thisWeek({ profile, routines }, workouts);
+          const today = week.find((d) => d.today)!;
+          const open = week.filter((d) => d.routine?.id === id && !d.workout);
+          // A missed day never pushes out what is planned today.
+          const from = today.workout ? undefined : (open.find((d) => d.today) ?? open.find((d) => !d.past) ?? (today.routine ? undefined : open[0]));
+          if (from && !from.today) moveDay(from.at, today.at);
+          start(sessionOf(routine, from?.items));
+        },
         start: (session) => {
           const { active, profile, workouts } = get();
           if (active || !profile) return;
@@ -246,6 +264,8 @@ export const useStore = create<State & Actions>()(
         },
         updateRoutine: (id, change) => set((s) => ({ routines: patch<Routine>(s.routines, id, change) })),
         deleteRoutine: (id) => set((s) => ({ routines: patch(s.routines, id, { deletedAt: Date.now() }), profile: s.profile && dropRoutine(s.profile, id) })),
+        archiveRoutine: (id) => set((s) => (s.profile ? archive({ profile: s.profile, routines: s.routines }, id) : s)),
+        restoreRoutine: (id) => set((s) => (s.profile ? restore({ profile: s.profile, routines: s.routines }, id) : s)),
         addToRoutine: (id, exerciseId, dose) => {
           const ex = getExercise(exerciseId);
           const routine = get().routines.find((r) => r.id === id);

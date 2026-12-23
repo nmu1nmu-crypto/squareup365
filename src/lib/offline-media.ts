@@ -6,6 +6,7 @@ import { keepOnly, save, savedUri } from './files';
 import { useStore } from './store';
 import type { ThemeName } from './theme';
 import type { Body, Profile, Routine, Week, Workout } from './types';
+import { listed } from './training';
 
 const underway = new Map<string, Promise<string>>();
 /** Screens showing a file that failed. Any download that works means there is signal again, so they all try once more. */
@@ -70,7 +71,7 @@ type Training = { active: Workout | null; profile: Profile | null; routines: Rou
 /** The exercises someone is likely to do next, soonest first: this workout, their week, then their other routines. */
 export function upcoming({ active, profile, routines }: Training): string[] {
   const { days = [], once = {} }: Partial<Week> = profile?.week ?? {};
-  const kept = routines.filter((r) => !r.deletedAt);
+  const kept = routines.filter(listed);
   const planned = kept.filter((r) => days.includes(r.id));
   const changed = Object.values(once).flatMap((c) => c.items ?? []);
   const items = [...(active?.exercises ?? []), ...changed, ...planned.flatMap((r) => r.items), ...kept.flatMap((r) => r.items)];

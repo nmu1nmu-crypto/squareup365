@@ -5,8 +5,8 @@ import { BodyMap } from '@/components/body-map';
 import { Poster } from '@/components/demo';
 import { Icon } from '@/components/icon';
 import { LiveWorkout } from '@/components/live-workout';
-import { Button, Card, Columns, IconButton, LinkRow, Screen, T } from '@/components/ui';
-import { ChangeDaySheet, DayItemSheet } from '@/components/week-sheets';
+import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
+import { ChangeDaySheet, DayItemSheet, QuickStartSheet } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { dose, loadLabel, longDate, plural, shortDate } from '@/lib/format';
@@ -14,13 +14,13 @@ import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { WEEKDAYS } from '@/lib/options';
 import { minutesOf } from '@/lib/progress';
-import { copyAt, infoOf, nameOf } from '@/lib/routine';
+import { copyAt, infoOf, nameOf, sessionOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
 import { nextRoutine, suggest } from '@/lib/training';
-import type { PlanItem, Routine } from '@/lib/types';
+import type { PlanItem } from '@/lib/types';
 import { nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
 
 /** What to do today. While a workout is going, it is the workout. */
@@ -34,12 +34,13 @@ function Today() {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
-  const { start, moveDay } = useStore.getState();
+  const { start, startRoutine, moveDay } = useStore.getState();
   const recovery = useReadiness();
-  const { two } = useLayout();
+  const { width } = useLayout();
   // The day being looked at. Null follows today, so the page is right again after midnight.
   const [picked, setPicked] = useState<number | null>(null);
   const [changing, setChanging] = useState(false);
+  const [quick, setQuick] = useState(false);
   const [editing, setEditing] = useState<{ item: PlanItem; copy: number } | null>(null);
 
   const week = thisWeek({ profile, routines }, workouts, now);
@@ -50,7 +51,6 @@ function Today() {
   // Nobody has to plan a week: with no days set, the routine left longest is offered instead.
   const unplanned = !next && !today.routine;
   const offer = unplanned && day.today && !day.workout ? nextRoutine(routines, workouts) : null;
-  const sessionOf = (r: Routine, items: PlanItem[]) => ({ title: nameOf(r), items, restSeconds: r.restSeconds, routineId: r.id });
   const upNext = next && `Next, ${nameOf(next.routine!)} on ${WEEKDAYS[next.weekday]}`;
 
   const change = <Button kind="quiet" icon="swap" label="Change routine" onPress={() => setChanging(true)} style={styles.half} />;
@@ -62,7 +62,7 @@ function Today() {
     card = (
       <DayCard kicker={day.today ? 'Done today' : 'Done'} title={w.title.trim() || 'Workout'} detail={`${plural(sets, 'set')}, ${Math.round(minutesOf(w))} min`} items={w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }))}>
         <Button icon="check" label="See your workout" onPress={() => router.push({ pathname: '/history/[id]', params: { id: w.id } })} style={styles.main} />
-        {day.today && <Button kind="quiet" label="Do another workout" onPress={() => router.navigate('/routines')} style={styles.round} />}
+        {day.today && <Button kind="quiet" label="Do another workout" onPress={() => setQuick(true)} style={styles.round} />}
       </DayCard>
     );
   } else if (day.routine) {
@@ -74,7 +74,7 @@ function Today() {
         {day.today ? (
           <Button icon="play" label="Start workout" disabled={!day.items.length} onPress={() => start(sessionOf(r, day.items))} style={styles.main} />
         ) : (
-          !today.workout && <Button icon="today" label={`Do it today${replaces}`} onPress={() => { moveDay(day.at, today.at); setPicked(null); }} style={styles.main} />
+          !today.workout && <Button icon="play" label={`Start it now${replaces}`} disabled={!day.items.length} onPress={() => { moveDay(day.at, today.at); start(sessionOf(r, day.items)); }} style={styles.main} />
         )}
         {!day.past && (
           <View style={styles.pair}>
@@ -88,7 +88,7 @@ function Today() {
     list = offer.items;
     card = (
       <DayCard kicker="From my routines" title={nameOf(offer)} detail={infoOf(offer.items, offer.restSeconds)} items={offer.items}>
-        <Button icon="play" label="Start workout" onPress={() => start(sessionOf(offer, offer.items))} style={styles.main} />
+        <Button icon="play" label="Start workout" onPress={() => start(sessionOf(offer))} style={styles.main} />
         {change}
       </DayCard>
     );
@@ -101,30 +101,41 @@ function Today() {
         </View>
         {!day.past && <Button icon="plus" label={day.today ? 'Choose a routine for today' : 'Choose a routine for this day'} onPress={() => setChanging(true)} style={styles.round} kind={unplanned ? 'primary' : 'quiet'} />}
         {unplanned && <Button kind="quiet" icon="today" label="Plan my week" onPress={() => router.push('/plan')} style={styles.round} />}
-        {day.today && next && week.some((d) => d.at === next.at) && <Button kind="quiet" icon="play" label={`Do ${WEEKDAYS[next.weekday]}’s workout early`} onPress={() => moveDay(next.at, today.at)} style={styles.round} />}
+        {day.today && next && week.some((d) => d.at === next.at) && <Button kind="quiet" icon="play" label={`Start ${WEEKDAYS[next.weekday]}’s workout now`} onPress={() => startRoutine(next.routine!.id)} style={styles.round} />}
         {day.today && <LinkRow icon="figure" title="Stretch & mobility" detail="A gentle one for a day off" onPress={() => router.push('/stretch')} />}
       </Card>
     );
   }
 
-  const myWeek = (
+  // A rest day's own card already says what is next.
+  const soon = next && next.at !== day.at && !(day.today && !day.routine && !day.workout) && (
     <Card style={{ paddingVertical: 6 }}>
-      <LinkRow icon="list" title={planned ? `My week: ${done} of ${planned} done` : 'My week'} detail={upNext ?? 'Give your routines days and they show up here'} onPress={() => router.navigate('/routines')} />
+      <LinkRow
+        icon="today"
+        title={`Next: ${nameOf(next.routine!)}`}
+        detail={`${WEEKDAYS[next.weekday]}. ${done} of ${planned} done this week`}
+        onPress={() => (week.some((d) => d.at === next.at) ? setPicked(next.at) : router.push({ pathname: '/routine/[id]', params: { id: next.routine!.id } }))}
+      />
     </Card>
   );
 
   return (
     <Screen tab>
       <View>
-        <T v="small" tone="muted">{longDate(day.at)}</T>
-        <T v="title" header>{day.today ? 'Ready to square up?' : WEEKDAYS[day.weekday]}</T>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <T v="small" tone="muted">{longDate(day.at)}</T>
+            <T v="title" header style={width < 380 && { fontSize: 25, lineHeight: 31 }}>{day.today ? 'Ready to square up?' : WEEKDAYS[day.weekday]}</T>
+          </View>
+          <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />
+        </Row>
         {!profile.hideQuotes && day.today && <T v="small">{quoteFor(now)}</T>}
       </View>
       <WeekStrip week={week} open={day.at} onPick={(d) => setPicked(d.today ? null : d.at)} />
       <Columns>
         <>
           {card}
-          {two && myWeek}
+          {soon}
         </>
         <>
           {list.length > 0 && (
@@ -134,7 +145,6 @@ function Today() {
               ))}
             </Card>
           )}
-          {!two && myWeek}
           {day.today && !day.workout && (
             <Card style={{ paddingVertical: 6 }}>
               <LinkRow icon="spark" title={recovery?.easy ? 'An easier session might suit you' : 'Not feeling it today?'} detail={recovery?.easy ? recovery.facts.join(' ') : `${TRAINER_NAME} can build an easier session`} onPress={() => router.push('/trainer')} />
@@ -142,6 +152,7 @@ function Today() {
           )}
         </>
       </Columns>
+      <QuickStartSheet open={quick} week={week} onClose={() => setQuick(false)} />
       <ChangeDaySheet day={changing ? day : null} onClose={() => setChanging(false)} />
       <DayItemSheet key={day.at} day={day} item={editing?.item ?? null} copy={editing?.copy ?? 0} onClose={() => setEditing(null)} />
     </Screen>
