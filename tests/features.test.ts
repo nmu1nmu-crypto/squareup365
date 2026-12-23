@@ -6,7 +6,7 @@ import { readShared, shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { recordsOf } from '@/lib/sync';
 import { buildSession, overdue, partLevels, readRequest, type Energy } from '@/lib/trainer';
-import { buildPlan, estimateMinutes, planKey, suggest } from '@/lib/training';
+import { buildPlan, estimateMinutes, suggest } from '@/lib/training';
 import type { CustomExercise, Profile, SetEntry, Workout } from '@/lib/types';
 
 const press = getExercise('incline-press')!;
@@ -29,11 +29,6 @@ describe('equipment', () => {
       for (const i of s.items) expect(fits(getExercise(i.exerciseId)!, p)).toBe(true);
     }
     expect(buildPlan({ ...profile, place: 'home', equipment: { home: ['cable', 'dumbbells', 'chair'] } }).sessions.flatMap((s) => s.items).some((i) => i.exerciseId === 'lat-pulldown')).toBe(true);
-  });
-  it('keeps the first version’s plan key for untouched profiles', () => {
-    expect(planKey(profile)).toBe('muscle/3/gym');
-    expect(planKey({ ...profile, experience: 'some' })).toBe('muscle/3/gym');
-    expect(planKey({ ...profile, experience: 'new' })).not.toBe('muscle/3/gym');
   });
   it('gives newcomers fewer sets and experienced lifters more', () => {
     const sets = (experience: Profile['experience']) => buildPlan({ ...profile, experience }).sessions[0].items[0].sets;
@@ -208,7 +203,7 @@ describe('store', () => {
     s().importMeasures([{ id: 'h1', at: 1, kg: 80 }]);
     s().addMeasure({ at: 2, kg: 79 });
     expect(s().measures).toHaveLength(3);
-    expect(recordsOf(s()).map((r) => (r.data as { kg?: number }).kg)).toEqual([79]);
+    expect(recordsOf(s()).filter((r) => r.kind === 'measure').map((r) => (r.data as { kg?: number }).kg)).toEqual([79]);
   });
 });
 

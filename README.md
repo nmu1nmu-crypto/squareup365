@@ -9,7 +9,8 @@ The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, 
 What's in it:
 
 - **GymPal**, the trainer (`src/lib/trainer.ts`): builds a session from the muscles, time, energy and equipment you pick, or from a typed or dictated sentence. It is plain rules on the device, not AI. The evidence behind the rules and the AI prompts is in `docs/training-evidence.md`. The name lives in `TRAINER_NAME`.
-- **Weekly plan** for the 2 to 5 days you pick, fitted to how long you have, your own routines, ready-made routines and sharing by link.
+- **Today and Routines** (`src/app/(tabs)/index.tsx`, `routines.tsx`): Today shows the day's routine and becomes the live workout once you start. Routines holds the week, the rest of your list and the ready-made ones. Both edit the same week.
+- **The week** (`src/lib/week.ts`) points each weekday at one of the person's routines, with changes for a single date kept apart. A suggested week (2 to 5 days, fitted to how long you have) is turned into normal routines that can be edited, and nothing rebuilds it unless the person asks. Weeks sync inside the profile.
 - **Your equipment** per place, from 64 pictured pieces (`src/data/equipment.ts`), including which dumbbells you own. Suggestions only use those. An exercise names what it needs in `needs`; pieces no exercise needs yet can still be picked.
 - **History** (`src/app/(tabs)/history.tsx`): one tab for the weekly chart, calendar, goals, monthly and weekly summaries, every workout, awards and body measures.
 - **Apple Health** (`src/lib/health.ios.ts`): off until switched on in the first open or in the profile. It saves finished workouts, how hard they felt from 1 to 10 (iOS 18 and later, through the small native module in `modules/workout-effort`), and the weight, body fat and waist you enter. It reads weight, body fat, waist and height for body measures, heart rate and active calories for workout summaries and the History tab, the distance of runs and walks a watch recorded during a workout, and sleep and resting heart rate for GymPal's easier-day suggestion (`src/lib/readiness.ts`). Nothing read from Health is backed up or sent to the AI chat, and it must stay that way: Apple's rules 5.1.2(i) and 5.1.3 restrict sharing it. The app has no way to measure calories, so it never saves them. Health Connect for Android is not built yet.
@@ -46,7 +47,7 @@ Ice and Green versions are optional. Missing ones are made from Ember by rotatin
 
 Posters ship inside the app. Clips and muscle maps don't, which keeps the app small. The "Publish exercise media" workflow copies them from `assets/media` on `main` to the public `exercise-media` bucket in Supabase, and the app downloads them (`src/lib/offline-media.ts`):
 
-- Everything in the current workout, the weekly plan and the person's routines is saved ahead of time, in their body and theme only. That is about 150 KB an exercise.
+- Everything in the current workout and the person's routines is saved ahead of time, in their body and theme only. That is about 150 KB an exercise.
 - Any other exercise is downloaded and kept the first time it is opened. Without signal it shows its poster, form cues and muscle list.
 - Files live in the cache folder, so they aren't in phone backups. Old versions and unused colours are cleared when the app opens.
 

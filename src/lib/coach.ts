@@ -1,11 +1,12 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { EXERCISES, getExercise } from '@/data/exercises';
-import { DEFAULT_REST, experienceOf, fits } from './setup';
+import { DEFAULT_REST, experienceOf, fits, SPREAD, weekdaysOf } from './setup';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { finished, monthStats, suggest, targetReps, validateCoachPlan, weekStreak } from './training';
 import { recentSets } from './trainer';
 import type { SetEntry, Workout } from './types';
+import { weekRoutines } from './week';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -14,9 +15,10 @@ export const coachAvailable = supabase !== null && process.env.EXPO_PUBLIC_COACH
 
 /** What the coach is told: goal, setup, plan and recent sets. No name, email or body choice, and nothing from Apple Health. */
 export function coachContext(now = Date.now()) {
-  const { profile, plan, workouts } = useStore.getState();
+  const { profile, routines, workouts } = useStore.getState();
   const p = profile!;
-  const planned = new Map(plan?.sessions.flatMap((s) => s.items).map((i) => [i.exerciseId, i.reps]));
+  const week = weekRoutines(p, routines);
+  const planned = new Map(week.flatMap((r) => r.items).map((i) => [i.exerciseId, i.reps]));
   // Someone with under two weeks of history is averaged over the time they have, so a good first week doesn't look like half of one.
   const first = finished(workouts).at(-1)?.finishedAt ?? now;
   const weeks = Math.min(2, Math.max(1, (now - first) / (7 * 86_400_000)));
@@ -29,7 +31,7 @@ export function coachContext(now = Date.now()) {
     place: p.place,
     unit: p.unit,
     dumbbellsKg: p.dumbbells?.[p.place]?.length ? p.dumbbells[p.place] : undefined,
-    plan: plan?.sessions.map((s) => ({ title: s.title, items: s.items })),
+    plan: week.length ? week.map((r) => ({ title: r.title, items: r.items })) : undefined,
     nextWeights: [...planned].flatMap(([id, reps]) => {
       const ex = getExercise(id);
       if (!ex) return [];
@@ -72,11 +74,11 @@ export async function askCoach(messages: ChatMessage[]): Promise<string> {
   return (await call<{ reply: string }>({ action: 'chat', context: coachContext(), messages: messages.slice(-12) })).reply;
 }
 
-/** Asks for a new week. Returns false when the answer fails our checks, and the current plan stays. */
+/** Asks for a new week. Returns false when the answer fails our checks, and the current week stays. */
 export async function refreshPlan(): Promise<boolean> {
-  const { profile, setPlan } = useStore.getState();
-  const plan = validateCoachPlan(await call({ action: 'plan', context: coachContext() }), profile!);
-  if (plan) setPlan(plan);
+  const profile = useStore.getState().profile!;
+  const plan = validateCoachPlan(await call({ action: 'plan', context: coachContext() }), profile);
+  if (plan) useStore.getState().planWeek(plan.sessions, weekdaysOf(profile) ?? SPREAD[profile.daysPerWeek], 'gympal');
   return plan !== null;
 }
 

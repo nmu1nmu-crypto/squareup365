@@ -21,16 +21,29 @@ export type Profile = {
   equipment?: Partial<Record<Place, Kit[]>>;
   /** Dumbbells you own, in kg. Missing or empty means any weight is available. */
   dumbbells?: Partial<Record<Place, number[]>>;
-  /** The days you plan to train, 0 for Monday. A guide only: sessions still run in order. */
+  /** The days you plan to train, 0 for Monday. Kept in step with `week`. */
   weekdays?: number[];
   /** Longest a planned session should take. Missing means the plan doesn't look at time. */
   minutes?: number;
-  /** Makes their own workouts, so Today leads with a routine instead of the plan. */
+  /** Chose to make their own workouts at setup, so their week starts empty. */
   own?: boolean;
+  /** Which routine is on which day. Profiles from before December 2026 get one from their old plan (see settle in src/lib/week.ts). */
+  week?: Week;
   goals?: Goals;
   restSeconds?: number;
   hideQuotes?: boolean;
   updatedAt: number;
+};
+
+/** A change to one date only. Null is a rest day. `items` replaces the routine's exercises for that day. */
+export type DayChange = { routineId: string | null; items?: PlanItem[] };
+export type Week = {
+  /** A routine id or a rest day for Monday to Sunday. */
+  days: (string | null)[];
+  /** By local date, such as "2026-12-23". Past weeks are cleared. */
+  once?: Record<string, DayChange>;
+  /** When this week was last suggested, which tells apart weeks made on two devices. */
+  madeAt: number;
 };
 
 export type SetEntry = {
@@ -52,7 +65,7 @@ export type Workout = {
   startedAt: number;
   finishedAt: number | null;
   exercises: WorkoutExercise[];
-  /** Set when it came from a routine, so it doesn't move the weekly plan on. */
+  /** The routine it came from. Missing on workouts from the first versions' weekly plan. */
   routineId?: string;
   restSeconds?: number;
   /** How hard it felt, from 1 to 10. */
@@ -64,18 +77,28 @@ export type Workout = {
 
 export type PlanItem = { exerciseId: string; sets: number; reps: number };
 export type PlanSession = { title: string; note: string; items: PlanItem[] };
+/** A suggested week, before it is turned into routines. */
 export type Plan = {
   source: 'rules' | 'coach';
   /** Which version of our own rules made it. Missing on plans from before December 2026 and on ones the AI wrote. */
   rules?: number;
-  key: string;
   sessions: PlanSession[];
   createdAt: number;
 };
 
 /** Anything the user makes that syncs as one JSON record. */
 type Synced = { id: string; updatedAt: number; deletedAt?: number | null };
-export type Routine = Synced & { title: string; items: PlanItem[]; restSeconds: number };
+export type Routine = Synced & {
+  title: string;
+  items: PlanItem[];
+  restSeconds: number;
+  /** Where it came from. Missing means the person made it. */
+  from?: 'setup' | 'gympal' | 'ready' | 'friend';
+  /** Which ready-made routine it was copied from. */
+  readyId?: string;
+  /** Set on routines made by a suggested week. While it matches `updatedAt` nobody has changed the routine, so the next suggested week can replace it. */
+  madeAt?: number;
+};
 export type CustomExercise = Synced & { name: string; bodyPart: BodyPart; load: Load; perSide: boolean; notes: string };
 export type Measure = Synced & {
   at: number;

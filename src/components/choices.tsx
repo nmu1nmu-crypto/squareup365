@@ -27,14 +27,14 @@ export function Choice({ on, onPress, title, detail, art, top, note }: { on: boo
 export type Days = Profile['daysPerWeek'];
 export const isPlannable = (days: number[]): boolean => days.length >= 2 && days.length <= 5;
 
-/** Tap the days you can train. Takes up to five, because the plans stop there. */
-export function DayPicker({ value, onChange }: { value: number[]; onChange: (days: number[]) => void }) {
+/** Tap the days you can train. Suggested weeks take up to five, because the plans stop there. */
+export function DayPicker({ value, onChange, max = 5 }: { value: number[]; onChange: (days: number[]) => void; max?: number }) {
   const t = useTheme();
   return (
     <View accessibilityLabel="Days of the week" style={{ flexDirection: 'row', gap: 6 }}>
       {WEEKDAYS.map((d, i) => {
         const on = value.includes(i);
-        const full = !on && value.length >= 5;
+        const full = !on && value.length >= max;
         return (
           <Pressable
             key={d}

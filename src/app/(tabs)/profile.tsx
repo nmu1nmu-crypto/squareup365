@@ -12,9 +12,9 @@ import { plural, shortDate } from '@/lib/format';
 import { turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { useLayout } from '@/lib/hooks';
-import { DAYS, EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
-import { awards, goalProgress } from '@/lib/progress';
-import { DEFAULT_REST, experienceOf, goalsOf } from '@/lib/setup';
+import { EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
+import { goalProgress } from '@/lib/progress';
+import { DEFAULT_REST, experienceOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
@@ -51,16 +51,12 @@ export default function ProfileTab() {
           <T v="heading" header>Training</T>
           <Lines>
             {choice('Goal', profile.goal, GOALS.map((g) => ({ value: g.value, label: g.value[0].toUpperCase() + g.value.slice(1) })), (goal) => updateProfile({ goal }))}
-            {choice('Days a week', profile.daysPerWeek, DAYS, (daysPerWeek) => updateProfile({ daysPerWeek }))}
             {choice('Where you train', profile.place, PLACES, (place) => updateProfile({ place }))}
             {choice('Lifting experience', experienceOf(profile), EXPERIENCE, (experience) => updateProfile({ experience }))}
             {choice('Rest between sets', profile.restSeconds ?? DEFAULT_REST, REST_OPTIONS, (restSeconds) => updateProfile({ restSeconds }))}
             {choice('Weights in', profile.unit, UNITS, (unit) => updateProfile({ unit }))}
             <LinkRow title="Your equipment" detail="What you have at each place" onPress={() => router.push('/equipment')} />
-          </Lines>
-          <Lines>
-            <LinkRow icon="trophy" title="Goals and awards" onPress={() => router.push('/goals')} />
-            <LinkRow icon="ruler" title="Body measures" detail="Weight, waist and body fat" onPress={() => router.push('/measures')} />
+            <LinkRow title="Plan a new week" detail="New routines for your days" onPress={() => router.push('/plan')} />
           </Lines>
           <HealthMore text="We can now save how hard a workout felt and show the distance of a run on your watch, as well as heart rate, calories, body measures and sleep." />
           <Lines>
@@ -115,8 +111,7 @@ function You() {
   const week = goalProgress(workouts, profile)[0];
   const days = daysTrainedInYear(workouts);
   const streak = weekStreak(workouts);
-  const earned = awards(workouts, goalsOf(profile).week).filter((a) => a.earnedAt).length;
-  const numbers = [[days, days === 1 ? 'day this year' : 'days this year'], [streak, 'week streak'], [earned, earned === 1 ? 'award' : 'awards']] as const;
+  const numbers = [[days, days === 1 ? 'day this year' : 'days this year'], [streak, 'week streak']] as const;
   const when = new Date(synced).toDateString() === new Date().toDateString() ? 'today' : shortDate(synced);
   return (
     <Card>
@@ -136,7 +131,7 @@ function You() {
       <View style={[styles.numbers, { borderColor: t.line }]}>
         {numbers.map(([n, label], i) => (
           <View key={i} accessible accessibilityLabel={i === 1 ? `${plural(n, 'week')} in a row` : `${n} ${label}`} style={{ flex: 1, alignItems: 'center' }}>
-            <T v="number" style={{ fontWeight: '600', fontSize: 26, lineHeight: 31, color: t.data[[0, 1, 3][i]] }}>{n}</T>
+            <T v="number" style={{ fontWeight: '600', fontSize: 26, lineHeight: 31, color: t.data[i] }}>{n}</T>
             <T v="small" style={{ fontSize: 12, lineHeight: 16, textAlign: 'center' }}>{label}</T>
           </View>
         ))}

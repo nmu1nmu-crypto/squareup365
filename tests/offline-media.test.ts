@@ -15,15 +15,15 @@ beforeEach(() => {
   });
 });
 
-test('this workout is saved first, then the plan, then routines that still exist', () => {
+test('this workout is saved first, then the week, then other routines that still exist', () => {
   const items = (...ids: string[]) => ids.map((exerciseId) => ({ exerciseId, sets: 3, reps: 8 }));
   const state = {
     active: { exercises: [{ exerciseId: 'row' }] },
-    plan: { sessions: [{ items: items('squat', 'row') }] },
-    routines: [{ items: items('curl', 'squat') }, { items: items('gone'), deletedAt: 5 }],
+    profile: { week: { days: ['b', null], once: { '2026-12-23': { routineId: 'b', items: items('dip') } } } },
+    routines: [{ id: 'a', items: items('curl', 'squat') }, { id: 'b', items: items('squat', 'row') }, { id: 'c', items: items('gone'), deletedAt: 5 }],
   };
-  expect(upcoming(state as never)).toEqual(['row', 'squat', 'curl']);
-  expect(upcoming({ active: null, plan: null, routines: [] })).toEqual([]);
+  expect(upcoming(state as never)).toEqual(['row', 'dip', 'squat', 'curl']);
+  expect(upcoming({ active: null, profile: null, routines: [] })).toEqual([]);
 });
 
 test('a file is downloaded once, even when two screens ask for it', async () => {

@@ -109,7 +109,7 @@ export default function Trainer() {
     <Screen
       footer={
         <Row>
-          <Button kind="quiet" label="Save" disabled={!ready} style={{ flex: 1 }} onPress={() => session && router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: session.title, items: session.items, restSeconds: session.restSeconds }) } })} />
+          <Button kind="quiet" label="Save" disabled={!ready} style={{ flex: 1 }} onPress={() => session && router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: session.title, items: session.items, restSeconds: session.restSeconds, from: 'gympal' }) } })} />
           <Button
             icon="play"
             label={active ? 'Finish your current workout first' : 'Start'}
@@ -117,9 +117,8 @@ export default function Trainer() {
             style={{ flex: 2 }}
             onPress={() => {
               if (!session) return;
-              // Marked as a routine so it doesn't move the weekly plan on.
               start({ ...session, routineId: 'trainer' });
-              router.dismissTo('/workout');
+              router.dismissTo('/');
             }}
           />
         </Row>

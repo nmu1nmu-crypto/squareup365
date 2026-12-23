@@ -4,14 +4,18 @@ import { AppleButton } from '@/components/apple-button';
 import { Button, Card, Columns, IconButton, Row, Screen, T } from '@/components/ui';
 import { appleSignIn } from '@/lib/account';
 import { askCoach, coachAvailable, coachNotes, refreshPlan, type ChatMessage } from '@/lib/coach';
+import { dayNames, nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { useTheme } from '@/lib/theme';
+import { daysOf, weekRoutines } from '@/lib/week';
 
 export default function Coach() {
   const t = useTheme();
   const workouts = useStore((s) => s.workouts);
-  const plan = useStore((s) => s.plan)!;
+  const profile = useStore((s) => s.profile)!;
+  const routines = useStore((s) => s.routines);
+  const week = weekRoutines(profile, routines);
   const consent = useStore((s) => s.coachConsent);
   const signedIn = useStore((s) => s.signedIn);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -52,12 +56,12 @@ export default function Coach() {
             {coachNotes(workouts).map((n) => <T key={n}>{n}</T>)}
           </Card>
           <Card>
-            <T v="heading" header>This plan</T>
-            <T v="small" tone="muted">{plan.source === 'coach' ? 'Written by AI and checked against your equipment.' : 'Built from your goal, days and equipment.'}</T>
-            {plan.sessions.map((s) => (
-              <Row key={s.title}>
-                <T v="strong">{s.title}</T>
-                <T v="small" tone="muted">{s.items.length} exercises</T>
+            <T v="heading" header>My week</T>
+            {!week.length && <T v="small" tone="muted">No days planned yet.</T>}
+            {week.map((r) => (
+              <Row key={r.id}>
+                <T v="strong" style={{ flex: 1 }}>{nameOf(r)}</T>
+                <T v="small" tone="muted">{dayNames(daysOf(profile, r.id))}</T>
               </Row>
             ))}
             {ready && (
@@ -66,7 +70,7 @@ export default function Coach() {
                 icon="spark"
                 label={busy === 'plan' ? 'Writing your week…' : 'Write me a new week'}
                 disabled={busy !== null}
-                onPress={() => run('plan', async () => setStatus((await refreshPlan()) ? 'Your new week is ready.' : 'That plan didn’t pass our checks, so I kept your current one.'))}
+                onPress={() => run('plan', async () => setStatus((await refreshPlan()) ? 'Your new week is ready in Routines. Anything you had changed is still in your list.' : 'That plan didn’t pass our checks, so I kept your current week.'))}
               />
             )}
           </Card>

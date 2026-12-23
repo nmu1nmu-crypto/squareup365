@@ -5,6 +5,7 @@ import { TrendChart } from '@/components/charts';
 import { Demo, MuscleMap, TempoGuide } from '@/components/demo';
 import { BackCareNote } from '@/components/back-care';
 import { Button, Card, Chip, Columns, Row, Screen, Segmented, T } from '@/components/ui';
+import { AddToRoutineSheet } from '@/components/week-sheets';
 import { BODY_PART_LABEL, EXERCISES, getExercise } from '@/data/exercises';
 import { amount, loadLabel, shortDate, weight } from '@/lib/format';
 import { exerciseTrend } from '@/lib/progress';
@@ -19,6 +20,7 @@ export default function ExerciseScreen() {
   const workouts = useStore((s) => s.workouts);
   const active = useStore((s) => s.active);
   const entitlement = useEntitlement();
+  const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<'muscles' | 'cues'>('muscles');
 
   if (!exercise) return <Redirect href="/exercises" />;
@@ -75,11 +77,13 @@ export default function ExerciseScreen() {
             </View>
             <T v="small" tone="muted">{next.reason}</T>
             {active && !active.exercises.some((e) => e.exerciseId === exercise.id) && (
-              <Button kind="quiet" icon="plus" label="Add to current workout" onPress={() => { useStore.getState().addExercise(exercise.id); router.dismissTo('/workout'); }} />
+              <Button kind="quiet" icon="plus" label="Add to current workout" onPress={() => { useStore.getState().addExercise(exercise.id); router.dismissTo('/'); }} />
             )}
+            <Button kind="quiet" icon="list" label="Add to a routine" onPress={() => setAdding(true)} />
           </Card>
         </>
       </Columns>
+      <AddToRoutineSheet exerciseId={exercise.id} open={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }

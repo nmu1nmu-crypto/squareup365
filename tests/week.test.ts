@@ -1,0 +1,200 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { READY_ROUTINES } from '@/data/routines';
+import { changeItem, copyAt, copyOf } from '@/lib/routine';
+import { useStore } from '@/lib/store';
+import { buildPlan } from '@/lib/training';
+import type { PlanItem, Profile, Routine, Workout } from '@/lib/types';
+import { dateKey, daysOf, mergeWeekly, nextPlanned, planFor, progressOf, settle, thisWeek, weekRoutines } from '@/lib/week';
+
+const profile: Profile = { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 10 };
+const at = (date: string) => new Date(`${date}T10:00:00`).getTime();
+// A Wednesday.
+const NOW = at('2026-12-23');
+const [MON, WED, THU, FRI, NEXT_WED] = ['2026-12-21', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-30'].map(at);
+const store = () => useStore.getState();
+const weekly = () => ({ profile: store().profile!, routines: store().routines });
+const on = (day: number) => planFor(day, weekly());
+const ids = (items: PlanItem[]) => items.map((i) => i.exerciseId);
+const did = (day: number, routineId?: string): Workout => ({ id: `w${day}`, title: 'X', place: 'gym', startedAt: day - 1, finishedAt: day, updatedAt: day, routineId, exercises: [] });
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+  store().reset();
+  store().completeOnboarding(profile);
+});
+afterEach(() => jest.useRealTimers());
+
+test('the suggested week is made of real routines on the days you train', () => {
+  expect(store().routines.map((r) => r.title)).toEqual(['Full body A', 'Full body B', 'Full body C']);
+  expect(store().profile!.week!.days.map((d) => !!d)).toEqual([true, false, true, false, true, false, false]);
+  expect(on(WED).routine).toMatchObject({ title: 'Full body B', from: 'setup' });
+  expect(on(THU).routine).toBeNull();
+  expect(nextPlanned(WED, weekly())!.routine!.title).toBe('Full body C');
+  expect(nextPlanned(FRI, weekly())!.weekday).toBe(0);
+});
+
+test('changing place, goal or experience never touches the week', () => {
+  const before = store().profile!.week;
+  const routines = store().routines;
+  store().updateProfile({ place: 'home' });
+  store().updateProfile({ goal: 'strength', experience: 'new' });
+  expect(store().profile!.week).toBe(before);
+  expect(store().routines).toBe(routines);
+});
+
+test('a change can be for one day or for every week', () => {
+  const [a, b] = store().routines;
+  store().changeDay(WED, a.id, false);
+  expect(on(WED).routine!.id).toBe(a.id);
+  expect(on(NEXT_WED).routine!.id).toBe(b.id);
+  store().changeDay(WED, null, true);
+  expect(on(WED).routine).toBeNull();
+  expect(on(NEXT_WED).routine).toBeNull();
+  expect(store().profile!).toMatchObject({ weekdays: [0, 4], daysPerWeek: 2 });
+  // Choosing the usual routine again leaves nothing behind.
+  store().changeDay(FRI, a.id, false);
+  store().changeDay(FRI, store().profile!.week!.days[4], false);
+  expect(store().profile!.week!.once).toEqual({});
+});
+
+test('exercises can be added for today only, or to the routine', () => {
+  const b = on(WED).routine!;
+  const extra = { exerciseId: 'hammer-curl', sets: 2, reps: 12 };
+  store().editDay(WED, false, (items) => [...items, extra]);
+  expect(on(WED).items).toHaveLength(b.items.length + 1);
+  expect(on(NEXT_WED).items).toEqual(b.items);
+  // A change for every time also shows today, next to today's own change.
+  store().editDay(WED, true, (items) => changeItem(items, b.items[0].exerciseId, 0, null));
+  expect(ids(on(WED).items)).toEqual([...ids(b.items).slice(1), 'hammer-curl']);
+  expect(on(NEXT_WED).items).toEqual(b.items.slice(1));
+});
+
+test('the same exercise listed twice is changed one at a time', () => {
+  const items = ['a', 'b', 'a'].map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
+  expect(copyAt(items, 2)).toBe(1);
+  expect(changeItem(items, 'a', 1, { sets: 5 }).map((i) => i.sets)).toEqual([3, 3, 5]);
+  expect(ids(changeItem(items, 'a', 1, null))).toEqual(['a', 'b']);
+});
+
+test('doing another day’s workout swaps the two, and a missed one is just moved', () => {
+  const [a, b, c] = store().routines;
+  store().editDay(FRI, false, (items) => items.slice(0, 2));
+  store().moveDay(FRI, WED);
+  expect(on(WED)).toMatchObject({ routine: { id: c.id }, items: c.items.slice(0, 2) });
+  expect(on(FRI)).toMatchObject({ routine: { id: b.id }, items: b.items });
+  store().moveDay(MON, THU);
+  expect(on(THU).routine!.id).toBe(a.id);
+  expect(on(MON).routine).toBeNull();
+  expect(on(at('2026-12-28')).routine!.id).toBe(a.id);
+});
+
+test('the week counts planned days that were trained', () => {
+  const [a] = store().routines;
+  const week = thisWeek(weekly(), [did(MON), did(THU)], NOW);
+  expect(progressOf(week)).toEqual({ done: 1, planned: 3 });
+  expect(week.map((d) => !!d.workout)).toEqual([true, false, false, true, false, false, false]);
+  // The planned workout is shown when there were two that day.
+  expect(thisWeek(weekly(), [did(MON + 5, 'other'), did(MON, a.id)], NOW)[0].workout!.routineId).toBe(a.id);
+});
+
+test('days can be set from a routine, and deleting it frees them', () => {
+  const id = store().createRoutine(copyOf(READY_ROUTINES[0]));
+  store().setRoutineDays(id, [0, 5]);
+  expect(daysOf(store().profile!, id)).toEqual([0, 5]);
+  store().setRoutineDays(id, [5]);
+  expect(store().profile!.week!.days[0]).toBeNull();
+  store().changeDay(THU, id, false);
+  store().deleteRoutine(id);
+  expect(store().profile!.week!.days[5]).toBeNull();
+  expect(on(THU).once).toBe(false);
+});
+
+test('a new suggested week replaces the last one but keeps what you made or changed', () => {
+  const [a] = store().routines;
+  const mine = store().createRoutine({ title: 'Mine', items: a.items });
+  jest.setSystemTime(NOW + 1000);
+  store().updateRoutine(a.id, { title: 'My Monday' });
+  store().planWeek(buildPlan({ ...profile, daysPerWeek: 2 }).sessions, [1, 3], 'gympal');
+  const kept = store().routines.filter((r) => !r.deletedAt);
+  expect(kept.map((r) => r.title).sort()).toEqual(['Full body A', 'Full body B', 'Mine', 'My Monday']);
+  expect(kept.some((r) => r.id === mine)).toBe(true);
+  expect(weekRoutines(store().profile!, store().routines).every((r) => r.from === 'gympal')).toBe(true);
+  expect(store().profile!).toMatchObject({ weekdays: [1, 3], daysPerWeek: 2 });
+});
+
+test('suggested routines follow your usual rest until you change them', () => {
+  const [a, b] = store().routines;
+  jest.setSystemTime(NOW + 1000);
+  store().updateRoutine(a.id, { title: 'Mine' });
+  store().updateProfile({ restSeconds: 60 });
+  expect(store().routines.find((r) => r.id === a.id)!.restSeconds).toBe(90);
+  expect(store().routines.find((r) => r.id === b.id)!).toMatchObject({ restSeconds: 60, madeAt: NOW + 1000 });
+});
+
+test('old one-day changes are cleared', () => {
+  store().changeDay(WED, null, false);
+  jest.setSystemTime(NEXT_WED);
+  store().changeDay(NEXT_WED, null, false);
+  expect(Object.keys(store().profile!.week!.once!)).toEqual([dateKey(NEXT_WED)]);
+});
+
+describe('people coming from an earlier version', () => {
+  const plan = buildPlan({ goal: 'muscle', place: 'gym', daysPerWeek: 3 }, 1);
+  const open = async (state: object) => {
+    await AsyncStorage.setItem('squareup365', JSON.stringify({ state, version: 2 }));
+    await useStore.persist.rehydrate();
+  };
+  const own: Routine = { id: 'mine', title: 'Mine', items: plan.sessions[0].items, restSeconds: 90, updatedAt: 1 };
+  // The app has saved a week already in the tests above, so start from a profile without one.
+  beforeEach(() => store().reset());
+
+  test('their plan becomes routines on the same days, and their own routines stay', async () => {
+    const sessions = [{ ...plan.sessions[0], title: 'From the AI' }, ...plan.sessions.slice(1)];
+    await open({ profile: { ...profile, weekdays: [1, 3, 5] }, plan: { ...plan, source: 'coach', sessions }, routines: [own], workouts: [did(MON)] });
+    expect(store().hydrated).toBe(true);
+    expect(weekRoutines(store().profile!, store().routines).map((r) => [r.title, r.from])).toEqual([['From the AI', 'gympal'], ['Full body B', 'gympal'], ['Full body C', 'gympal']]);
+    expect(store().profile!.weekdays).toEqual([1, 3, 5]);
+    expect(store().routines.find((r) => r.id === 'mine')).toEqual(own);
+    expect(store().workouts).toHaveLength(1);
+    // Opening it again changes nothing.
+    const before = JSON.stringify(store().routines);
+    await useStore.persist.rehydrate();
+    expect(JSON.stringify(store().routines)).toBe(before);
+    expect(await AsyncStorage.getItem('squareup365')).not.toContain('"sessions"');
+  });
+
+  test('people who make their own workouts start with an empty week', async () => {
+    await open({ profile: { ...profile, own: true }, plan, routines: [own], workouts: [] });
+    expect(store().routines).toEqual([own]);
+    expect(nextPlanned(NOW, weekly())).toBeNull();
+  });
+});
+
+describe('two devices', () => {
+  const old = { profile, routines: [] };
+  const mine = settle(old, null, 100);
+  const theirs = settle(old, null, 200);
+
+  test('settle on one week when both made theirs from the same plan', () => {
+    const merged = mergeWeekly(mine, theirs.profile, [...mine.routines, ...theirs.routines], false, 300);
+    expect(merged.profile).toEqual(theirs.profile);
+    expect(merged.routines.filter((r) => !r.deletedAt).map((r) => r.id)).toEqual(theirs.routines.map((r) => r.id));
+  });
+  test('a newer edit from a version without weeks keeps this week', () => {
+    const merged = mergeWeekly(mine, { ...profile, theme: 'ice', updatedAt: 500 }, mine.routines, false);
+    expect(merged.profile).toMatchObject({ theme: 'ice', updatedAt: 501, week: mine.profile.week });
+    expect(merged.routines).toBe(mine.routines);
+  });
+  test('a new device takes the backed up week over the one just made', () => {
+    const merged = mergeWeekly({ ...mine, profile: { ...mine.profile, updatedAt: 9999 } }, theirs.profile, [...mine.routines, ...theirs.routines], true);
+    expect(merged.profile!.week).toEqual(theirs.profile.week);
+  });
+  test('an old backup without a week gets one', () => {
+    const merged = mergeWeekly(null, profile, [], true);
+    expect(weekRoutines(merged.profile!, merged.routines)).toHaveLength(3);
+  });
+  test('our own newer edit wins', () => {
+    const edited = { ...mine, profile: { ...mine.profile, updatedAt: 9999 } };
+    expect(mergeWeekly(edited, theirs.profile, mine.routines, false).profile).toBe(edited.profile);
+  });
+});

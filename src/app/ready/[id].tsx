@@ -7,6 +7,7 @@ import { BODY_PART_LABEL, BODY_PARTS, getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { kitLabel } from '@/data/equipment';
 import { dose } from '@/lib/format';
+import { copyOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
@@ -17,8 +18,9 @@ export default function ReadyRoutineScreen() {
   const profile = useStore((s) => s.profile)!;
   const active = useStore((s) => s.active);
   const { start, createRoutine } = useStore.getState();
+  const mine = useStore((s) => s.routines.find((x) => x.readyId === id && !x.deletedAt));
   const r = READY_ROUTINES.find((x) => x.id === id);
-  if (!r) return <Redirect href="/workout" />;
+  if (!r) return <Redirect href="/routines" />;
 
   const exercises = r.items.map((i) => ({ ...i, ex: getExercise(i.exerciseId)! }));
   const levels = partLevels(r.items);
@@ -31,8 +33,8 @@ export default function ReadyRoutineScreen() {
     <Screen
       footer={
         <Row>
-          <Button kind="quiet" icon="plus" label="Add to mine" style={{ flex: 1 }} onPress={() => router.replace({ pathname: '/routine/[id]', params: { id: createRoutine({ title: r.title, items: r.items, restSeconds: r.restSeconds }) } })} />
-          <Button icon="play" label={active ? 'Workout in progress' : 'Start'} disabled={!!active} style={{ flex: 1 }} onPress={() => { start({ ...r, routineId: r.id }); router.dismissTo('/workout'); }} />
+          <Button kind="quiet" icon={mine ? 'edit' : 'plus'} label={mine ? 'Open mine' : 'Add to mine'} style={{ flex: 1 }} onPress={() => router.replace({ pathname: '/routine/[id]', params: { id: mine?.id ?? createRoutine(copyOf(r)) } })} />
+          <Button icon="play" label={active ? 'Workout in progress' : 'Start'} disabled={!!active} style={{ flex: 1 }} onPress={() => { start({ ...r, routineId: r.id }); router.dismissTo('/'); }} />
         </Row>
       }>
       <Stack.Screen options={{ title: r.title }} />

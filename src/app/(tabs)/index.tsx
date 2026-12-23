@@ -1,162 +1,211 @@
 import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
-import { DashRing, Numbers } from '@/components/charts';
+import { Poster } from '@/components/demo';
 import { Icon } from '@/components/icon';
-import { Button, Card, Columns, IconButton, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
+import { LiveWorkout } from '@/components/live-workout';
+import { Button, Card, Columns, IconButton, LinkRow, Screen, T } from '@/components/ui';
+import { ChangeDaySheet, DayItemSheet } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
-import { coachNotes } from '@/lib/coach';
-import { dose, loadLabel, longDate, plural, shortDate, volumeShort } from '@/lib/format';
+import { dose, loadLabel, longDate, plural, shortDate } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
-import { PLACES } from '@/lib/options';
-import { addWeeks, weekDays, weekSummary } from '@/lib/progress';
-import { goalsOf, weekdaysOf } from '@/lib/setup';
+import { WEEKDAYS } from '@/lib/options';
+import { minutesOf } from '@/lib/progress';
+import { copyAt, infoOf, nameOf } from '@/lib/routine';
+import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
-import { daysTrainedInYear, estimateMinutes, nextRoutine, nextSession, suggest, weekStart, weekStreak, type Session } from '@/lib/training';
+import { nextRoutine, suggest } from '@/lib/training';
+import type { PlanItem, Routine } from '@/lib/types';
+import { nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
 
-export default function Today() {
-  const t = useTheme();
+/** What to do today. While a workout is going, it is the workout. */
+export default function TodayTab() {
+  const active = useStore((s) => s.active);
+  return active ? <LiveWorkout key={active.id} workout={active} /> : <Today />;
+}
+
+function Today() {
   const now = useNow(60_000);
   const profile = useStore((s) => s.profile)!;
-  const plan = useStore((s) => s.plan)!;
-  const workouts = useStore((s) => s.workouts);
-  const active = useStore((s) => s.active);
-  const { start, updateProfile } = useStore.getState();
-  const recovery = useReadiness();
-
   const routines = useStore((s) => s.routines);
-  const planned = nextSession(plan, workouts);
-  // People who make their own workouts see those first, once there is one with exercises in it.
-  const routine = profile.own ? nextRoutine(routines, workouts) : null;
-  const session: Session = routine ? { title: routine.title.trim() || 'My routine', items: routine.items, routineId: routine.id, restSeconds: routine.restSeconds } : planned.session;
-  const days = daysTrainedInYear(workouts, now);
-  const streak = weekStreak(workouts, now);
-  const items = session.items.map((i) => ({ ...i, exercise: getExercise(i.exerciseId)! }));
-  const thisWeek = weekSummary(workouts, now);
-  // For the first half of the week, last week's summary is the interesting one.
-  const early = (new Date(now).getDay() + 6) % 7 < 3;
-  const lastWeek = weekSummary(workouts, addWeeks(weekStart(now).getTime(), -1));
-  const recap = early && lastWeek.count > 0 ? { s: lastWeek, ago: 1 } : thisWeek.count > 0 ? { s: thisWeek, ago: 0 } : null;
-  const goal = goalsOf(profile).week;
-  const { width, two, wide } = useLayout();
-  // Two narrow columns, as on an open foldable, have no room for words beside the figures.
-  const stacked = two && !wide;
-  const title = active ? active.title.trim() || 'Workout' : session.title;
-  const shownItems = active ? active.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps })) : session.items;
-  const numbers: [string, string][] = [['Sets', `${thisWeek.sets}`], ['Reps', `${thisWeek.reps}`], ['Volume', volumeShort(thisWeek.volume, profile.unit)], ['Time', `${thisWeek.minutes} min`]];
+  const workouts = useStore((s) => s.workouts);
+  const { start, moveDay } = useStore.getState();
+  const recovery = useReadiness();
+  const { two } = useLayout();
+  // The day being looked at. Null follows today, so the page is right again after midnight.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [changing, setChanging] = useState(false);
+  const [editing, setEditing] = useState<{ item: PlanItem; copy: number } | null>(null);
+
+  const week = thisWeek({ profile, routines }, workouts, now);
+  const today = week.find((d) => d.today)!;
+  const day = week.find((d) => d.at === picked) ?? today;
+  const { done, planned } = progressOf(week);
+  const next = nextPlanned(now, { profile, routines });
+  // Nobody has to plan a week: with no days set, the routine left longest is offered instead.
+  const unplanned = !next && !today.routine;
+  const offer = unplanned && day.today && !day.workout ? nextRoutine(routines, workouts) : null;
+  const sessionOf = (r: Routine, items: PlanItem[]) => ({ title: nameOf(r), items, restSeconds: r.restSeconds, routineId: r.id });
+  const upNext = next && `Next, ${nameOf(next.routine!)} on ${WEEKDAYS[next.weekday]}`;
+
+  const change = <Button kind="quiet" icon="swap" label="Change routine" onPress={() => setChanging(true)} style={styles.half} />;
+  let card: ReactNode;
+  let list: PlanItem[] = [];
+  if (day.workout) {
+    const w = day.workout;
+    const sets = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+    card = (
+      <DayCard kicker={day.today ? 'Done today' : 'Done'} title={w.title.trim() || 'Workout'} detail={`${plural(sets, 'set')}, ${Math.round(minutesOf(w))} min`} items={w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }))}>
+        <Button icon="check" label="See your workout" onPress={() => router.push({ pathname: '/history/[id]', params: { id: w.id } })} style={styles.main} />
+        {day.today && <Button kind="quiet" label="Do another workout" onPress={() => router.navigate('/routines')} style={styles.round} />}
+      </DayCard>
+    );
+  } else if (day.routine) {
+    const r = day.routine;
+    const replaces = today.routine && !today.workout ? ` instead of ${nameOf(today.routine)}` : '';
+    list = day.items;
+    card = (
+      <DayCard kicker={day.today ? 'Today' : day.past ? `${WEEKDAYS[day.weekday]}, not done` : WEEKDAYS[day.weekday]} title={nameOf(r)} detail={infoOf(day.items, r.restSeconds)} items={day.items}>
+        {day.today ? (
+          <Button icon="play" label="Start workout" disabled={!day.items.length} onPress={() => start(sessionOf(r, day.items))} style={styles.main} />
+        ) : (
+          !today.workout && <Button icon="today" label={`Do it today${replaces}`} onPress={() => { moveDay(day.at, today.at); setPicked(null); }} style={styles.main} />
+        )}
+        {!day.past && (
+          <View style={styles.pair}>
+            {change}
+            <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => router.push({ pathname: '/add-exercise', params: { day: String(day.at) } })} style={styles.half} />
+          </View>
+        )}
+      </DayCard>
+    );
+  } else if (offer) {
+    list = offer.items;
+    card = (
+      <DayCard kicker="From my routines" title={nameOf(offer)} detail={infoOf(offer.items, offer.restSeconds)} items={offer.items}>
+        <Button icon="play" label="Start workout" onPress={() => start(sessionOf(offer, offer.items))} style={styles.main} />
+        {change}
+      </DayCard>
+    );
+  } else {
+    card = (
+      <Card style={{ backgroundColor: '#000', borderRadius: 26 }}>
+        <View style={{ gap: 4 }}>
+          <T v="title" header>{unplanned ? 'Nothing planned yet' : day.past ? 'No workout' : 'Rest day'}</T>
+          <T>{unplanned ? 'Choose a routine for today, or plan your whole week.' : day.past ? `You had nothing planned on ${WEEKDAYS[day.weekday]}.` : day.today && upNext ? `${upNext}.` : 'Nothing planned.'}</T>
+        </View>
+        {!day.past && <Button icon="plus" label={day.today ? 'Choose a routine for today' : 'Choose a routine for this day'} onPress={() => setChanging(true)} style={styles.round} kind={unplanned ? 'primary' : 'quiet'} />}
+        {unplanned && <Button kind="quiet" icon="today" label="Plan my week" onPress={() => router.push('/plan')} style={styles.round} />}
+        {day.today && next && week.some((d) => d.at === next.at) && <Button kind="quiet" icon="play" label={`Do ${WEEKDAYS[next.weekday]}’s workout early`} onPress={() => moveDay(next.at, today.at)} style={styles.round} />}
+        {day.today && <LinkRow icon="figure" title="Stretch & mobility" detail="A gentle one for a day off" onPress={() => router.push('/stretch')} />}
+      </Card>
+    );
+  }
+
+  const myWeek = (
+    <Card style={{ paddingVertical: 6 }}>
+      <LinkRow icon="list" title={planned ? `My week: ${done} of ${planned} done` : 'My week'} detail={upNext ?? 'Give your routines days and they show up here'} onPress={() => router.navigate('/routines')} />
+    </Card>
+  );
 
   return (
     <Screen tab>
-      <Row>
-        <View style={{ flex: 1 }}>
-          <T v="small" tone="muted">{longDate(now)}</T>
-          <T v="title" header>Ready to square up?</T>
-          {!profile.hideQuotes && <T v="small">{quoteFor(now)}</T>}
-        </View>
-      </Row>
+      <View>
+        <T v="small" tone="muted">{longDate(day.at)}</T>
+        <T v="title" header>{day.today ? 'Ready to square up?' : WEEKDAYS[day.weekday]}</T>
+        {!profile.hideQuotes && day.today && <T v="small">{quoteFor(now)}</T>}
+      </View>
+      <WeekStrip week={week} open={day.at} onPick={(d) => setPicked(d.today ? null : d.at)} />
       <Columns>
         <>
-          <Week days={weekDays(workouts, now)} planned={(!profile.own && weekdaysOf(profile)) || []} />
-          <Card style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-around', gap: 18 }}>
-            <View accessible accessibilityLabel={`${thisWeek.count} of ${goal} workouts this week`}>
-              <DashRing size={132} fraction={thisWeek.count / goal} dashes={18} stroke={7} round color={t.accent} track={t.raised}>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                  <T v="hero" style={{ fontSize: 38, lineHeight: 42 }}>{thisWeek.count}</T>
-                  <T v="number" tone="muted">/{goal}</T>
-                </View>
-                <T v="label" tone="body">this week</T>
-              </DashRing>
-            </View>
-            <Numbers when=" this week" items={numbers} />
-          </Card>
-          <Card style={{ padding: 0, paddingBottom: 14, gap: 4, overflow: 'hidden', backgroundColor: '#000' }}>
-            <View style={{ flexDirection: stacked ? 'column' : 'row' }}>
-              <View style={[!stacked && { flex: 1, paddingBottom: 14 }, { paddingTop: 18, paddingLeft: 18, gap: 10, justifyContent: 'space-between' }]}>
-                <View>
-                  <T v="small" tone="soft">{active ? 'In progress' : 'Up next'}</T>
-                  <T v="title" header>{title}</T>
-                </View>
-                <T v="small">{active ? plural(shownItems.length, 'exercise') : `${plural(items.length, 'exercise')}${stacked ? ', ' : '\n'}${estimateMinutes(session.items)} min`}</T>
-              </View>
-              <View style={{ marginTop: 8 }}><BodyMap levels={partLevels(shownItems)} height={width < 380 ? 190 : 224} /></View>
-            </View>
-            <Button icon="play" label={active ? 'Continue workout' : 'Start workout'} onPress={() => { start(session); router.navigate('/workout'); }} style={{ marginHorizontal: 14, borderRadius: 26 }} />
-          </Card>
-          <Segmented label="Where you’re training" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
-          <Card style={{ paddingBottom: 6 }}>
-            <Row style={{ alignItems: 'flex-end' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                <T v="hero" tone="accent">{days}</T>
-                <T v="small" tone="muted">/ 365 days</T>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <T v="small" tone="muted">Streak</T>
-                <T v="number">{plural(streak, 'week')}</T>
-              </View>
-            </Row>
-            <LinkRow icon="trophy" title="Goals and awards" onPress={() => router.push('/goals')} />
-          </Card>
+          {card}
+          {two && myWeek}
         </>
         <>
-          <Card>
-            <Row>
-              <T v="heading" header>{active ? 'Next session' : 'In this session'}</T>
-              <T v="small" tone="muted">{routine ? 'Your routine' : `${planned.index + 1} of ${plan.sessions.length}`}</T>
-            </Row>
-            {items.map((i) => {
-              const s = suggest(i.exercise, i.reps, workouts, profile);
-              return (
-                <Row key={i.exerciseId} style={[styles.line, { borderColor: t.line }]}>
-                  <View style={{ flex: 1 }}>
-                    <T v="strong">{i.exercise.name}</T>
-                    <T v="small" tone="muted">{dose(i.exercise, i.sets, s.reps)} · {loadLabel(i.exercise, s.kg, profile.unit)}</T>
-                  </View>
-                  <IconButton icon="chevron" label={`${i.exercise.name} details`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: i.exerciseId } })} />
-                </Row>
-              );
-            })}
-          </Card>
-          {recap && (
-            <Card style={{ paddingVertical: 6 }}>
-              <LinkRow icon="stats" title={recap.ago ? 'Last week’s summary' : 'Your week so far'} detail={`${plural(recap.s.count, 'workout')}, ${plural(recap.s.sets, 'set')}${recap.s.bests.length ? `, ${plural(recap.s.bests.length, 'new best')}` : ''}`} onPress={() => router.push({ pathname: '/week', params: { ago: String(recap.ago) } })} />
+          {list.length > 0 && (
+            <Card style={{ paddingVertical: 4, gap: 0 }}>
+              {list.map((item, i) => (
+                <ItemRow key={`${item.exerciseId}-${i}`} item={item} first={i === 0} onMore={day.routine && !day.past ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} />
+              ))}
             </Card>
           )}
-          <Card tinted>
-            <T v="strong" tone="soft">{TRAINER_NAME}</T>
-            {recovery?.easy && <T v="small">An easier session might suit you today. {recovery.facts.join(' ')}</T>}
-            {coachNotes(workouts, now).map((n) => <T key={n} v="small">{n}</T>)}
-            <Button kind="quiet" icon="spark" label={recovery?.easy ? 'Build an easier session' : 'Build a different session'} onPress={() => router.push('/trainer')} />
-          </Card>
+          {!two && myWeek}
+          {day.today && !day.workout && (
+            <Card style={{ paddingVertical: 6 }}>
+              <LinkRow icon="spark" title={recovery?.easy ? 'An easier session might suit you' : 'Not feeling it today?'} detail={recovery?.easy ? recovery.facts.join(' ') : `${TRAINER_NAME} can build an easier session`} onPress={() => router.push('/trainer')} />
+            </Card>
+          )}
         </>
       </Columns>
+      <ChangeDaySheet day={changing ? day : null} onClose={() => setChanging(false)} />
+      <DayItemSheet key={day.at} day={day} item={editing?.item ?? null} copy={editing?.copy ?? 0} onClose={() => setEditing(null)} />
     </Screen>
   );
 }
 
-/** This week at a glance. A day you trained opens that workout. */
-function Week({ days, planned }: { days: ReturnType<typeof weekDays>; planned: number[] }) {
+/** The day's workout, with what it trains. */
+function DayCard({ kicker, title, detail, items, children }: { kicker: string; title: string; detail: string; items: PlanItem[]; children: ReactNode }) {
+  const { width, two, wide } = useLayout();
+  // Two narrow columns, as on an open foldable, have no room for words beside the figures.
+  const stacked = two && !wide;
+  return (
+    <Card style={styles.card}>
+      <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: stacked ? 'stretch' : 'center', gap: 8 }}>
+        <View style={[!stacked && { flex: 1 }, { gap: 4 }]}>
+          <T v="strong" tone="accent" style={{ fontSize: 13 }}>{kicker}</T>
+          <T v="title" header style={width < 380 && { fontSize: 26, lineHeight: 31 }}>{title}</T>
+          <T v="small">{detail}</T>
+        </View>
+        {items.length > 0 && <BodyMap levels={partLevels(items)} height={width < 380 ? 130 : 152} />}
+      </View>
+      {children}
+    </Card>
+  );
+}
+
+function ItemRow({ item, first, onMore }: { item: PlanItem; first: boolean; onMore?: () => void }) {
+  const t = useTheme();
+  const profile = useStore((s) => s.profile)!;
+  const workouts = useStore((s) => s.workouts);
+  const { two, wide } = useLayout();
+  const ex = getExercise(item.exerciseId);
+  if (!ex) return null;
+  const s = suggest(ex, item.reps, workouts, profile);
+  return (
+    <View style={[styles.item, { borderColor: t.line, borderTopWidth: first ? 0 : 1 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${ex.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
+        <View style={[styles.thumb, two && !wide && { width: 52, height: 44 }]}><Poster exercise={ex} compact /></View>
+        <View style={{ flex: 1 }}>
+          <T v="strong">{ex.name}</T>
+          <T v="small" tone="muted">{dose(ex, item.sets, s.reps)}, {loadLabel(ex, s.kg, profile.unit)}</T>
+          {!fits(ex, profile) && <T v="small" tone="soft">Needs equipment you don’t have here</T>}
+        </View>
+      </Pressable>
+      {onMore && <IconButton icon="more" label={`Change ${ex.name}`} onPress={onMore} />}
+    </View>
+  );
+}
+
+/** Monday to Sunday. Tap a day to see it. */
+function WeekStrip({ week, open, onPick }: { week: WeekDay[]; open: number; onPick: (d: WeekDay) => void }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 6 }}>
-      {days.map((d, i) => {
-        const due = planned.includes(i);
-        const done = d.workoutId !== null;
+      {week.map((d) => {
+        const done = d.workout !== null;
+        const on = d.at === open;
+        const state = done ? `trained, ${d.workout!.title}` : d.routine ? nameOf(d.routine) : 'rest';
         return (
-          <Pressable
-            key={d.at}
-            accessibilityRole={done ? 'button' : 'text'}
-            accessibilityLabel={`${shortDate(d.at)}${d.today ? ', today' : ''}${done ? ', trained. Open workout' : due ? ', training day' : ''}`}
-            disabled={!done}
-            onPress={() => router.push({ pathname: '/history/[id]', params: { id: d.workoutId! } })}
-            style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+          <Pressable key={d.at} accessibilityRole="button" accessibilityLabel={`${shortDate(d.at)}${d.today ? ', today' : ''}, ${state}`} accessibilityState={{ selected: on }} aria-selected={on} onPress={() => onPick(d)} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
             <T v="label" tone={d.today ? 'text' : 'muted'}>{shortDate(d.at)[0]}</T>
-            <View style={[styles.day, { backgroundColor: done ? t.accent : 'rgba(255,255,255,0.05)', borderColor: d.today ? (done ? t.text : t.accent) : 'transparent' }]}>
-              <T v="number" tone={done ? 'onAccent' : d.today ? 'text' : 'muted'} style={{ fontSize: 17, lineHeight: 20 }}>{new Date(d.at).getDate()}</T>
-              {done ? <Icon name="check" size={14} color={t.onAccent} /> : due && <View style={{ width: 6, height: 6, borderRadius: 2, marginVertical: 4, backgroundColor: t.accent }} />}
+            <View style={[styles.day, { backgroundColor: done ? t.accent : 'rgba(255,255,255,0.05)', borderColor: on ? (done ? t.text : t.ink) : 'transparent' }]}>
+              <T v="number" tone={done ? 'onAccent' : on || d.today ? 'text' : 'muted'} style={{ fontSize: 17, lineHeight: 20 }}>{new Date(d.at).getDate()}</T>
+              {done ? <Icon name="check" size={14} color={t.onAccent} /> : d.routine && <View style={{ width: 6, height: 6, borderRadius: 2, marginVertical: 4, backgroundColor: d.past ? t.muted : t.ink }} />}
             </View>
           </Pressable>
         );
@@ -167,5 +216,12 @@ function Week({ days, planned }: { days: ReturnType<typeof weekDays>; planned: n
 
 const styles = StyleSheet.create({
   day: { width: '100%', maxWidth: 52, height: 52, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  line: { borderTopWidth: 1, paddingTop: 12 },
+  card: { backgroundColor: '#000', borderRadius: 26, padding: 16, gap: 10 },
+  main: { borderRadius: 26 },
+  round: { borderRadius: 24, minHeight: 48 },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  half: { flexGrow: 1, flexBasis: 'auto', minHeight: 46, borderRadius: 23, paddingHorizontal: 10 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9 },
+  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  thumb: { width: 74, height: 50, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },
 });

@@ -2,7 +2,7 @@ import { EQUIPMENT_GROUPS } from '@/data/equipment';
 import { EQUIPMENT_PICTURE } from '@/data/equipment-pictures';
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { bestAddition, fits, PRESETS, SPREAD, SUGGESTED, weekdaysOf } from '@/lib/setup';
-import { buildPlan, nextRoutine, planKey } from '@/lib/training';
+import { buildPlan, nextRoutine } from '@/lib/training';
 import type { Experience, Goal, Routine, Workout } from '@/lib/types';
 
 const minutes = (items: { sets: number }[]) => items.reduce((t, i) => t + i.sets * 130 + 60, 0) / 60;
@@ -35,12 +35,6 @@ test('a suggested week fits the time and the equipment, whatever people answer',
               }
             }
           }
-});
-
-test('choosing a time changes the plan, and plans from before it keep their key', () => {
-  const p = { goal: 'muscle', daysPerWeek: 3, place: 'gym' } as const;
-  expect(planKey(p)).toBe('muscle/3/gym');
-  expect(planKey({ ...p, minutes: 30 })).not.toBe(planKey(p));
 });
 
 test('suggested days line up with the week, and stop applying when the number of days changes', () => {

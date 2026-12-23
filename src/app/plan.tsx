@@ -10,13 +10,12 @@ import { GOALS, PLACES, WEEKDAYS } from '@/lib/options';
 import { SPREAD, weekdaysOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
-import { buildPlan, estimateMinutes, planKey } from '@/lib/training';
+import { buildPlan, estimateMinutes } from '@/lib/training';
 
 /** Tries out a different week before you commit to it. */
 export default function PlanScreen() {
   const profile = useStore((s) => s.profile)!;
-  const current = useStore((s) => s.plan);
-  const { createRoutine, setPlan, updateProfile } = useStore.getState();
+  const { planWeek, updateProfile } = useStore.getState();
   const [goal, setGoal] = useState(profile.goal);
   const [weekdays, setWeekdays] = useState(weekdaysOf(profile) ?? SPREAD[profile.daysPerWeek]);
   const [minutes, setMinutes] = useState(profile.minutes);
@@ -28,18 +27,17 @@ export default function PlanScreen() {
   const all = plan.sessions.flatMap((s) => s.items);
   const levels = partLevels(all);
   const missing = BODY_PARTS.filter((p) => !all.some((i) => getExercise(i.exerciseId)!.bodyPart === p));
-  const unchanged = !profile.own && current?.source === 'rules' && current.key === planKey({ ...profile, goal, daysPerWeek, place, minutes }) && weekdays.join() === weekdaysOf(profile)?.join();
 
   return (
     <Screen
       footer={
         <Button
-          label={!ready ? 'Pick at least 2 days' : unchanged ? 'This is your plan now' : 'Use this week'}
-          disabled={!ready || unchanged}
+          label={!ready ? 'Pick at least 2 days' : 'Use this week'}
+          disabled={!ready}
           onPress={() => {
-            updateProfile({ goal, daysPerWeek, weekdays, minutes, place, own: false });
-            setPlan(plan);
-            router.dismissTo('/workout');
+            updateProfile({ goal, minutes, place });
+            planWeek(plan.sessions, weekdays, 'setup');
+            router.dismissTo('/routines');
           }}
         />
       }>
@@ -73,10 +71,9 @@ export default function PlanScreen() {
                 </View>
               </Row>
               <T v="small" tone="muted">{s.items.map((x) => getExercise(x.exerciseId)!.name).join(', ')}</T>
-              <Button kind="quiet" icon="edit" label="Copy to my routines and edit" onPress={() => router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: s.title, items: s.items }) } })} />
             </Card>
           ))}
-          <T v="small" tone="muted">If you miss a day, do that workout next time. Nothing is skipped.</T>
+          <T v="small" tone="muted">This fills My week with new routines, and you can edit any of them. Routines you made or changed stay in your list.</T>
         </>
       </Columns>
     </Screen>

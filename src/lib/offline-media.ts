@@ -5,7 +5,7 @@ import { mediaFor, type RemoteFile } from '@/data/media';
 import { keepOnly, save, savedUri } from './files';
 import { useStore } from './store';
 import type { ThemeName } from './theme';
-import type { Body, Plan, Routine, Workout } from './types';
+import type { Body, Profile, Routine, Week, Workout } from './types';
 
 const underway = new Map<string, Promise<string>>();
 /** Screens showing a file that failed. Any download that works means there is signal again, so they all try once more. */
@@ -65,11 +65,15 @@ export function useFile(file: RemoteFile | null): { uri: string | null; failed: 
   return { uri: saved ?? mine?.uri ?? null, failed, retry };
 }
 
-type Training = { active: Workout | null; plan: Plan | null; routines: Routine[] };
+type Training = { active: Workout | null; profile: Profile | null; routines: Routine[] };
 
-/** The exercises someone is likely to do next, soonest first: this workout, the weekly plan, then their routines. */
-export function upcoming({ active, plan, routines }: Training): string[] {
-  const items = [...(active?.exercises ?? []), ...(plan?.sessions ?? []).flatMap((s) => s.items), ...routines.filter((r) => !r.deletedAt).flatMap((r) => r.items)];
+/** The exercises someone is likely to do next, soonest first: this workout, their week, then their other routines. */
+export function upcoming({ active, profile, routines }: Training): string[] {
+  const { days = [], once = {} }: Partial<Week> = profile?.week ?? {};
+  const kept = routines.filter((r) => !r.deletedAt);
+  const planned = kept.filter((r) => days.includes(r.id));
+  const changed = Object.values(once).flatMap((c) => c.items ?? []);
+  const items = [...(active?.exercises ?? []), ...changed, ...planned.flatMap((r) => r.items), ...kept.flatMap((r) => r.items)];
   return [...new Set(items.map((i) => i.exerciseId))];
 }
 
@@ -100,7 +104,7 @@ const SETTLE_MS = 3000;
 
 /**
  * Saves the clips and muscle maps for upcoming exercises before they are needed, because many gyms have no signal. It
- * runs when the app opens or is reopened, and when the plan, a routine, the body or the theme changes.
+ * runs when the app opens or is reopened, and when the week, a routine, the body or the theme changes.
  */
 export function useSaveAhead() {
   const body = useStore((s) => s.profile?.body);

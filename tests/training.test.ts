@@ -5,7 +5,7 @@ import { isLocked } from '@/lib/premium';
 import { fits, type Setup } from '@/lib/setup';
 import { mergeWorkouts } from '@/lib/sync';
 import { buildSession } from '@/lib/trainer';
-import { BIG, buildPlan, daysTrainedInYear, estimateMinutes, monthStats, nextSession, oneRepMax, outdated, setsByPart, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
+import { BIG, buildPlan, daysTrainedInYear, estimateMinutes, monthStats, oneRepMax, outdated, setsByPart, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
 
 const press = getExercise('incline-press')!;
@@ -66,12 +66,6 @@ describe('plan', () => {
     expect(outdated({ ...plan, rules: undefined })).toBe(true);
     expect(outdated({ ...plan, source: 'coach', rules: undefined })).toBe(false);
     expect(outdated(null)).toBe(true);
-  });
-  it('moves to the next session after one is finished and wraps round', () => {
-    const plan = buildPlan({ goal: 'muscle', place: 'gym', daysPerWeek: 3 }, 0);
-    expect(nextSession(plan, []).index).toBe(0);
-    expect(nextSession(plan, [log('2026-12-01', 'push-up', 10, [set(0, 10)], { title: 'Full body A' })]).index).toBe(1);
-    expect(nextSession(plan, [log('2026-12-02', 'crunch', 10, [set(0, 10)], { title: 'Full body C' })]).index).toBe(0);
   });
 });
 

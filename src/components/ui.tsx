@@ -2,7 +2,7 @@ import { useScrollToTop } from 'expo-router';
 import { Children, useRef, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLayout } from '@/lib/hooks';
+import { useLayout, useMenuSpace } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
 import { Glow } from './glow';
 import { Icon, type IconName } from './icon';
@@ -156,15 +156,16 @@ export function LinkRow({ icon, title, detail, value, onPress }: { icon?: IconNa
 export function Screen({ children, tab, footer, panel }: PropsWithChildren<{ tab?: boolean; footer?: ReactNode; panel?: ReactNode }>) {
   const t = useTheme();
   const { two } = useLayout();
+  const menu = useMenuSpace();
   const ios = Platform.OS === 'ios';
   // Tapping the tab you're on goes back to the top.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scroll);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView ref={scroll} contentInsetAdjustmentBehavior={tab ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
+      <ScrollView ref={scroll} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
         {tab && <Glow />}
-        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }]}>
+        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }]}>
           {children}
         </SafeAreaView>
       </ScrollView>

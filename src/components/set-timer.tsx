@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { clock } from '@/lib/format';
-import { useAndroidKeyboard, useLayout, useNow } from '@/lib/hooks';
+import { useAndroidKeyboard, useLayout, useMenuSpace, useNow } from '@/lib/hooks';
 import { useStore, type TimerStyle } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { DashRing } from './charts';
@@ -66,9 +66,13 @@ function Small(props: Props) {
   const r = useReading(props);
   const { height } = useWindowDimensions();
   const { setTimer } = useStore.getState();
+  // It sits above the menu, which steps aside while the Android keyboard is open.
+  const typing = useAndroidKeyboard();
+  const menu = useMenuSpace();
+  const above = typing ? 0 : menu;
   const going = useStore((s) => s.running !== null || s.restEndsAt !== null);
   return (
-    <SafeAreaView edges={['left', 'right', 'bottom']}>
+    <SafeAreaView edges={above ? ['left', 'right'] : ['left', 'right', 'bottom']} style={{ paddingBottom: above }}>
       <View style={[styles.small, { backgroundColor: t.card, borderColor: t.line }]}>
         <View style={{ flex: 1 }}>
           <T v="label" tone="body" numberOfLines={1}>{r.label}</T>

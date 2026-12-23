@@ -8,8 +8,9 @@ import { DEFAULT_REST } from './setup';
 import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
-import { buildPlan, makeSets, newId, nextSession, outdated, planKey, startSets, startWorkout, suggest, targetReps, type Session } from './training';
-import type { CustomExercise, Measure, Plan, PlanItem, Profile, Routine, SetEntry, Workout } from './types';
+import { makeSets, newId, startSets, startWorkout, suggest, targetReps, type Session } from './training';
+import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
+import { applyPlan, changeDay, dropRoutine, editDay, moveDay, setRoutineDays, settle, untouched } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
 export type TimerStyle = 'ring' | 'digits' | 'squares';
@@ -19,7 +20,6 @@ type State = {
   hydrated: boolean;
   draftTheme: ThemeName;
   profile: Profile | null;
-  plan: Plan | null;
   active: Workout | null;
   /** The set being timed. */
   running: { setId: string; startedAt: number } | null;
@@ -61,12 +61,23 @@ type State = {
   coachConsent: boolean;
 };
 
+/** Only in data saved by earlier versions. */
+type Saved = { plan?: Plan | null };
+
 type Actions = {
   setDraftTheme(t: ThemeName): void;
   completeOnboarding(p: Omit<Profile, 'updatedAt'>): void;
   updateProfile(p: Partial<Omit<Profile, 'updatedAt'>>): void;
-  setPlan(p: Plan): void;
-  start(session?: Session): void;
+  /** Turns a suggested week into routines on these weekdays, 0 for Monday. */
+  planWeek(sessions: PlanSession[], weekdays: number[], from: 'setup' | 'gympal'): void;
+  /** Puts a routine, or null for rest, on a date, or on that weekday every week. */
+  changeDay(at: number, routineId: string | null, every: boolean): void;
+  /** Does one day's workout on another day this week. */
+  moveDay(from: number, to: number): void;
+  /** Changes the exercises for one date only, or in that day's routine. */
+  editDay(at: number, every: boolean, edit: (items: PlanItem[]) => PlanItem[]): void;
+  setRoutineDays(id: string, days: number[]): void;
+  start(session: Session): void;
   addExercise(exerciseId: string): void;
   removeExercise(index: number): void;
   finish(): Workout | null;
@@ -84,10 +95,10 @@ type Actions = {
   setEffort(id: string, score: number | null): void;
   deleteWorkout(id: string): void;
   /** Saves a new routine and returns its id. */
-  createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): string;
+  createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'from' | 'readyId'>>): string;
   updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): void;
   deleteRoutine(id: string): void;
-  addToRoutine(id: string, exerciseId: string): void;
+  addToRoutine(id: string, exerciseId: string, dose?: Pick<PlanItem, 'sets' | 'reps'>): void;
   /** Saves someone else's routine, along with any exercises they made for it. */
   importRoutine(shared: Shared): string;
   /** Creates or updates one of the user's own exercises and returns its id. */
@@ -104,7 +115,6 @@ type Actions = {
 const initial: Omit<State, 'hydrated'> = {
   draftTheme: 'green',
   profile: null,
-  plan: null,
   active: null,
   running: null,
   restStartedAt: null,
@@ -164,19 +174,27 @@ export const useStore = create<State & Actions>()(
         setDraftTheme: (draftTheme) => set({ draftTheme }),
         completeOnboarding: (p) => {
           const profile = { ...p, updatedAt: Date.now() };
-          set({ profile, plan: buildPlan(profile) });
+          set((s) => settle({ profile, routines: s.routines }, null));
         },
         updateProfile: (change) =>
           set((s) => {
             if (!s.profile) return s;
-            const profile = { ...s.profile, ...change, updatedAt: Date.now() };
-            return { profile, plan: s.plan?.key === planKey(profile) ? s.plan : buildPlan(profile) };
+            const now = Date.now();
+            const profile = { ...s.profile, ...change, updatedAt: now };
+            const { restSeconds } = change;
+            if (!restSeconds || !s.routines.some(untouched)) return { profile };
+            // Suggested routines follow your usual rest until you change them.
+            return { profile, routines: s.routines.map((r) => (untouched(r) && !r.deletedAt ? { ...r, restSeconds, madeAt: now, updatedAt: now } : r)) };
           }),
-        setPlan: (plan) => set({ plan }),
+        planWeek: (sessions, weekdays, from) => set((s) => (s.profile ? applyPlan({ profile: s.profile, routines: s.routines }, sessions, weekdays, from) : s)),
+        changeDay: (at, routineId, every) => set((s) => (s.profile ? { profile: changeDay(s.profile, at, routineId, every) } : s)),
+        moveDay: (from, to) => set((s) => (s.profile ? { profile: moveDay({ profile: s.profile, routines: s.routines }, from, to) } : s)),
+        editDay: (at, every, fn) => set((s) => (s.profile ? editDay({ profile: s.profile, routines: s.routines }, at, every, fn) : s)),
+        setRoutineDays: (id, days) => set((s) => (s.profile ? { profile: setRoutineDays(s.profile, id, days) } : s)),
         start: (session) => {
-          const { active, plan, profile, workouts } = get();
-          if (active || !profile || !plan) return;
-          set({ active: startWorkout(session ?? nextSession(plan, workouts).session, profile, workouts), ...IDLE });
+          const { active, profile, workouts } = get();
+          if (active || !profile) return;
+          set({ active: startWorkout(session, profile, workouts), ...IDLE });
         },
         addExercise: (exerciseId) => {
           const ex = getExercise(exerciseId);
@@ -227,12 +245,12 @@ export const useStore = create<State & Actions>()(
           return routine.id;
         },
         updateRoutine: (id, change) => set((s) => ({ routines: patch<Routine>(s.routines, id, change) })),
-        deleteRoutine: (id) => set((s) => ({ routines: patch(s.routines, id, { deletedAt: Date.now() }) })),
-        addToRoutine: (id, exerciseId) => {
+        deleteRoutine: (id) => set((s) => ({ routines: patch(s.routines, id, { deletedAt: Date.now() }), profile: s.profile && dropRoutine(s.profile, id) })),
+        addToRoutine: (id, exerciseId, dose) => {
           const ex = getExercise(exerciseId);
           const routine = get().routines.find((r) => r.id === id);
           if (!ex || !routine) return;
-          const item: PlanItem = { exerciseId, sets: startSets(ex), reps: targetReps(ex, get().profile?.goal ?? 'muscle') };
+          const item: PlanItem = { exerciseId, sets: startSets(ex), reps: targetReps(ex, get().profile?.goal ?? 'muscle'), ...dose };
           get().updateRoutine(id, { items: [...routine.items, item] });
         },
         importRoutine: ({ title, items, restSeconds, custom }) => {
@@ -240,7 +258,7 @@ export const useStore = create<State & Actions>()(
           const ids = new Map(custom.map((c) => [c.id, newId()]));
           const now = Date.now();
           set((s) => ({ customExercises: [...custom.map((c) => ({ ...c, id: ids.get(c.id)!, updatedAt: now })), ...s.customExercises] }));
-          return get().createRoutine({ title, restSeconds, items: items.map((i) => ({ ...i, exerciseId: ids.get(i.exerciseId) ?? i.exerciseId })) });
+          return get().createRoutine({ title, restSeconds, from: 'friend', items: items.map((i) => ({ ...i, exerciseId: ids.get(i.exerciseId) ?? i.exerciseId })) });
         },
         saveExercise: ({ id, ...e }) => {
           if (id) {
@@ -284,13 +302,10 @@ export const useStore = create<State & Actions>()(
         return { ...s, draftTheme: move(s.draftTheme), profile: s.profile && { ...s.profile, theme: move(s.profile.theme) } };
       },
       storage: createJSONStorage(() => storage),
-      partialize: ({ hydrated: _, ...s }) => s,
+      partialize: ({ hydrated: _, plan: __, ...s }: State & Actions & Saved) => s,
       onRehydrateStorage: () => () =>
-        useStore.setState((s) => ({
-          hydrated: true,
-          // A stored plan can go stale when the exercise library or our rules change.
-          plan: s.profile && outdated(s.plan) ? buildPlan(s.profile) : s.plan,
-        })),
+        // Before December 2026 the weekly plan was kept apart from the person's routines. Turn it into routines once.
+        useStore.setState((s: State & Saved) => ({ hydrated: true, plan: undefined, ...(s.profile && settle({ profile: s.profile, routines: s.routines }, s.plan ?? null)) })),
     },
   ),
 );

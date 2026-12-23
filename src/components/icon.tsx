@@ -29,13 +29,17 @@ const PATHS = {
   edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   heart: 'M12 20C5 15 3 12 3 8.5a4.5 4.5 0 0 1 9-1a4.5 4.5 0 0 1 9 1C21 12 19 15 12 20',
   pulse: 'M3 12h4l2-6 5 12 3-8 1 2h3',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6v.01M4.5 12v.01M4.5 18v.01',
+  swap: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4',
+  more: 'M12 5.5v.01M12 12v.01M12 18.5v.01',
+  moon: 'M19 14a8 8 0 1 1-9-10a7 7 0 0 0 9 10',
   figure: 'M12 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M4 9h16M12 9v6M12 15l-4 6M12 15l4 6',
 };
 export type IconName = keyof typeof PATHS;
 
 export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color: string }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill={name === 'play' ? color : 'none'} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={name === 'play' ? color : 'none'} stroke={color} strokeWidth={name === 'more' ? 3 : 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <Path d={PATHS[name]} />
     </Svg>
   );

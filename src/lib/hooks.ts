@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Layout follows the window, never the device, so it stays right when an iPhone Duo folds or an iPad
@@ -16,6 +17,15 @@ export function useLayout() {
     /** Room for a denser grid: Duo open in landscape, iPad landscape. */
     wide: width >= 900,
   };
+}
+
+export const MENU_HEIGHT = 68;
+/** The gap under the menu at the bottom of a phone. */
+export const useMenuGap = (): number => Math.max(14, useSafeAreaInsets().bottom - 10);
+/** How much of the bottom of a tab the see-through menu covers. Nothing when the menu is a rail at the side. */
+export function useMenuSpace(): number {
+  const gap = useMenuGap();
+  return useLayout().two ? 0 : MENU_HEIGHT + gap + 8;
 }
 
 export function useNow(intervalMs = 1000): number {

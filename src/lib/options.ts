@@ -1,5 +1,5 @@
 import type { Load, Place } from '@/data/exercises';
-import type { Experience, Goal, Profile, Unit } from './types';
+import type { Experience, Goal, Unit } from './types';
 
 export const GOALS: { value: Goal; label: string; detail: string }[] = [
   { value: 'strength', label: 'Get stronger', detail: 'Heavier sets of 6' },
@@ -10,12 +10,6 @@ export const PLACES: { value: Place; label: string }[] = [
   { value: 'gym', label: 'Gym' },
   { value: 'home', label: 'Home' },
   { value: 'travel', label: 'Travel' },
-];
-export const DAYS: { value: Profile['daysPerWeek']; label: string }[] = [
-  { value: 2, label: '2 days' },
-  { value: 3, label: '3 days' },
-  { value: 4, label: '4 days' },
-  { value: 5, label: '5 days' },
 ];
 export const MINUTES: { value: number; label: string }[] = [
   { value: 20, label: 'Quick' },

@@ -60,12 +60,6 @@ export const startSets = (ex: Exercise): number => (ex.stretch ? 1 : isGentle(ex
 
 type PlanInput = Pick<Profile, 'goal' | 'daysPerWeek' | 'minutes'> & Setup;
 
-/** Changes when the plan would. Parts left at their defaults add nothing, so plans from the first version keep their key. */
-export function planKey(p: PlanInput): string {
-  const kit = p.equipment?.[p.place];
-  return [p.goal, p.daysPerWeek, p.place, ...(p.experience && p.experience !== 'some' ? [p.experience] : []), ...(kit ? [[...kit].sort().join('+')] : []), ...(p.minutes ? [`${p.minutes}min`] : [])].join('/');
-}
-
 /** People new to training do one set fewer. Experienced ones do one more, except on heavy strength work. */
 function setsFor(p: PlanInput): number {
   const level = experienceOf(p);
@@ -192,10 +186,10 @@ export function buildPlan(p: PlanInput, now = Date.now()): Plan {
   const level = experienceOf(p);
   const week = sessions.map((s) => s.items);
   const timed = p.minutes ? fitTime(week, p.minutes, spares, MAX_SETS[level], WEEKLY_CAP[level]) : week.map((items) => trim(items, 60));
-  return { source: 'rules', rules: PLAN_RULES, key: planKey(p), sessions: sessions.map((s, i) => ({ ...s, items: timed[i] })), createdAt: now };
+  return { source: 'rules', rules: PLAN_RULES, sessions: sessions.map((s, i) => ({ ...s, items: timed[i] })), createdAt: now };
 }
 
-/** Raise this when the rules above change enough that saved plans should be made again. */
+/** Raise this when the rules above change. Only matters for plans saved before weeks were made of routines. */
 const PLAN_RULES = 3;
 
 /** True when a saved plan was made by older rules or uses an exercise that is gone. A week the AI wrote is only replaced when an exercise is gone. */
@@ -232,18 +226,10 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
     if (items.length < 3) return null;
     clean.push({ title: s.title.slice(0, 40), note: String(s.note ?? '').slice(0, 200), items: p.minutes ? trim(items, p.minutes) : items });
   }
-  return { source: 'coach', key: planKey(p), sessions: clean, createdAt: now };
+  return { source: 'coach', sessions: clean, createdAt: now };
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
-
-/** Sessions run in order, whatever day you train, so a missed day never skips a workout. */
-export function nextSession(plan: Plan, workouts: Workout[]): { session: PlanSession; index: number } {
-  const doneSincePlan = finished(workouts).filter((w) => w.finishedAt! > plan.createdAt && !w.routineId && plan.sessions.some((s) => s.title === w.title));
-  const last = doneSincePlan[0];
-  const index = last ? (plan.sessions.findIndex((s) => s.title === last.title) + 1) % plan.sessions.length : 0;
-  return { session: plan.sessions[index], index };
-}
 
 /** Rough length of a session, to the nearest 5 minutes. */
 export function estimateMinutes(items: PlanItem[], restSeconds = 80): number {

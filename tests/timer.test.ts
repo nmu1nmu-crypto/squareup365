@@ -10,7 +10,8 @@ beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   store().reset();
   store().completeOnboarding(profile);
-  store().start();
+  const { title, items, restSeconds } = store().routines[0];
+  store().start({ title, items, restSeconds });
 });
 afterEach(() => jest.useRealTimers());
 

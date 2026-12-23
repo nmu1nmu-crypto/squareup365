@@ -1,0 +1,56 @@
+import type { PropsWithChildren } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLayout } from '@/lib/hooks';
+import { useTheme } from '@/lib/theme';
+import { Icon, type IconName } from './icon';
+import { T } from './ui';
+
+/** Slides up from the bottom on phones, and sits in the middle on wide windows. */
+export function Sheet({ open, onClose, title, detail, children }: PropsWithChildren<{ open: boolean; onClose: () => void; title: string; detail?: string }>) {
+  const t = useTheme();
+  const { two } = useLayout();
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
+      <View style={[styles.fill, { justifyContent: two ? 'center' : 'flex-end' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.65)' }]} />
+        <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.safe}>
+          {/* Scrolls when it can't fit, as on a phone held sideways or with large text. */}
+          <ScrollView bounces={false} style={[styles.sheet, { backgroundColor: t.card, borderColor: t.line }]} contentContainerStyle={styles.inside}>
+            <View style={{ gap: 2 }}>
+              <T v="heading" header>{title}</T>
+              {detail && <T v="small">{detail}</T>}
+            </View>
+            {children}
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
+
+/** One choice in a sheet. `on` marks the current one with a tick. */
+export function SheetRow({ icon, title, detail, on, onPress, first }: { icon: IconName; title: string; detail?: string; on?: boolean; onPress: () => void; first?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={({ pressed }) => [styles.row, { borderColor: t.line, borderTopWidth: first ? 0 : 1, opacity: pressed ? 0.7 : 1 }]}>
+      <View style={[styles.icon, { backgroundColor: on ? t.accent : t.tint }]}>
+        <Icon name={icon} size={22} color={on ? t.onAccent : t.ink} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T v="strong" style={{ fontSize: 16, lineHeight: 22 }}>{title}</T>
+        {detail && <T v="small">{detail}</T>}
+      </View>
+      <Icon name={on ? 'check' : 'chevron'} size={18} color={on ? t.ink : t.muted} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  safe: { width: '100%', maxWidth: 520, maxHeight: '100%', alignSelf: 'center', padding: 10 },
+  sheet: { borderRadius: 32, borderWidth: 1, flexGrow: 0, flexShrink: 1 },
+  inside: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingVertical: 10 },
+  icon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+});

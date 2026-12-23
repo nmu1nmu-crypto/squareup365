@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useStore } from './store';
 import { supabase } from './supabase';
-import { buildPlan, planKey } from './training';
+import { mergeWeekly } from './week';
 import type { CustomExercise, Measure, Profile, Routine, Workout } from './types';
 
 type Kind = 'routine' | 'exercise' | 'measure';
@@ -108,17 +108,15 @@ async function run(): Promise<void> {
 
   useStore.setState((s) => {
     const theirs = remoteProfile.data?.data as Profile | undefined;
-    const profile = theirs && (firstSync || !s.profile || theirs.updatedAt > s.profile.updatedAt) ? theirs : s.profile;
+    const routines = merge(s.routines, of<Routine>('routine'));
     return {
       ownerId: user.id,
       pullCursor: workouts.cursor,
       recordCursor: records.cursor,
-      routines: merge(s.routines, of<Routine>('routine')),
       customExercises: merge(s.customExercises, of<CustomExercise>('exercise')),
       measures: merge(s.measures, of<Measure>('measure')),
       workouts: mergeWorkouts(s.workouts, pulled),
-      profile,
-      plan: profile && s.plan?.key !== planKey(profile) ? buildPlan(profile) : s.plan,
+      ...mergeWeekly(s.profile && { profile: s.profile, routines }, theirs, routines, firstSync),
     };
   });
 

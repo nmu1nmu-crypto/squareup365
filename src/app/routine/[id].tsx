@@ -1,11 +1,14 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
-import { Button, Card, Columns, Confirm, Field, IconButton, Row, Screen, Segmented, Stepper, T } from '@/components/ui';
+import { Dose } from '@/components/dose';
+import { Icon } from '@/components/icon';
+import { Button, Card, Columns, Confirm, Field, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
+import { RoutineDays } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
-import { countLabel } from '@/lib/format';
 import { REST_OPTIONS } from '@/lib/options';
+import { nameOf, sourceOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
@@ -25,7 +28,7 @@ export default function RoutineScreen() {
   const { updateRoutine, deleteRoutine, start } = useStore.getState();
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
-  if (!routine) return <Redirect href="/workout" />;
+  if (!routine) return <Redirect href="/routines" />;
 
   const { items } = routine;
   const save = (next: PlanItem[]) => updateRoutine(id, { items: next });
@@ -35,7 +38,8 @@ export default function RoutineScreen() {
     [next[index], next[index + by]] = [next[index + by], next[index]];
     save(next);
   };
-  const title = routine.title.trim() || 'My routine';
+  const title = nameOf(routine);
+  const source = sourceOf(routine);
   const share = async () => {
     const message = shareText({ ...routine, title }, custom);
     try {
@@ -51,13 +55,21 @@ export default function RoutineScreen() {
       footer={
         <Row>
           <Button kind="quiet" icon="share" label="Share" disabled={!items.length} onPress={() => void share()} style={{ flex: 1 }} />
-          <Button icon="play" label={active ? 'Workout in progress' : 'Start'} disabled={!items.length || !!active} style={{ flex: 2 }} onPress={() => { start({ title, items, restSeconds: routine.restSeconds, routineId: id }); router.dismissTo('/workout'); }} />
+          <Button icon="play" label={active ? 'Workout in progress' : 'Start'} disabled={!items.length || !!active} style={{ flex: 2 }} onPress={() => { start({ title, items, restSeconds: routine.restSeconds, routineId: id }); router.dismissTo('/'); }} />
         </Row>
       }>
       <Stack.Screen options={{ title: 'Routine' }} />
       <Columns lead>
         <>
           <Field label="Routine name" placeholder="Name this routine" value={routine.title} onChangeText={(v) => updateRoutine(id, { title: v })} maxLength={40} returnKeyType="done" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name={source.icon} size={15} color={t.muted} />
+            <T v="small" tone="muted">{source.label}. Tap the name to change it.</T>
+          </View>
+          <Card>
+            <T v="strong">Which days?</T>
+            <RoutineDays routine={routine} />
+          </Card>
           {!items.length && <Card><T>Add your first exercise, then set how many sets and reps you want. Weights are suggested for you when you start.</T></Card>}
           {items.map((item, i) => {
             const ex = getExercise(item.exerciseId);
@@ -75,18 +87,7 @@ export default function RoutineScreen() {
                     <IconButton icon="close" label={`Remove ${ex.name}`} onPress={() => save(items.filter((_, x) => x !== i))} />
                   </View>
                 </Row>
-                <View style={styles.numbers}>
-                  <View style={styles.number}><T v="small" tone="muted">Sets</T><Stepper label={`${ex.name} sets`} value={item.sets} min={1} max={10} onChange={(sets) => change(i, { sets })} /></View>
-                  <View style={styles.number}><T v="small" tone="muted">{countLabel(ex)}</T>
-                    {ex.timed === 'cardio' ? (
-                      <Stepper label={`${ex.name} minutes`} value={Math.max(1, Math.round(item.reps / 60))} min={1} max={120} onChange={(m) => change(i, { reps: m * 60 })} />
-                    ) : ex.timed ? (
-                      <Stepper label={`${ex.name} seconds`} value={item.reps} min={5} max={300} step={5} onChange={(reps) => change(i, { reps })} />
-                    ) : (
-                      <Stepper label={`${ex.name} ${ex.steps ? 'steps' : 'reps'}`} value={item.reps} min={1} max={50} onChange={(reps) => change(i, { reps })} />
-                    )}
-                  </View>
-                </View>
+                <Dose exercise={ex} value={item} onChange={(c) => change(i, c)} />
               </Card>
             );
           })}
@@ -114,12 +115,7 @@ export default function RoutineScreen() {
           <Button kind="danger" icon="trash" label="Delete routine" onPress={() => setDeleting(true)} />
         </>
       </Columns>
-      <Confirm open={deleting} onClose={() => setDeleting(false)} onConfirm={() => { deleteRoutine(id); router.dismissTo('/workout'); }} title="Delete this routine?" message="Workouts you already did with it stay in your history." action="Delete" />
+      <Confirm open={deleting} onClose={() => setDeleting(false)} onConfirm={() => { deleteRoutine(id); router.dismissTo('/routines'); }} title="Delete this routine?" message="It’s taken out of your week too. Workouts you already did with it stay in your history." action="Delete" />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  number: { flexGrow: 1, gap: 6, alignItems: 'flex-start' },
-});

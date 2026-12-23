@@ -16,7 +16,7 @@ export default function Stretch() {
     const { start, addExercise } = useStore.getState();
     if (active) missing.forEach((e) => addExercise(e.id));
     else start({ title: 'Stretch', restSeconds: 15, items: HOLDS.map((e) => ({ exerciseId: e.id, sets: 1, reps: targetReps(e, 'fitness') })) });
-    router.dismissTo('/workout');
+    router.dismissTo('/');
   };
   return (
     <Screen>
