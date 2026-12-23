@@ -1,9 +1,10 @@
 import type { Kit } from '@/data/equipment';
 import { EXERCISES, getExercise } from '@/data/exercises';
-import { fromUnit, loadLabel, weightNumber } from '@/lib/format';
+import { dose, fromUnit, loadLabel, weightNumber } from '@/lib/format';
 import { isLocked } from '@/lib/premium';
 import { fits, type Setup } from '@/lib/setup';
 import { mergeWorkouts } from '@/lib/sync';
+import { buildSession } from '@/lib/trainer';
 import { BIG, buildPlan, daysTrainedInYear, estimateMinutes, monthStats, nextSession, oneRepMax, outdated, setsByPart, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
 
@@ -71,6 +72,46 @@ describe('plan', () => {
     expect(nextSession(plan, []).index).toBe(0);
     expect(nextSession(plan, [log('2026-12-01', 'push-up', 10, [set(0, 10)], { title: 'Full body A' })]).index).toBe(1);
     expect(nextSession(plan, [log('2026-12-02', 'crunch', 10, [set(0, 10)], { title: 'Full body C' })]).index).toBe(0);
+  });
+});
+
+describe('choosing exercises by themselves', () => {
+  const ids = (p: Parameters<typeof buildPlan>[0]) => buildPlan(p).sessions.map((s) => s.items.map((i) => i.exerciseId));
+  const travel = { goal: 'muscle', place: 'travel', daysPerWeek: 3 } as const;
+
+  it('trains the back and biceps with no equipment at all', () => {
+    for (const daysPerWeek of [2, 3, 4, 5] as const) {
+      const week = ids({ ...travel, daysPerWeek }).flat();
+      expect(week).toContain('y-raise');
+      expect(week).toContain('towel-curl');
+    }
+    const profile = { ...travel, experience: 'some' } as unknown as Parameters<typeof buildSession>[1];
+    const session = buildSession({ parts: ['back', 'biceps'], minutes: 30, energy: 'normal' }, profile, []);
+    expect(session!.items.map((i) => i.exerciseId)).toEqual(expect.arrayContaining(['y-raise', 'towel-curl']));
+  });
+  it('leaves the towel out once there are real weights', () => {
+    for (const place of ['gym', 'home'] as const) expect(ids({ ...travel, place }).flat()).not.toContain('towel-curl');
+  });
+  it('gives new people knee push-ups and everyone else full ones, never both', () => {
+    for (const place of ['gym', 'home', 'travel'] as const) {
+      expect(ids({ ...travel, place, experience: 'new' }).flat()).not.toContain('push-up');
+      expect(ids({ ...travel, place, experience: 'some' }).flat()).not.toContain('knee-push-up');
+    }
+  });
+  it('starts each big muscle group with a big lift when there is one', () => {
+    for (const place of ['gym', 'home'] as const)
+      for (const session of ids({ ...travel, place, daysPerWeek: 4 }))
+        for (const part of BIG) {
+          const first = session.map((id) => getExercise(id)!).find((e) => e.bodyPart === part);
+          expect(first?.small).toBeFalsy();
+        }
+  });
+  it('counts a farmer’s carry in steps, outside volume and one-rep maxes', () => {
+    const carry = getExercise('farmers-carry')!;
+    const walked = log('2026-12-01', carry.id, 30, [set(20, 10)]);
+    expect(dose(carry, 3, 30)).toBe('3 × 30 steps');
+    expect(workoutVolume(walked)).toBe(0);
+    expect(monthStats([walked], 2026, 11).bestLift).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { EXERCISES, getExercise } from '@/data/exercises';
+import { BODY_PARTS, EXERCISES, getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { addWeeks, awards, byDay, effortOf, exerciseTrend, goalProgress, monthBuckets, monthTotals, personalBests, weekBuckets, weekSummary } from '@/lib/progress';
 import { fits, goalsOf } from '@/lib/setup';
@@ -106,8 +106,10 @@ describe('trainer', () => {
     ['I just got back home, quick arms', { parts: ['biceps', 'triceps'], minutes: 15, place: 'home' }],
     ['hello', {}],
   ])('understands “%s”', (text, want) => expect(readRequest(text)).toEqual(want));
-  it('returns nothing when no exercise fits', () => {
-    expect(buildSession({ parts: ['biceps'], minutes: 30, energy: 'normal' }, { ...profile, place: 'travel' }, [])).toBeNull();
+  it('finds something for every body part with no equipment, and returns nothing when no part is picked', () => {
+    const travel = { ...profile, place: 'travel' as const };
+    for (const part of BODY_PARTS) expect(buildSession({ parts: [part], minutes: 30, energy: 'normal' }, travel, [])?.items.length).toBeGreaterThan(0);
+    expect(buildSession({ parts: [], minutes: 30, energy: 'normal' }, travel, [])).toBeNull();
   });
   it('leaves yesterday’s muscles to recover', () => {
     const now = new Date('2026-12-21T12:00').getTime();

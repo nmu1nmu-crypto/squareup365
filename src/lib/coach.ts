@@ -38,7 +38,7 @@ export function coachContext(now = Date.now()) {
     }),
     library: EXERCISES.filter((e) => !e.manual && fits(e, p)).map((e) => {
       const also = [...new Set(e.muscles.filter((m) => m.part !== e.bodyPart && m.effort !== 'light').map((m) => m.part))];
-      return { id: e.id, name: e.timed ? `${e.name} (reps are seconds)` : e.name, bodyPart: e.bodyPart, ...(also.length ? { also } : {}), ...(e.small ? { small: true } : {}) };
+      return { id: e.id, name: e.timed ? `${e.name} (reps are seconds)` : e.steps ? `${e.name} (reps are steps)` : e.name, bodyPart: e.bodyPart, ...(also.length ? { also } : {}), ...(e.small ? { small: true } : {}) };
     }),
     weeklySets: Object.fromEntries(Object.entries(recentSets(workouts, now)).map(([part, sets]) => [part, Math.round(sets / weeks)])),
     recentWorkouts: finished(workouts).slice(0, 8).map(brief),

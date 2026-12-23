@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Exercise } from '@/data/exercises';
 import { MAX_SECONDS } from '@/lib/training';
-import { fromUnit, weightNumber } from '@/lib/format';
+import { countLabel, fromUnit, weightNumber } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import type { SetEntry } from '@/lib/types';
@@ -31,7 +31,7 @@ export function SetTable({ workoutId, index, exercise, sets }: { workoutId: stri
       <View style={styles.line}>
         <T v="label" tone="muted" style={styles.badgeCol}>Set</T>
         {weighted && <T v="label" tone="muted" style={styles.cell}>{unit}{exercise.load === 'pair' ? ' each' : ''}</T>}
-        <T v="label" tone="muted" style={styles.cell}>{exercise.timed === 'cardio' ? 'Minutes' : exercise.timed ? 'Seconds' : 'Reps'}{exercise.perSide ? ' a side' : ''}</T>
+        <T v="label" tone="muted" style={styles.cell}>{countLabel(exercise)}</T>
         <T v="label" tone="muted" style={styles.rpe}>RPE</T>
         <View style={[styles.tick, { height: 0 }]} />
       </View>
@@ -50,7 +50,7 @@ export function SetTable({ workoutId, index, exercise, sets }: { workoutId: stri
           ) : exercise.timed ? (
             <NumberField label={`Set ${i + 1} seconds`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.hold, Math.round(v)) })} />
           ) : (
-            <NumberField label={`Set ${i + 1} reps`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(200, Math.round(v)) })} />
+            <NumberField label={`Set ${i + 1} ${exercise.steps ? 'steps' : 'reps'}`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(200, Math.round(v)) })} />
           )}
           <Pressable
             accessibilityRole="button"

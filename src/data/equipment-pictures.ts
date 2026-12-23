@@ -39,6 +39,7 @@ export const EQUIPMENT_PICTURE: Record<Kit, number> = {
   'lying-leg-curl': require('../../assets/equipment/lying-leg-curl.webp'),
   'seated-leg-curl': require('../../assets/equipment/seated-leg-curl.webp'),
   'hip-abductor': require('../../assets/equipment/hip-abductor.webp'),
+  'hip-adductor': require('../../assets/equipment/hip-adductor.webp'),
   'glute-kickback': require('../../assets/equipment/glute-kickback.webp'),
   'standing-calf-raise': require('../../assets/equipment/standing-calf-raise.webp'),
   'seated-calf-raise': require('../../assets/equipment/seated-calf-raise.webp'),
