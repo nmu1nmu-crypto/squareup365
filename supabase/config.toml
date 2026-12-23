@@ -5,3 +5,7 @@ verify_jwt = true
 
 [functions.delete-account]
 verify_jwt = true
+
+# Checks GitHub's own token instead of a Supabase one.
+[functions.publish-media]
+verify_jwt = false
