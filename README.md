@@ -34,6 +34,8 @@ npm run lint && npm run typecheck && npm test
    - `<id>/heatmap-<male|female>-<ember|ice|green>.jpg`
 3. Run `npm run sync-media -- <folder that holds the id folders>` (needs ffmpeg).
 
+The picture for exercises people make themselves is `own-exercise/<male|female>-ember.png` in the same folder.
+
 4. Commit `assets/media` and `src/data/media.generated.ts` together. Once they reach `main`, the clips go online by themselves.
 
 After a merge conflict in `media.generated.ts`, take either side and run `npm run sync-media` without a folder.

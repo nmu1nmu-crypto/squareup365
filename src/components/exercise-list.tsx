@@ -12,7 +12,7 @@ import { BackCareNote } from './back-care';
 import { BodyMap } from './body-map';
 import { Poster } from './demo';
 import { Icon } from './icon';
-import { Card, Picks, T } from './ui';
+import { Card, Confirm, Picks, T } from './ui';
 
 /** Groups that aren't a muscle. */
 const SPECIAL = {
@@ -25,7 +25,7 @@ const isSpecial = (g: BodyPart | Special): g is Special => g in SPECIAL;
 const labelOf = (g: BodyPart | Special) => (isSpecial(g) ? SPECIAL[g].label : BODY_PART_LABEL[g]);
 const inGroup = (e: Exercise, g: BodyPart | Special | null) => !g || (isSpecial(g) ? SPECIAL[g].has(e) : e.bodyPart === g);
 
-/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. */
+/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. Your own exercises have an x to delete them. */
 export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exercise, locked: boolean) => void }) {
   const t = useTheme();
   const { width, two } = useLayout();
@@ -35,6 +35,9 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
   const [group, setGroup] = useState<BodyPart | Special | null>(null);
+  // Kept after the question closes, so its text doesn't vanish while it fades out.
+  const [chosen, setChosen] = useState<Exercise | null>(null);
+  const [asking, setAsking] = useState(false);
   const part = !group || isSpecial(group) ? null : group;
   const columns = width >= 900 ? 4 : two ? 3 : 2;
 
@@ -90,11 +93,32 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
                 </View>
                 {locked && <View style={styles.lock}><Icon name="lock" size={16} color={t.text} /></View>}
               </Pressable>
+              {/* Beside the card's button, not inside it, so screen readers can reach both. */}
+              {e.custom && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${e.name}`} onPress={() => { setChosen(e); setAsking(true); }} style={({ pressed }) => [styles.delete, { opacity: pressed ? 0.6 : 1 }]}>
+                  <View style={styles.deleteBadge}><Icon name="close" size={16} color="#F4F5F7" /></View>
+                </Pressable>
+              )}
             </View>
           );
         })}
       </View>
+      {chosen && <DeleteExercise open={asking} exercise={chosen} onClose={() => setAsking(false)} />}
     </>
+  );
+}
+
+/** Asks before one of your own exercises is deleted. */
+export function DeleteExercise({ open, exercise, onClose, onDeleted }: { open: boolean; exercise: Pick<Exercise, 'id' | 'name'>; onClose: () => void; onDeleted?: () => void }) {
+  return (
+    <Confirm
+      open={open}
+      onClose={onClose}
+      onConfirm={() => { useStore.getState().deleteExercise(exercise.id); onDeleted?.(); }}
+      title={`Delete ${exercise.name}?`}
+      message="It’s taken out of your library and routines. Past workouts keep it."
+      action="Delete"
+    />
   );
 }
 
@@ -107,5 +131,8 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
   item: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   lock: { position: 'absolute', top: 8, right: 8, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' },
+  // 44 to tap, with a smaller badge drawn in the corner.
+  delete: { position: 'absolute', top: 6, right: 6, width: 44, height: 44, alignItems: 'flex-end', padding: 8 },
+  deleteBadge: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)' },
   cover: { width: '100%', aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: '#000' },
 });

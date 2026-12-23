@@ -1446,3 +1446,18 @@ export const FIGURE = {
   'female/gold': require('../../assets/media/incline-press/female-gold-map.jpg'),
   'female/blue': require('../../assets/media/incline-press/female-blue-map.jpg'),
 };
+
+export const OWN = {
+  'male/green': require('../../assets/own/male-green.jpg'),
+  'male/ember': require('../../assets/own/male-ember.jpg'),
+  'male/ice': require('../../assets/own/male-ice.jpg'),
+  'male/forest': require('../../assets/own/male-forest.jpg'),
+  'male/gold': require('../../assets/own/male-gold.jpg'),
+  'male/blue': require('../../assets/own/male-blue.jpg'),
+  'female/green': require('../../assets/own/female-green.jpg'),
+  'female/ember': require('../../assets/own/female-ember.jpg'),
+  'female/ice': require('../../assets/own/female-ice.jpg'),
+  'female/forest': require('../../assets/own/female-forest.jpg'),
+  'female/gold': require('../../assets/own/female-gold.jpg'),
+  'female/blue': require('../../assets/own/female-blue.jpg'),
+};
