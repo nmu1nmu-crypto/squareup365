@@ -9,7 +9,7 @@ jest.mock('@kingstinct/react-native-healthkit', () => ({
   AuthorizationStatus: { sharingAuthorized: 2 },
   CategoryValueSleepAnalysis: { inBed: 0, asleepUnspecified: 1, awake: 2, asleepCore: 3, asleepDeep: 4, asleepREM: 5 },
   ComparisonPredicateOperator: { equalTo: 4 },
-  WorkoutActivityType: { traditionalStrengthTraining: 50 },
+  WorkoutActivityType: { flexibility: 62, traditionalStrengthTraining: 50 },
   authorizationStatusFor: jest.fn((_: string) => 2),
   currentAppSource: () => ({ bundleIdentifier: 'com.squareup365.app' }),
   deleteObjects: jest.fn(async () => 1),
@@ -93,6 +93,13 @@ describe('Apple Health', () => {
   it('never saves a calorie figure with a workout', async () => {
     await saveToHealth({ id: 'w', title: '', place: 'gym', startedAt: now - HOUR, finishedAt: now, exercises: [], updatedAt: now } as Workout);
     expect(kit.saveWorkoutSample.mock.calls[0].slice(1, 5)).toEqual([[], new Date(now - HOUR), new Date(now), undefined]);
+  });
+  it('saves a stretching session as flexibility, and anything mixed as strength', async () => {
+    const did = (...ids: string[]) => ({ id: 'w', title: '', place: 'gym', startedAt: now - HOUR, finishedAt: now, updatedAt: now, exercises: ids.map((exerciseId) => ({ exerciseId, targetReps: 30, sets: [] })) }) as Workout;
+    kit.saveWorkoutSample.mockClear();
+    await saveToHealth(did('calf-stretch', 'childs-pose'));
+    await saveToHealth(did('calf-stretch', 'push-up'));
+    expect(kit.saveWorkoutSample.mock.calls.map((c) => c[0])).toEqual([62, 50]);
   });
 });
 

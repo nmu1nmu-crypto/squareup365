@@ -28,9 +28,12 @@ export function fits(ex: Exercise, s: Setup): boolean {
   return ex.needs.every((group) => group.some((k) => kit.includes(k)));
 }
 
+/** Weights that come in their own sizes. */
+const NOT_DUMBBELLS: Kit[] = ['kettlebells', 'medicine-ball', 'sandbag', 'landmine'];
+
 /** True for lifts done with dumbbells, so the dumbbells you own decide the weight. */
 function withDumbbells(ex: Exercise): boolean {
-  return (ex.load === 'pair' || ex.load === 'single') && !ex.needs.flat().includes('kettlebells');
+  return (ex.load === 'pair' || ex.load === 'single') && !ex.needs.flat().some((k) => NOT_DUMBBELLS.includes(k));
 }
 
 /** True when this lift would be done without a weight here, such as split squats in a hotel room. */

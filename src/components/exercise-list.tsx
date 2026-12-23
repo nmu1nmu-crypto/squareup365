@@ -15,9 +15,15 @@ import { Icon } from './icon';
 import { Card, Picks, T } from './ui';
 
 /** Groups that aren't a muscle. */
-type Special = 'cardio' | 'backCare';
-const LABEL: Record<BodyPart | Special, string> = { ...BODY_PART_LABEL, cardio: 'Cardio', backCare: 'Back care' };
-const inGroup = (e: Exercise, group: BodyPart | Special | null) => !group || (group === 'cardio' ? e.timed === 'cardio' : group === 'backCare' ? !!e.backCare : e.bodyPart === group);
+const SPECIAL = {
+  cardio: { label: 'Cardio', has: (e: Exercise) => e.timed === 'cardio' },
+  stretch: { label: 'Stretch & mobility', has: (e: Exercise) => !!e.stretch },
+  backCare: { label: 'Back care', has: (e: Exercise) => !!e.backCare },
+};
+type Special = keyof typeof SPECIAL;
+const isSpecial = (g: BodyPart | Special): g is Special => g in SPECIAL;
+const labelOf = (g: BodyPart | Special) => (isSpecial(g) ? SPECIAL[g].label : BODY_PART_LABEL[g]);
+const inGroup = (e: Exercise, g: BodyPart | Special | null) => !g || (isSpecial(g) ? SPECIAL[g].has(e) : e.bodyPart === g);
 
 /** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. */
 export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exercise, locked: boolean) => void }) {
@@ -29,7 +35,7 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
   const [group, setGroup] = useState<BodyPart | Special | null>(null);
-  const part = group === 'cardio' || group === 'backCare' ? null : group;
+  const part = !group || isSpecial(group) ? null : group;
   const columns = width >= 900 ? 4 : two ? 3 : 2;
 
   const shown = useMemo(() => {
@@ -50,18 +56,18 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
         <Card style={styles.map}>
           <View style={{ flex: 1, paddingTop: 16, gap: 2 }}>
             <T v="small" tone="soft">Tap a muscle</T>
-            <T v="heading" style={width < 600 && { fontSize: 17, lineHeight: 22 }}>{group ? LABEL[group] : 'All muscles'}</T>
+            <T v="heading" style={width < 600 && { fontSize: 17, lineHeight: 22 }}>{group ? labelOf(group) : 'All muscles'}</T>
             <T v="small">{plural(shown.length, 'exercise')}</T>
           </View>
           <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setGroup(p === part ? null : p)} height={width < 340 ? 168 : width < 380 ? 204 : 236} />
         </Card>
       )}
       <View style={styles.filters}>
-        {[null, ...BODY_PARTS, 'cardio' as const, 'backCare' as const].map((p) => {
+        {[null, ...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])].map((p) => {
           const on = p === group;
           return (
             <Pressable key={p ?? 'all'} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setGroup(p)} style={[styles.filter, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line }]}>
-              <T v="label" tone={on ? 'onAccent' : 'body'} style={{ fontSize: 13 }}>{p ? LABEL[p] : 'All'}</T>
+              <T v="label" tone={on ? 'onAccent' : 'body'} style={{ fontSize: 13 }}>{p ? labelOf(p) : 'All'}</T>
             </Pressable>
           );
         })}

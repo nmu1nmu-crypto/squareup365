@@ -27,7 +27,8 @@ export function recentSets(workouts: Workout[], now = Date.now(), days = 14): Re
     for (const e of w.exercises) {
       const ex = getExercise(e.exerciseId);
       const done = e.sets.filter((s) => s.done).length;
-      if (!ex || !done) continue;
+      // Stretching a muscle isn't training it, so it never makes a body part look done or tired.
+      if (!ex || ex.stretch || !done) continue;
       for (const part of new Set(ex.muscles.map((m) => m.part))) sets[part] += done * (part === ex.bodyPart ? 1 : 0.5);
     }
   }

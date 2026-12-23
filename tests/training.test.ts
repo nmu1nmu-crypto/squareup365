@@ -15,13 +15,11 @@ const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntr
 };
 
 describe('library', () => {
-  it('has at least two exercises for each body part except calves, with unique ids', () => {
+  it('has at least two exercises for each body part, with unique ids', () => {
     const counts: Record<string, number> = {};
     for (const e of EXERCISES) counts[e.bodyPart] = (counts[e.bodyPart] ?? 0) + 1;
     expect(Object.keys(counts)).toHaveLength(9);
-    const { calves, ...rest } = counts;
-    expect(calves).toBe(1);
-    expect(Math.min(...Object.values(rest))).toBeGreaterThanOrEqual(2);
+    expect(Math.min(...Object.values(counts))).toBeGreaterThanOrEqual(2);
     expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
   });
 });
@@ -104,6 +102,16 @@ describe('barbells, kettlebells and bands', () => {
     expect(suggest(squat, 6, [], at({ gym: ['barbell', 'squat-rack'] })).kg).toBe(30);
     expect(suggest(swing, 10, [], at({ gym: ['kettlebells'] })).kg).toBe(12);
     expect(suggest(swing, 10, [], at({ gym: ['kettlebells', 'dumbbells'] }, [4, 6])).kg).toBe(12);
+  });
+  it('knows a sandbag, medicine ball or landmine is not a dumbbell', () => {
+    for (const [id, kit, kg] of [['sandbag-squat', 'sandbag', 10], ['russian-twist', 'medicine-ball', 4], ['landmine-press', 'landmine', 10]] as const) {
+      expect(suggest(getExercise(id)!, 10, [], at({ gym: [kit] })).kg).toBe(kg);
+      expect(suggest(getExercise(id)!, 10, [], at({ gym: [kit, 'dumbbells'] }, [2, 24])).kg).toBe(kg);
+    }
+  });
+  it('lets curls go lighter than a full-size bar', () => {
+    const miss = (d: string) => log(d, 'barbell-curl', 10, [set(20, 10), set(20, 6, 10)]);
+    expect(suggest(getExercise('barbell-curl')!, 10, [miss('2026-12-10'), miss('2026-12-07')])).toMatchObject({ kg: 17.5, change: 'down' });
   });
   it('never goes below an empty bar', () => {
     const miss = (d: string) => log(d, 'back-squat', 10, [set(20, 10), set(20, 6, 10)]);

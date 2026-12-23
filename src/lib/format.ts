@@ -39,10 +39,14 @@ export const amount = (ex: Exercise | undefined, reps: number) => (ex?.timed ? d
 /** "3 × 10", or "3 × 30 s" when it's timed. */
 export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `${sets} × ${ex?.timed ? duration(reps) : reps}`;
 
+/** Hard cardio done in short rounds, such as battle ropes, rather than one long steady stretch. */
+export const inRounds = (ex: Exercise) => ex.timed === 'cardio' && (ex.target ?? 0) > 0 && ex.target! <= 60;
+
 /** "22.5 kg each", "12 kg", "Band", "Bodyweight" */
 export function loadLabel(ex: Exercise, kg: number, unit: Unit): string {
-  if (ex.timed === 'cardio') return 'Steady pace';
-  if (ex.needs.flat().includes('bands')) return 'Band';
+  if (ex.timed === 'cardio') return inRounds(ex) ? 'Short rounds' : 'Steady pace';
+  if (ex.stretch) return 'Easy pace';
+  if (ex.needs.flat().some((k) => k === 'bands' || k === 'loop-bands')) return 'Band';
   if (ex.load === 'bodyweight' || kg === 0) return 'Bodyweight';
   return weight(kg, unit) + (ex.load === 'pair' ? ' each' : '');
 }

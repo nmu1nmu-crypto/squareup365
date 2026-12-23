@@ -41,7 +41,8 @@ export type Best = { exerciseId: string; at: number; workoutId: string; kind: 'm
 function bestOf(w: Workout, index: number): Omit<Best, 'at' | 'workoutId'> | null {
   const e = w.exercises[index];
   const ex = getExercise(e.exerciseId);
-  if (!ex) return null;
+  // Holding a stretch for longer isn't a record worth chasing.
+  if (!ex || ex.stretch) return null;
   const done = e.sets.filter((s) => s.done);
   if (ex.load === 'bodyweight') {
     const reps = Math.max(0, ...done.map((s) => s.reps));
@@ -125,7 +126,7 @@ export function weekSummary(workouts: Workout[], at = Date.now()): WeekSummary {
       const ex = getExercise(e.exerciseId);
       sets += n;
       if (!ex?.timed) reps += done.reduce((t, s) => t + s.reps * (ex?.perSide ? 2 : 1), 0);
-      if (n && ex) trained.add(ex.bodyPart);
+      if (n && ex && !ex.stretch) trained.add(ex.bodyPart);
     }
   const total = (l: Workout[]) => l.reduce((t, w) => t + workoutVolume(w), 0);
   return {

@@ -1,5 +1,5 @@
 import { EXERCISES, getExercise, type BodyPart, type Exercise, type Place } from '@/data/exercises';
-import { duration } from './format';
+import { duration, inRounds } from './format';
 import { DEFAULT_REST, experienceOf, fits, unloaded, weightsFor, type Setup } from './setup';
 import type { Goal, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout, WorkoutExercise } from './types';
 
@@ -51,8 +51,11 @@ export function targetReps(ex: Exercise, goal: Goal): number {
   return ex.load === 'bodyweight' ? Math.max(10, DOSE[goal].reps) : DOSE[goal].reps;
 }
 
+/** Back care moves and stretches. They have their own sections, and nothing ever pushes you to do more of them. */
+export const isGentle = (ex: Exercise): boolean => !!ex.stretch || !!(ex.backCare && ex.manual);
+
 /** Sets to start with when you add an exercise yourself. */
-export const startSets = (ex: Exercise): number => (ex.timed === 'cardio' ? 1 : ex.backCare && ex.manual ? 2 : 3);
+export const startSets = (ex: Exercise): number => (ex.stretch ? 1 : isGentle(ex) ? 2 : ex.timed === 'cardio' && !inRounds(ex) ? 1 : 3);
 
 type PlanInput = Pick<Profile, 'goal' | 'daysPerWeek' | 'minutes'> & Setup;
 
@@ -212,8 +215,8 @@ const FIRST: Record<NonNullable<Profile['experience']>, number> = { new: 1, some
 const EXTRA_REPS = 4;
 const MAX_REPS = 20;
 /** How timed sets grow, in seconds. */
-const LONGER = { hold: { step: 5, max: 60 }, cardio: { step: 60, max: 1800 } };
-/** A standard bar with nothing on it, in kg. */
+const LONGER = { hold: { step: 5, max: 60 }, rounds: { step: 10, max: 120 }, cardio: { step: 60, max: 1800 } };
+/** A standard bar with nothing on it, in kg. Lifts that start lighter are done with a smaller bar. */
 const EMPTY_BAR = 20;
 
 /**
@@ -236,7 +239,7 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
       kg: pick(Math.round((ex.startKg * FIRST[experienceOf(setup)]) / (ex.stepKg || 1)) * (ex.stepKg || 1)),
       reps: target,
       change: 'first',
-      reason: ex.backCare && ex.manual ? 'First time. Move slowly and stay in a range that doesn’t hurt.' : ex.timed === 'cardio' ? 'First time. Go at a pace where you can still talk.' : ex.timed ? 'First time. Stop as soon as you lose the position.' : ex.load === 'bodyweight' || ex.startKg === 0 ? 'First time. Stop each set with 2 or 3 good reps left.' : 'First time. Start light and change the weight if you have more than 3 reps left.',
+      reason: ex.stretch ? 'First time. Go slowly until you feel a gentle pull, never pain.' : isGentle(ex) ? 'First time. Move slowly and stay in a range that doesn’t hurt.' : inRounds(ex) ? 'First time. Keep the rounds short and rest until you have your breath back.' : ex.timed === 'cardio' ? 'First time. Go at a pace where you can still talk.' : ex.timed ? 'First time. Stop as soon as you lose the position.' : ex.load === 'bodyweight' || ex.startKg === 0 ? 'First time. Stop each set with 2 or 3 good reps left.' : 'First time. Start light and change the weight if you have more than 3 reps left.',
     };
   }
   const read = (e: WorkoutExercise) => {
@@ -254,10 +257,10 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
 
   if (ex.load === 'bodyweight') {
     const base = Math.max(target, last.target);
-    // Back care is about moving comfortably, so it never pushes for more.
-    if (ex.backCare && ex.manual) return { kg: 0, reps: last.target, change: 'hold', reason: 'Same again. Keep it gentle, and only do more if nothing hurt.' };
+    // These are about moving comfortably, so they never push for more.
+    if (isGentle(ex)) return { kg: 0, reps: last.target, change: 'hold', reason: ex.stretch ? 'Same again. Go a little further only if it feels easy.' : 'Same again. Keep it gentle, and only do more if nothing hurt.' };
     if (ex.timed) {
-      const { step, max } = LONGER[ex.timed];
+      const { step, max } = LONGER[inRounds(ex) ? 'rounds' : ex.timed];
       if (last.hit && last.easy && base < max) return { kg: 0, reps: Math.min(max, base + step), change: 'up', reason: `You did the full time, so aim for ${duration(Math.min(max, base + step))}.` };
       return { kg: 0, reps: base, change: 'hold', reason: !last.hit ? `Work up to ${duration(base)} on every set.` : ex.timed === 'cardio' ? 'Same time again. Go a little faster if it felt easy.' : 'Same again. Keep the position strict.' };
     }
@@ -283,7 +286,7 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
   if (!last.hit && prev && !prev.hit && prev.kg === last.kg && last.kg > 0) {
     const step = ex.stepKg || 1;
     const kg = Math.max(0, Math.min(last.kg - step, Math.floor((last.kg * 0.9) / step) * step));
-    if (ex.load === 'barbell' && kg < EMPTY_BAR) return { kg: last.kg, reps: target, change: 'hold', reason: 'You’re close to an empty bar, so stay here until you hit every set.' };
+    if (ex.load === 'barbell' && kg < Math.min(EMPTY_BAR, ex.startKg)) return { kg: last.kg, reps: target, change: 'hold', reason: 'You’re close to an empty bar, so stay here until you hit every set.' };
     return { kg: pick(kg), reps: target, change: 'down', reason: 'You missed reps twice at this weight. Drop a little and build back up.' };
   }
   const kg = pick(last.kg);
@@ -411,7 +414,8 @@ export function monthStats(workouts: Workout[], year: number, month: number): Mo
     for (const e of w.exercises) {
       const ex = getExercise(e.exerciseId);
       const done = e.sets.filter((s) => s.done);
-      if (!ex || !done.length) continue;
+      // Stretching a muscle isn't training it.
+      if (!ex || ex.stretch || !done.length) continue;
       const share = new Map<BodyPart, number>();
       for (const m of ex.muscles) share.set(m.part, Math.max(share.get(m.part) ?? 0, m.part === ex.bodyPart ? 1 : 0.5));
       for (const [part, weight] of share) parts.set(part, (parts.get(part) ?? 0) + done.length * weight);
