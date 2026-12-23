@@ -14,6 +14,9 @@ export async function healthHasMore(): Promise<boolean> {
   return false;
 }
 export async function saveToHealth(_: Workout): Promise<void> {}
+export async function saveEffort(_id: string, _score: number | null): Promise<boolean> {
+  return false;
+}
 export async function saveMeasure(_: Measure): Promise<void> {}
 export async function unsaveMeasure(_: string): Promise<void> {}
 export async function readMeasures(): Promise<HealthMeasure[]> {
@@ -23,6 +26,9 @@ export async function readHeight(): Promise<number | null> {
   return null;
 }
 export async function readWorkoutStats(_from: number, _to: number): Promise<WorkoutStats | null> {
+  return null;
+}
+export async function readDistance(_from: number, _to: number): Promise<number | null> {
   return null;
 }
 export async function readRecovery(_now?: number): Promise<Recovery> {

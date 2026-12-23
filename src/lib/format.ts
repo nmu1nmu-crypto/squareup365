@@ -20,6 +20,9 @@ export function volume(kg: number, unit: Unit): string {
   return `${v.toLocaleString('en-GB')} ${unit}`;
 }
 
+/** Metres as km, or miles for people who use lb. */
+export const distance = (metres: number, unit: Unit) => `${(metres / (unit === 'kg' ? 1000 : 1609.344)).toFixed(2)} ${unit === 'kg' ? 'km' : 'mi'}`;
+
 /** For tight spaces: "480 kg", "3.4 t", "7.4k lb". */
 export function volumeShort(kg: number, unit: Unit): string {
   const v = Math.round(toUnit(kg, unit));

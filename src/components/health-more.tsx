@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { turnOnHealth } from '@/lib/account';
-import { HEALTH_WAY_OUT, useHealthHasMore } from '@/lib/health-sync';
+import { HEALTH_ITEMS, HEALTH_WAY_OUT, useHealthHasMore } from '@/lib/health-sync';
 import { useStore } from '@/lib/store';
 import { Button, Card, IconButton, Row, T } from './ui';
 
@@ -9,13 +9,13 @@ export function HealthMore({ text }: { text: string }) {
   const more = useHealthHasMore();
   const [failed, setFailed] = useState(false);
   const closed = useStore((s) => s.healthCardClosed);
-  if (!more || closed) return null;
+  if (!more || closed === HEALTH_ITEMS) return null;
   const ask = async () => setFailed(!(await turnOnHealth()));
   return (
     <Card>
       <Row>
         <T v="strong" style={{ flex: 1 }}>Apple Health can do more</T>
-        <IconButton icon="close" label="Close" onPress={() => useStore.setState({ healthCardClosed: true })} />
+        <IconButton icon="close" label="Close" onPress={() => useStore.setState({ healthCardClosed: HEALTH_ITEMS })} />
       </Row>
       <T v="small">{failed ? 'Nothing changed. You can try again, or close this.' : text}</T>
       <T v="small" tone="muted">{HEALTH_WAY_OUT}</T>

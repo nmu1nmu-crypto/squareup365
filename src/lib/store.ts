@@ -37,8 +37,8 @@ type State = {
   measures: Measure[];
   /** Apple Health is connected on this device. */
   health: boolean;
-  /** Closed the card that offers Apple's permission sheet. */
-  healthCardClosed: boolean;
+  /** The HEALTH_ITEMS number when someone closed the card that offers Apple's permission sheet. Builds 26 to 29 saved true. */
+  healthCardClosed: number | boolean;
   entitlement: Entitlement;
   /** The account the local data belongs to. Data is never uploaded to a different account. */
   ownerId: string | null;
@@ -80,6 +80,8 @@ type Actions = {
   editSet(workoutId: string | null, exercise: number, set: number, change: Partial<SetEntry>): void;
   addSet(workoutId: string | null, exercise: number): void;
   removeSet(workoutId: string | null, exercise: number): void;
+  /** How hard a finished workout felt, from 1 to 10. Null clears it. */
+  setEffort(id: string, score: number | null): void;
   deleteWorkout(id: string): void;
   /** Saves a new routine and returns its id. */
   createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): string;
@@ -116,7 +118,7 @@ const initial: Omit<State, 'hydrated'> = {
   customExercises: [],
   measures: [],
   health: false,
-  healthCardClosed: false,
+  healthCardClosed: 0,
   entitlement: 'free',
   ownerId: null,
   lastSyncedAt: 0,
@@ -217,6 +219,7 @@ export const useStore = create<State & Actions>()(
             return [...sets, { id: newId(), kg: last?.kg ?? 0, reps: last?.reps ?? 10, rpe: null, done: id !== null }];
           }),
         removeSet: (id, exercise) => editSets(id, exercise, (sets) => (sets.length > 1 ? sets.slice(0, -1) : sets)),
+        setEffort: (id, effort) => edit(id, (w) => ({ ...w, effort })),
         deleteWorkout: (id) => edit(id, (w) => ({ ...w, deletedAt: Date.now() })),
         createRoutine: (from) => {
           const routine: Routine = { id: newId(), title: '', items: [], restSeconds: get().profile?.restSeconds ?? DEFAULT_REST, ...from, updatedAt: Date.now() };

@@ -14,7 +14,7 @@ import { Button, Card, Columns, Confirm, IconButton, LinkRow, Row, Screen, T } f
 import { getExercise, type Exercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { amount, clock, plural, weightNumber } from '@/lib/format';
-import { saveToHealth } from '@/lib/health';
+import { logWorkout } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { DEFAULT_REST } from '@/lib/setup';
 import { useStore } from '@/lib/store';
@@ -202,8 +202,9 @@ function Live({ workout }: { workout: Workout }) {
 
   const end = () => {
     const saved = finish();
-    if (saved && useStore.getState().health) void saveToHealth(saved).catch(() => undefined);
-    if (saved) router.push({ pathname: '/history/[id]', params: { id: saved.id, done: '1' } });
+    if (!saved) return;
+    logWorkout(saved);
+    router.push({ pathname: '/history/[id]', params: { id: saved.id, done: '1' } });
   };
 
   return (

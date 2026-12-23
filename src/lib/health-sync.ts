@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
-import { healthHasMore, readHeight, readMeasures, readRecovery, readWorkoutStats, saveMeasure, unsaveMeasure, type WorkoutStats } from './health';
+import { healthHasMore, readDistance, readHeight, readMeasures, readRecovery, readWorkoutStats, saveEffort, saveMeasure, saveToHealth, unsaveMeasure, type WorkoutStats } from './health';
 import { readiness } from './readiness';
 import { useStore } from './store';
 import type { Measure, Workout } from './types';
@@ -35,6 +35,25 @@ export function removeMeasure(m: Measure): void {
   if (!m.fromHealth && useStore.getState().health) void unsaveMeasure(m.id).catch(() => undefined);
 }
 
+/** One at a time and in order, so a rating never arrives before its workout, or after a newer rating. */
+let saving: Promise<unknown> = Promise.resolve();
+function inTurn<X>(job: () => Promise<X>): Promise<X> {
+  const mine = saving.then(job);
+  saving = mine.catch(() => undefined);
+  return mine;
+}
+
+export function logWorkout(w: Workout): void {
+  if (useStore.getState().health) void inTurn(() => saveToHealth(w)).catch(() => undefined);
+}
+
+/** Keeps a rating with the workout, and in Apple Health when it's connected. True means Apple Health has it. */
+export async function rateWorkout(id: string, score: number | null): Promise<boolean> {
+  useStore.getState().setEffort(id, score);
+  if (!useStore.getState().health) return false;
+  return inTurn(() => saveEffort(id, score)).catch(() => false);
+}
+
 /** Counts how often Apple's permission sheet has been answered. */
 const useAsked = create(() => 0);
 export const healthAnswered = () => useAsked.setState((n) => n + 1, true);
@@ -61,6 +80,8 @@ export const useReadiness = () => useHealthRead(readToday);
 export const useHeight = () => useHealthRead(readHeight);
 export const useWorkoutStats = (from: number, to: number) => useHealthRead(useCallback(() => readWorkoutStats(from, to), [from, to]));
 
+export const useDistance = (from: number, to: number) => useHealthRead(useCallback(() => readDistance(from, to), [from, to]));
+
 const NOTHING: ReadonlyMap<string, WorkoutStats> = new Map();
 /** Heart rate and calories for several workouts, by workout id. Ones nothing measured are left out. Keep `list` the same between renders. */
 export function useWorkoutsStats(list: Workout[]): ReadonlyMap<string, WorkoutStats> {
@@ -73,6 +94,9 @@ export function useWorkoutsStats(list: Workout[]): ReadonlyMap<string, WorkoutSt
 
 /** Apple's permission sheet has no close button and can't be given one, so we say how to leave it before it opens. */
 export const HEALTH_WAY_OUT = 'Everything on Apple’s screen is optional. To leave without sharing, tap Don’t Allow. You may need to scroll down to it.';
+
+/** Goes up when the app asks for something new, so people who closed the card are offered it once more. */
+export const HEALTH_ITEMS = 2;
 
 /** Whether Apple has new things to ask about. */
 export const useHealthHasMore = () => useHealthRead(healthHasMore);

@@ -55,6 +55,8 @@ export type Workout = {
   /** Set when it came from a routine, so it doesn't move the weekly plan on. */
   routineId?: string;
   restSeconds?: number;
+  /** How hard it felt, from 1 to 10. */
+  effort?: number | null;
   updatedAt: number;
   /** Tombstone, so a delete on one device reaches the others. */
   deletedAt?: number | null;

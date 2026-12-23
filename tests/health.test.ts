@@ -1,25 +1,28 @@
 import { coachContext } from '@/lib/coach';
-import { readMeasures, readRecovery, readWorkoutStats, saveMeasure, saveToHealth, unsaveMeasure } from '@/lib/health.ios';
+import { readDistance, readMeasures, readRecovery, readWorkoutStats, saveEffort, saveMeasure, saveToHealth, unsaveMeasure } from '@/lib/health.ios';
 import { nights, readiness } from '@/lib/readiness';
 import { useStore } from '@/lib/store';
 import type { Workout } from '@/lib/types';
 
+const mockEffort = jest.fn(async (_id: string, _score: number | null) => true);
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), requireOptionalNativeModule: () => ({ save: (id: string, score: number | null) => mockEffort(id, score) }) }));
 jest.mock('@kingstinct/react-native-healthkit', () => ({
   AuthorizationRequestStatus: { shouldRequest: 1 },
   AuthorizationStatus: { sharingAuthorized: 2 },
   CategoryValueSleepAnalysis: { inBed: 0, asleepUnspecified: 1, awake: 2, asleepCore: 3, asleepDeep: 4, asleepREM: 5 },
   ComparisonPredicateOperator: { equalTo: 4 },
-  WorkoutActivityType: { flexibility: 62, traditionalStrengthTraining: 50 },
+  WorkoutActivityType: { running: 37, walking: 52, hiking: 24, flexibility: 62, traditionalStrengthTraining: 50 },
   authorizationStatusFor: jest.fn((_: string) => 2),
   currentAppSource: () => ({ bundleIdentifier: 'com.squareup365.app' }),
   deleteObjects: jest.fn(async () => 1),
   queryCategorySamples: jest.fn(),
   queryQuantitySamples: jest.fn(),
   queryStatisticsForQuantity: jest.fn(),
+  queryWorkoutSamples: jest.fn(),
   saveQuantitySample: jest.fn(async () => undefined),
   saveWorkoutSample: jest.fn(async () => undefined),
 }));
-const kit = jest.requireMock('@kingstinct/react-native-healthkit') as Record<'authorizationStatusFor' | 'deleteObjects' | 'queryCategorySamples' | 'queryQuantitySamples' | 'queryStatisticsForQuantity' | 'saveQuantitySample' | 'saveWorkoutSample', jest.Mock>;
+const kit = jest.requireMock('@kingstinct/react-native-healthkit') as Record<'authorizationStatusFor' | 'deleteObjects' | 'queryCategorySamples' | 'queryQuantitySamples' | 'queryStatisticsForQuantity' | 'queryWorkoutSamples' | 'saveQuantitySample' | 'saveWorkoutSample', jest.Mock>;
 
 const HOUR = 3_600_000;
 const at = (when: string) => new Date(when).getTime();
@@ -89,6 +92,25 @@ describe('Apple Health', () => {
     kit.queryQuantitySamples.mockResolvedValue([]);
     kit.queryCategorySamples.mockResolvedValue([0, 1, 2, 3, 4, 5].map((value) => ({ value, startDate: new Date(now + value), endDate: new Date(now + value + 1) })));
     expect((await readRecovery(now)).asleep.map((s) => s.from - now)).toEqual([1, 3, 4, 5]);
+  });
+  it('adds up runs and walks recorded during the workout, each once', async () => {
+    const MIN = 60_000;
+    const walk = (type: number, from: number, to: number, metres: number, bundleIdentifier = 'com.apple.health.watch') => ({
+      workoutActivityType: type, startDate: new Date(now + from * MIN), endDate: new Date(now + to * MIN), sourceRevision: { source: { bundleIdentifier } }, getStatistic: async () => ({ sumQuantity: { quantity: metres } }),
+    });
+    const during = async (...list: object[]) => {
+      kit.queryWorkoutSamples.mockResolvedValue(list);
+      return readDistance(now, now + 60 * MIN);
+    };
+    expect(await during(walk(37, 5, 25, 3200), walk(37, 6, 25, 3190, 'com.strava'), walk(52, 40, 50, 800))).toBe(4000);
+    expect(await during(walk(50, 0, 60, 900), walk(37, 0, 60, 900, 'com.squareup365.app'))).toBeNull();
+    // Most of this run was before the workout.
+    expect(await during(walk(37, -50, 5, 9000))).toBeNull();
+  });
+  it('passes on an effort score, and clears it', async () => {
+    expect(await saveEffort('w1', 7)).toBe(true);
+    await saveEffort('w1', null);
+    expect(mockEffort.mock.calls).toEqual([['w1', 7], ['w1', null]]);
   });
   it('never saves a calorie figure with a workout', async () => {
     await saveToHealth({ id: 'w', title: '', place: 'gym', startedAt: now - HOUR, finishedAt: now, exercises: [], updatedAt: now } as Workout);

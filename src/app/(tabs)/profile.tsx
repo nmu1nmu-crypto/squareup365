@@ -62,7 +62,7 @@ export default function ProfileTab() {
             <LinkRow icon="trophy" title="Goals and awards" onPress={() => router.push('/goals')} />
             <LinkRow icon="ruler" title="Body measures" detail="Weight, waist and body fat" onPress={() => router.push('/measures')} />
           </Lines>
-          <HealthMore text="We can now show heart rate and calories for workouts, sync more body measures, and suggest easier days from your sleep." />
+          <HealthMore text="We can now save how hard a workout felt and show the distance of a run on your watch, as well as heart rate, calories, body measures and sleep." />
           <Lines>
             {healthAvailable() && <Health />}
             <Row style={styles.line}>
@@ -175,7 +175,7 @@ function Health() {
       <View style={{ flex: 1 }}>
         <T v="strong">Apple Health</T>
         <T v="small" tone={failed ? 'soft' : 'muted'}>
-          {failed ? 'Apple Health isn’t connected. Switch it on to try again.' : on ? 'To change what’s shared, open the Health app, tap your picture, then Apps. What we read from Health stays on this device.' : 'Saves workouts and body measures, and brings in measures, heart rate, calories and sleep.'}
+          {failed ? 'Apple Health isn’t connected. Switch it on to try again.' : on ? 'To change what’s shared, open the Health app, tap your picture, then Apps. What we read from Health stays on this device.' : 'Saves workouts and body measures, and brings in measures, heart rate, calories, distance and sleep.'}
         </T>
       </View>
       <Switchy label="Apple Health" value={on} onChange={(v) => void turn(v)} />
