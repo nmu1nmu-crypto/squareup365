@@ -16,6 +16,8 @@ test('users only reach their own rows', async () => {
     create schema auth; grant usage on schema auth to public;
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     insert into auth.users values ('${A}'), ('${B}');`);
   for (const file of readdirSync(MIGRATIONS).sort()) await db.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'));
   const as = async (uid, sql, role = 'authenticated') => {
