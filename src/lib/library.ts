@@ -4,6 +4,7 @@ import type { CustomExercise } from './types';
 const STEP: Record<Load, { startKg: number; stepKg: number; equipment: string }> = {
   pair: { startKg: 6, stepKg: 2, equipment: 'Dumbbells' },
   single: { startKg: 8, stepKg: 2, equipment: 'One weight' },
+  barbell: { startKg: 20, stepKg: 2.5, equipment: 'Barbell' },
   machine: { startKg: 20, stepKg: 2.5, equipment: 'Machine' },
   bodyweight: { startKg: 0, stepKg: 0, equipment: 'No equipment' },
 };

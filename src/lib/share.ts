@@ -15,7 +15,7 @@ type Payload = {
 export type Shared = { title: string; restSeconds: number; items: PlanItem[]; custom: Payload['x'] };
 
 const LINK = 'squareup365://shared?d=';
-const LOADS = ['pair', 'single', 'machine', 'bodyweight'];
+const LOADS = ['pair', 'single', 'barbell', 'machine', 'bodyweight'];
 
 const encode = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 function decode(code: string): string {

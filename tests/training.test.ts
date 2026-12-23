@@ -1,7 +1,8 @@
+import type { Kit } from '@/data/equipment';
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { fromUnit, loadLabel, weightNumber } from '@/lib/format';
 import { isLocked } from '@/lib/premium';
-import { fits } from '@/lib/setup';
+import { fits, type Setup } from '@/lib/setup';
 import { mergeWorkouts } from '@/lib/sync';
 import { buildPlan, daysTrainedInYear, estimateMinutes, monthStats, nextSession, oneRepMax, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
@@ -14,10 +15,11 @@ const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntr
 };
 
 describe('library', () => {
-  it('has two exercises for each of the 8 body parts, with unique ids', () => {
+  it('has at least two exercises for each of the 8 body parts, with unique ids', () => {
     const counts: Record<string, number> = {};
     for (const e of EXERCISES) counts[e.bodyPart] = (counts[e.bodyPart] ?? 0) + 1;
-    expect(Object.values(counts)).toEqual(Array(8).fill(2));
+    expect(Object.keys(counts)).toHaveLength(8);
+    expect(Math.min(...Object.values(counts))).toBeGreaterThanOrEqual(2);
     expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
   });
 });
@@ -89,6 +91,32 @@ describe('progression', () => {
   it('fills a new workout with the suggested weights', () => {
     const w = startWorkout({ title: 'Push', items: [{ exerciseId: 'incline-press', sets: 3, reps: 10 }] }, { place: 'gym' }, [good]);
     expect(w.exercises[0].sets.map((s) => [s.kg, s.reps, s.done])).toEqual([[22, 10, false], [22, 10, false], [22, 10, false]]);
+  });
+});
+
+describe('barbells, kettlebells and bands', () => {
+  const at = (equipment: Setup['equipment'], dumbbells?: number[]): Setup => ({ place: 'gym', equipment, ...(dumbbells && { dumbbells: { gym: dumbbells } }) });
+  const squat = getExercise('back-squat')!;
+  const swing = getExercise('kettlebell-swing')!;
+  it('keeps a weight without any dumbbells, and ignores the dumbbell list', () => {
+    expect(suggest(squat, 6, [], at({ gym: ['barbell', 'squat-rack'] })).kg).toBe(30);
+    expect(suggest(swing, 10, [], at({ gym: ['kettlebells'] })).kg).toBe(12);
+    expect(suggest(swing, 10, [], at({ gym: ['kettlebells', 'dumbbells'] }, [4, 6])).kg).toBe(12);
+  });
+  it('never goes below an empty bar', () => {
+    const miss = (d: string) => log(d, 'back-squat', 10, [set(20, 10), set(20, 6, 10)]);
+    expect(suggest(squat, 10, [miss('2026-12-10'), miss('2026-12-07')]).kg).toBe(20);
+  });
+  it('labels and adds up each kind of weight', () => {
+    expect(loadLabel(squat, 60, 'kg')).toBe('60 kg');
+    expect(loadLabel(getExercise('band-row')!, 0, 'kg')).toBe('Band');
+    expect(workoutVolume(log('2026-12-10', 'back-squat', 10, [set(60, 10)]))).toBe(600);
+  });
+  it('only offers them where you have the kit', () => {
+    const ids = (kit: Kit[]) => EXERCISES.filter((e) => fits(e, at({ gym: kit }))).map((e) => e.id);
+    expect(ids(['bands'])).toEqual(expect.arrayContaining(['band-row', 'band-pull-apart']));
+    expect(ids(['barbell'])).not.toContain('back-squat');
+    expect(ids([])).not.toContain('leg-press');
   });
 });
 

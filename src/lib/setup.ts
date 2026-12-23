@@ -28,15 +28,20 @@ export function fits(ex: Exercise, s: Setup): boolean {
   return ex.needs.every((group) => group.some((k) => kit.includes(k)));
 }
 
+/** True for lifts done with dumbbells, so the dumbbells you own decide the weight. */
+function withDumbbells(ex: Exercise): boolean {
+  return (ex.load === 'pair' || ex.load === 'single') && !ex.needs.flat().includes('kettlebells');
+}
+
 /** True when this lift would be done without a weight here, such as split squats in a hotel room. */
 export function unloaded(ex: Exercise, s: Setup): boolean {
   if (ex.load === 'bodyweight') return true;
-  return !ex.custom && ex.load !== 'machine' && !kitFor(s).includes('dumbbells');
+  return !ex.custom && withDumbbells(ex) && !kitFor(s).includes('dumbbells');
 }
 
 /** The dumbbells you can choose from, lightest first, or null when any weight will do. */
 export function weightsFor(ex: Exercise, s: Setup): number[] | null {
-  if (ex.load !== 'pair' && ex.load !== 'single') return null;
+  if (!withDumbbells(ex)) return null;
   const list = s.dumbbells?.[s.place];
   return list?.length ? [...list].sort((a, b) => a - b) : null;
 }

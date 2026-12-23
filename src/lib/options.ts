@@ -41,6 +41,7 @@ export const LEVELS: { value: Experience; label: string; detail: string }[] = [
 export const LOADS: { value: Load; label: string }[] = [
   { value: 'pair', label: 'Two dumbbells' },
   { value: 'single', label: 'One weight' },
+  { value: 'barbell', label: 'Barbell' },
   { value: 'machine', label: 'Machine' },
   { value: 'bodyweight', label: 'Bodyweight' },
 ];
