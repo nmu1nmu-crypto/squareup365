@@ -64,7 +64,14 @@ export type Workout = {
 
 export type PlanItem = { exerciseId: string; sets: number; reps: number };
 export type PlanSession = { title: string; note: string; items: PlanItem[] };
-export type Plan = { source: 'rules' | 'coach'; key: string; sessions: PlanSession[]; createdAt: number };
+export type Plan = {
+  source: 'rules' | 'coach';
+  /** Which version of our own rules made it. Missing on plans from before December 2026 and on ones the AI wrote. */
+  rules?: number;
+  key: string;
+  sessions: PlanSession[];
+  createdAt: number;
+};
 
 /** Anything the user makes that syncs as one JSON record. */
 type Synced = { id: string; updatedAt: number; deletedAt?: number | null };

@@ -8,7 +8,7 @@ The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, 
 
 What's in it:
 
-- **GymPal**, the trainer (`src/lib/trainer.ts`): builds a session from the muscles, time, energy and equipment you pick, or from a typed or dictated sentence. It is plain rules on the device, not AI. The name lives in `TRAINER_NAME`.
+- **GymPal**, the trainer (`src/lib/trainer.ts`): builds a session from the muscles, time, energy and equipment you pick, or from a typed or dictated sentence. It is plain rules on the device, not AI. The evidence behind the rules and the AI prompts is in `docs/training-evidence.md`. The name lives in `TRAINER_NAME`.
 - **Weekly plan** for the 2 to 5 days you pick, fitted to how long you have, your own routines, ready-made routines and sharing by link.
 - **Your equipment** per place, from 63 pictured pieces (`src/data/equipment.ts`), including which dumbbells you own. Suggestions only use those. An exercise names what it needs in `needs`; pieces no exercise needs yet can still be picked.
 - **History** (`src/app/(tabs)/history.tsx`): one tab for the weekly chart, calendar, goals, monthly and weekly summaries, every workout, awards and body measures.

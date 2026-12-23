@@ -1,9 +1,10 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { EXERCISES, getExercise } from '@/data/exercises';
-import { fits } from './setup';
+import { DEFAULT_REST, experienceOf, fits } from './setup';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { finished, monthStats, suggest, targetReps, validateCoachPlan, weekStreak } from './training';
+import { recentSets } from './trainer';
 import type { SetEntry, Workout } from './types';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -11,16 +12,35 @@ export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 /** Off until the coach function has its AI keys. See README. */
 export const coachAvailable = supabase !== null && process.env.EXPO_PUBLIC_COACH_ENABLED === '1';
 
-/** What the coach is told: goal, setup and recent sets. No name, email or body choice. */
-export function coachContext() {
+/** What the coach is told: goal, setup, plan and recent sets. No name, email or body choice, and nothing from Apple Health. */
+export function coachContext(now = Date.now()) {
   const { profile, plan, workouts } = useStore.getState();
+  const p = profile!;
+  const planned = new Map(plan?.sessions.flatMap((s) => s.items).map((i) => [i.exerciseId, i.reps]));
+  // Someone with under two weeks of history is averaged over the time they have, so a good first week doesn't look like half of one.
+  const first = finished(workouts).at(-1)?.finishedAt ?? now;
+  const weeks = Math.min(2, Math.max(1, (now - first) / (7 * 86_400_000)));
   return {
-    goal: profile!.goal,
-    daysPerWeek: profile!.daysPerWeek,
-    place: profile!.place,
-    unit: profile!.unit,
+    goal: p.goal,
+    experience: experienceOf(p),
+    daysPerWeek: p.daysPerWeek,
+    minutesPerSession: p.minutes,
+    restSeconds: p.restSeconds ?? DEFAULT_REST,
+    place: p.place,
+    unit: p.unit,
+    dumbbellsKg: p.dumbbells?.[p.place]?.length ? p.dumbbells[p.place] : undefined,
     plan: plan?.sessions.map((s) => ({ title: s.title, items: s.items })),
-    library: EXERCISES.filter((e) => !e.manual && fits(e, profile!)).map((e) => ({ id: e.id, name: e.timed ? `${e.name} (reps are seconds)` : e.name, bodyPart: e.bodyPart })),
+    nextWeights: [...planned].flatMap(([id, reps]) => {
+      const ex = getExercise(id);
+      if (!ex) return [];
+      const next = suggest(ex, reps, workouts, p);
+      return [{ id, ...(next.kg ? { kg: next.kg } : {}), [ex.timed ? 'seconds' : 'reps']: next.reps, why: next.reason }];
+    }),
+    library: EXERCISES.filter((e) => !e.manual && fits(e, p)).map((e) => {
+      const also = [...new Set(e.muscles.filter((m) => m.part !== e.bodyPart && m.effort !== 'light').map((m) => m.part))];
+      return { id: e.id, name: e.timed ? `${e.name} (reps are seconds)` : e.name, bodyPart: e.bodyPart, ...(also.length ? { also } : {}), ...(e.small ? { small: true } : {}) };
+    }),
+    weeklySets: Object.fromEntries(Object.entries(recentSets(workouts, now)).map(([part, sets]) => [part, Math.round(sets / weeks)])),
     recentWorkouts: finished(workouts).slice(0, 8).map(brief),
   };
 }

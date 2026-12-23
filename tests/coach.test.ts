@@ -1,3 +1,5 @@
+import { coachContext } from '@/lib/coach';
+import { useStore } from '@/lib/store';
 import { answer, outOfCredit, type Ask, type Claude } from '../supabase/functions/coach/ai';
 
 const ask: Ask = { system: 'S', messages: [{ role: 'user', content: 'hi' }], maxTokens: 100, effort: 'low' };
@@ -34,5 +36,16 @@ describe('GymPal chat', () => {
     expect((await answer(plan, null, 'key', glm('```json\n{"a":1}\n```'))).text).toBe('{"a":1}');
     expect((await answer(plan, null, 'key', glm('{', { finish_reason: 'length' }))).end).toBe('cut');
     await expect(answer(ask, null, 'key', async () => new Response('{"error":{"code":402,"message":"no credits"}}', { status: 402 }))).rejects.toMatchObject({ status: 402 });
+  });
+});
+
+describe('what GymPal is told', () => {
+  it('includes level, time and next weights, and stays well inside the size limit', () => {
+    useStore.getState().completeOnboarding({ body: 'male', goal: 'muscle', daysPerWeek: 5, place: 'gym', theme: 'green', unit: 'kg', experience: 'new', minutes: 45 });
+    const told = coachContext();
+    expect(told).toMatchObject({ experience: 'new', minutesPerSession: 45, restSeconds: 90 });
+    expect(told.nextWeights.length).toBeGreaterThan(5);
+    expect(JSON.stringify(told)).not.toMatch(/"(body|email|name)":"(male|female)/);
+    expect(JSON.stringify(told).length).toBeLessThan(25_000);
   });
 });

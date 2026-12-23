@@ -8,7 +8,7 @@ import { DEFAULT_REST } from './setup';
 import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
-import { buildPlan, makeSets, newId, nextSession, planKey, startSets, startWorkout, suggest, targetReps, type Session } from './training';
+import { buildPlan, makeSets, newId, nextSession, outdated, planKey, startSets, startWorkout, suggest, targetReps, type Session } from './training';
 import type { CustomExercise, Measure, Plan, PlanItem, Profile, Routine, SetEntry, Workout } from './types';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
@@ -288,8 +288,8 @@ export const useStore = create<State & Actions>()(
       onRehydrateStorage: () => () =>
         useStore.setState((s) => ({
           hydrated: true,
-          // A stored plan can go stale when the exercise library changes, so rebuild it if any id is gone.
-          plan: s.profile && !s.plan?.sessions.every((x) => x.items.every((i) => getExercise(i.exerciseId))) ? buildPlan(s.profile) : s.plan,
+          // A stored plan can go stale when the exercise library or our rules change.
+          plan: s.profile && outdated(s.plan) ? buildPlan(s.profile) : s.plan,
         })),
     },
   ),

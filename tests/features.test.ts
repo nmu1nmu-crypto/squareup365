@@ -49,9 +49,9 @@ describe('the dumbbells you own', () => {
   });
   it('goes up to the next one, and builds reps first before a big jump', () => {
     const ten = log('2026-12-10', 'incline-press', 10, [set(10, 10)]);
-    expect(suggest(press, 10, [ten], at([8, 10, 12]))).toMatchObject({ kg: 12, reps: 10, change: 'up' });
+    expect(suggest(press, 10, [ten], at([8, 10, 11]))).toMatchObject({ kg: 11, reps: 10, change: 'up' });
     expect(suggest(press, 10, [ten], at([10, 20]))).toMatchObject({ kg: 10, reps: 11, change: 'up' });
-    expect(suggest(press, 10, [log('2026-12-12', 'incline-press', 14, [set(10, 14)])], at([10, 20]))).toMatchObject({ kg: 20, reps: 10 });
+    expect(suggest(press, 10, [log('2026-12-12', 'incline-press', 16, [set(10, 16)])], at([10, 20]))).toMatchObject({ kg: 20, reps: 10 });
   });
   it('adds reps on the heaviest one, up to 20', () => {
     expect(suggest(curl, 10, [log('2026-12-10', 'dumbbell-curl', 12, [set(10, 12)])], at([8, 10]))).toMatchObject({ kg: 10, reps: 13 });
@@ -90,6 +90,13 @@ describe('trainer', () => {
     expect(getExercise(ask('normal').items[0].exerciseId)!.bodyPart).toBe('quads');
     const total = (e: Energy) => ask(e).items.reduce((t, i) => t + i.sets, 0);
     expect(total('low')).toBeLessThan(total('high'));
+  });
+  it('does big lifts before small ones, and keeps to a few exercises so they can progress', () => {
+    const now = new Date('2026-12-21T12:00').getTime();
+    const order = buildSession({ parts: ['biceps', 'back', 'core', 'quads'], minutes: 45, energy: 'normal' }, profile, [], [], now)!.items.map((i) => getExercise(i.exerciseId)!.bodyPart);
+    expect(order.slice(0, 2).sort()).toEqual(['back', 'quads']);
+    const past = ['back-squat', 'leg-press', 'split-squat'].map((id, i) => log(`2026-12-${10 + i * 2}`, id, 10, [set(20, 10)]));
+    expect(buildSession({ parts: ['quads'], minutes: 45, energy: 'normal' }, profile, past, [], now)!.items.map((i) => i.exerciseId)).toEqual(['back-squat', 'leg-press', 'split-squat']);
   });
   it.each([
     ['20 minutes, legs, feeling tired', { parts: ['quads', 'glutes', 'calves'], minutes: 20, energy: 'low' }],

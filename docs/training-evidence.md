@@ -1,0 +1,45 @@
+# What GymPal's training advice is based on
+
+Reviewed 23 December 2026. Look again at least once a year, and when the American College of Sports Medicine (ACSM) or the World Health Organization updates its guidance. The numbers live in `supabase/functions/coach/prompts.ts` (AI chat and AI weeks), `src/lib/training.ts` (weekly plan, weights) and `src/lib/trainer.ts` (one-off sessions). Change them together.
+
+This is a review of published research by an AI assistant. No qualified trainer, physiotherapist or doctor has checked it yet. Some papers were read only as an abstract or press release, marked * below.
+
+| Topic | What the evidence says | How sure | In the app |
+| --- | --- | --- | --- |
+| How often | At least 2 sessions a week for each major muscle group [1, 2]. For growth, frequency matters little once weekly sets are equal [3]. | Good for strength, mixed for growth | Every big muscle at least twice in each weekly plan |
+| Weekly sets | About 10 or more a week for growth [1]. Growth is measurable from about 4, and each extra set adds less, more so past about 18 [3]. | Good, though the exact curve is uncertain | Spare time stops going to a muscle at 12 (new), 18 or 22 (experienced) sets. Helping muscles count as half, as in [3]. The three limits are our reading of [3]. |
+| Load for strength | About 80% of a one-rep max or more, 2 to 3 sets, done early in the session [1]. | Good | Sets of 6 on big lifts, which is close to 80% with 2 reps spare |
+| Small lifts | No direct trial behind the exact number. | Practical choice | At least 10 reps on raises, curls and similar |
+| Going to failure | No consistent benefit [1]. Growth rises a little closer to failure, strength doesn't [4]*. | Mixed for growth | Stop 1 to 3 reps short |
+| Rest | Growth: a small benefit above 60 seconds and nothing clear above 90 [5]. Strength: a 2017 review suggested over 2 minutes for trained lifters [6]*, and a 2026 review found no clear difference [7]*. | Mixed | 90 seconds by default, and people can change it |
+| Adding weight | Go up 2 to 10% once the target is beaten by 1 or 2 reps [8]*. Adding reps builds muscle about as well as adding weight [9]. | Good | Up one step at effort 8 or below. If the step is over 10%, reps build up first. How many reps is an estimate from the Epley formula. |
+| Exercise order | Whatever comes first gains the most strength. Growth isn't affected [10]*. | Good | Big lifts first |
+| Changing exercises | Some planned variety helps. Too much random change may hold back gains [11]*. | Limited: 8 studies of young men | Rotates between 3 exercises for each body part |
+| Bad sleep | About 3% less strength after sleep loss [12]. | Fair | Suggests an easier session, not a rest day |
+| Cardio | 150 minutes of moderate or 75 of vigorous activity a week [13]. | Good | Chat mentions it. Plans don't add cardio by themselves. |
+| Protein | About 1.6 g per kg a day is enough for most people who lift [14]. | Fair: the likely range is 1.0 to 2.2. | Chat only |
+
+## Known gaps
+
+- With no equipment, nothing in the library trains the back or biceps directly.
+- Resting heart rate as a sign of a hard day is a common rule of thumb. This review didn't look for evidence on it.
+- Most studies are short and use young adults, so advice for older people is less certain.
+
+## Sources
+
+1. [ACSM position stand, 2026](https://experts.mcmaster.ca/scholarly-works/3873753): 137 systematic reviews, over 30,000 people
+2. [ACSM summary of the 2026 guidelines](https://acsm.org/resistance-training-guidelines-update-2026/)
+3. [Pelland and others, weekly sets and frequency](https://sportrxiv.org/index.php/server/preprint/view/460): 67 studies, read as a 2024 preprint
+4. [Robinson and others, closeness to failure, 2024](https://www.eurekalert.org/news-releases/1053119): 55 studies
+5. [Singer and others, rest and growth, 2024](https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full): 9 studies
+6. [Grgic and others, rest and strength](https://www.pubmed.gov/28933024/): 23 studies
+7. [Men and others, rest and strength, 2026](https://news-medical.net/news/20261209/Does-resting-longer-between-sets-really-make-you-stronger.aspx): 21 studies
+8. [ACSM position stand, 2009](https://pubmed.ncbi.nlm.nih.gov/19204579/)
+9. [Plotkin and others, adding reps or weight, 2022](https://peerj.com/articles/14142): one trial, 38 people finished
+10. [Nunes and others, exercise order](https://www.pubmed.gov/32077380/)
+11. [Kassiano and others, varying exercises, 2022](https://pubmed.ncbi.nlm.nih.gov/35438660/)
+12. [Craven and others, sleep loss, 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9584849)
+13. [UK Chief Medical Officers' guidelines](https://gov.uk/government/publications/physical-activity-guidelines-adults-and-older-adults/physical-activity-for-adults-and-older-adults-19-and-over-text-of-the-infographic)
+14. [Morton and others, protein, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/): 49 studies
+
+AI-written plans score better with experts when the prompt has more detail about the person ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11963122/)), and tend to be vague about effort ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12492345/)). That is why the prompt includes level, time, weekly sets and next weights.

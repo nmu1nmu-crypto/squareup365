@@ -4,7 +4,7 @@ import { fromUnit, loadLabel, weightNumber } from '@/lib/format';
 import { isLocked } from '@/lib/premium';
 import { fits, type Setup } from '@/lib/setup';
 import { mergeWorkouts } from '@/lib/sync';
-import { buildPlan, daysTrainedInYear, estimateMinutes, monthStats, nextSession, oneRepMax, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
+import { BIG, buildPlan, daysTrainedInYear, estimateMinutes, monthStats, nextSession, oneRepMax, outdated, setsByPart, startWorkout, suggest, validateCoachPlan, weekStreak, workoutVolume } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
 
 const press = getExercise('incline-press')!;
@@ -42,11 +42,35 @@ describe('plan', () => {
     const ids = buildPlan({ goal: 'muscle', place: 'gym', daysPerWeek: 3 }).sessions.flatMap((s) => s.items.map((i) => i.exerciseId));
     expect(new Set(ids).size).toBeGreaterThanOrEqual(14);
   });
+  it('trains every big muscle at least twice a week, without piling sets on one', () => {
+    for (const goal of ['strength', 'muscle', 'fitness'] as const)
+      for (const place of ['gym', 'home'] as const)
+        for (const experience of ['new', 'some', 'experienced'] as const)
+          for (const daysPerWeek of [2, 3, 4, 5] as const)
+            for (const minutes of [undefined, 30, 45, 60]) {
+              const { sessions } = buildPlan({ goal, place, experience, daysPerWeek, minutes });
+              for (const part of BIG) expect(sessions.filter((s) => s.items.some((i) => getExercise(i.exerciseId)!.bodyPart === part)).length).toBeGreaterThanOrEqual(2);
+              const sets = setsByPart(sessions.flatMap((s) => s.items));
+              for (const part of BIG) expect(sets[part]).toBeLessThanOrEqual(26);
+            }
+  });
+  it('keeps raises, curls and calf work out of heavy low reps', () => {
+    const items = buildPlan({ goal: 'strength', place: 'gym', daysPerWeek: 4 }).sessions.flatMap((s) => s.items);
+    for (const i of items) expect(i.reps).toBeGreaterThanOrEqual(getExercise(i.exerciseId)!.small ? 10 : 6);
+    expect(items.some((i) => i.reps === 6)).toBe(true);
+  });
+  it('makes plans from older rules again, but leaves a week the AI wrote', () => {
+    const plan = buildPlan({ goal: 'muscle', place: 'gym', daysPerWeek: 3 });
+    expect(outdated(plan)).toBe(false);
+    expect(outdated({ ...plan, rules: undefined })).toBe(true);
+    expect(outdated({ ...plan, source: 'coach', rules: undefined })).toBe(false);
+    expect(outdated(null)).toBe(true);
+  });
   it('moves to the next session after one is finished and wraps round', () => {
     const plan = buildPlan({ goal: 'muscle', place: 'gym', daysPerWeek: 3 }, 0);
     expect(nextSession(plan, []).index).toBe(0);
-    expect(nextSession(plan, [log('2026-12-01', 'push-up', 10, [set(0, 10)])]).index).toBe(1);
-    expect(nextSession(plan, [log('2026-12-02', 'crunch', 10, [set(0, 10)], { title: 'Legs' })]).index).toBe(0);
+    expect(nextSession(plan, [log('2026-12-01', 'push-up', 10, [set(0, 10)], { title: 'Full body A' })]).index).toBe(1);
+    expect(nextSession(plan, [log('2026-12-02', 'crunch', 10, [set(0, 10)], { title: 'Full body C' })]).index).toBe(0);
   });
 });
 
@@ -75,6 +99,15 @@ describe('progression', () => {
     const miss = (d: string) => log(d, 'incline-press', 10, [set(20, 10), set(20, 7, 10)]);
     expect(suggest(press, 10, [miss('2026-12-10'), miss('2026-12-07')])).toMatchObject({ kg: 18, change: 'down' });
   });
+  it('builds reps before a jump of more than 10%, and only then goes up', () => {
+    const raise = getExercise('lateral-raise')!;
+    const did = (target: number, reps = target, kg = 4) => log('2026-12-10', 'lateral-raise', target, [set(kg, reps)]);
+    expect(suggest(raise, 10, [did(10)])).toMatchObject({ kg: 4, reps: 11, change: 'up' });
+    expect(suggest(raise, 10, [did(16)])).toMatchObject({ kg: 5, reps: 10, change: 'up' });
+    // Two misses while building extra reps isn't a reason to drop, as long as the target itself is met.
+    expect(suggest(raise, 10, [did(14, 12), did(14, 12)])).toMatchObject({ kg: 4, reps: 14, change: 'hold' });
+    expect(suggest(raise, 10, [did(14, 9), did(14, 9)])).toMatchObject({ kg: 3, change: 'down' });
+  });
   it('adds reps to bodyweight work, up to 20', () => {
     const pushup = getExercise('push-up')!;
     expect(suggest(pushup, 10, [log('2026-12-10', 'push-up', 10, [set(0, 10)])])).toMatchObject({ reps: 11, kg: 0 });
@@ -84,7 +117,7 @@ describe('progression', () => {
     const split = getExercise('split-squat')!;
     const gym = log('2026-12-01', 'split-squat', 10, [set(12, 10)]);
     const trip = log('2026-12-10', 'split-squat', 10, [set(0, 10)], { place: 'travel' });
-    expect(suggest(split, 10, [trip, gym], { place: 'gym' }).kg).toBe(14);
+    expect(suggest(split, 10, [trip, gym], { place: 'gym' })).toMatchObject({ kg: 12, reps: 11, change: 'up' });
     expect(suggest(split, 10, [trip, gym], { place: 'travel' }).kg).toBe(0);
     expect(suggest(press, 10, [{ ...good, deletedAt: 1 }]).change).toBe('first');
   });

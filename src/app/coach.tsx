@@ -83,7 +83,7 @@ export default function Coach() {
             </>
           ) : !consent ? (
             <>
-              <T>{TRAINER_NAME} chat uses AI: Claude, made by Anthropic, or GLM through OpenRouter when Claude isn’t available. They’re sent your goal, equipment, recent sets and what you type here, but not your name or email.</T>
+              <T>{TRAINER_NAME} chat uses AI: Claude, made by Anthropic, or GLM through OpenRouter when Claude isn’t available. They’re sent your goal, experience, training time, equipment, plan, recent sets and what you type here, but not your name or email.</T>
               <Button label="Agree and start" onPress={() => useStore.setState({ coachConsent: true })} />
             </>
           ) : (

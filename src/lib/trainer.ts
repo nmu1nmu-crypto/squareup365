@@ -1,6 +1,6 @@
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type BodyPart, type Exercise } from '@/data/exercises';
 import { fits, unloaded, DEFAULT_REST } from './setup';
-import { estimateMinutes, finished, historyFor, targetReps } from './training';
+import { BIG, estimateMinutes, finished, historyFor, setsByPart, targetReps } from './training';
 import type { PlanItem, Profile, Workout } from './types';
 
 /** The name people see for the built-in trainer. */
@@ -11,6 +11,8 @@ export type TrainerRequest = { parts: BodyPart[]; minutes: number; energy: Energ
 export type TrainerSession = { title: string; items: PlanItem[]; restSeconds: number; minutes: number; why: Record<string, string>; note: string };
 
 const DAY = 86_400_000;
+/** Exercises to rotate between for each body part. */
+const ROTATION = 3;
 const UPPER: BodyPart[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps'];
 const LOWER: BodyPart[] = ['quads', 'glutes', 'calves'];
 export const PRESETS: { label: string; parts: BodyPart[] }[] = [
@@ -21,18 +23,8 @@ export const PRESETS: { label: string; parts: BodyPart[] }[] = [
 
 /** Sets per body part over the last two weeks. Helpers count for half, as in the monthly summary. */
 export function recentSets(workouts: Workout[], now = Date.now(), days = 14): Record<BodyPart, number> {
-  const sets = Object.fromEntries(BODY_PARTS.map((p) => [p, 0])) as Record<BodyPart, number>;
-  for (const w of finished(workouts)) {
-    if (w.finishedAt! < now - days * DAY) break;
-    for (const e of w.exercises) {
-      const ex = getExercise(e.exerciseId);
-      const done = e.sets.filter((s) => s.done).length;
-      // Stretching a muscle isn't training it, so it never makes a body part look done or tired.
-      if (!ex || ex.stretch || !done) continue;
-      for (const part of new Set(ex.muscles.map((m) => m.part))) sets[part] += done * (part === ex.bodyPart ? 1 : 0.5);
-    }
-  }
-  return sets;
+  const recent = finished(workouts).filter((w) => w.finishedAt! >= now - days * DAY);
+  return setsByPart(recent.flatMap((w) => w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.filter((s) => s.done).length, reps: e.targetReps }))));
 }
 
 /** The three body parts trained least, skipping any you worked in the last two days so they can recover. */
@@ -61,7 +53,8 @@ export function partLevels(items: PlanItem[]): Partial<Record<BodyPart, number>>
 /**
  * Builds one session for today. Plain rules, so it is instant, free and works offline:
  *  - the body parts you've trained least come first
- *  - within a body part, the exercise you've left longest comes first
+ *  - within a body part, it rotates through the three exercises you've done most recently, so each comes round often enough to progress
+ *  - lifts for the big muscle groups are done first, while you're fresh
  *  - only exercises your equipment allows, and only as many sets as the time allows
  * Weights come later, from the same progression rules as every other workout.
  */
@@ -72,7 +65,15 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
   const pools = parts.map((part) => {
     const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && !e.manual && fits(e, profile));
     const last = (e: Exercise) => historyFor(e.id, workouts)[0]?.at ?? 0;
-    return pool.sort((a, b) => (newcomer ? Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner') : 0) || last(a) - last(b));
+    const usual = pool.filter((e) => last(e) > now - 42 * DAY).sort((a, b) => last(b) - last(a)).slice(0, ROTATION);
+    // Until there are enough usual ones, something new comes first.
+    const rank = (e: Exercise) => (usual.length === ROTATION && !usual.includes(e) ? 1 : 0);
+    return pool.sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (newcomer ? Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner') || Number(BIG.includes(part) && !!a.small) - Number(BIG.includes(part) && !!b.small) : 0) ||
+        last(a) - last(b),
+    );
   });
   if (!pools.some((p) => p.length)) return null;
 
@@ -91,9 +92,18 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
       if (!ex || (items.length && used + cost(minSets) > budget)) return;
       items.push({ exerciseId: ex.id, sets: minSets, reps: unloaded(ex, profile) ? Math.max(10, targetReps(ex, profile.goal)) : targetReps(ex, profile.goal) });
       used += cost(minSets);
-      why[ex.id] = reason(ex, parts[i], items.length === 1 && parts.length > 1, recent[parts[i]], workouts, now);
     });
   }
+  // Whatever comes first gains the most strength, so big lifts lead and small ones follow.
+  const small = (i: PlanItem) => {
+    const ex = getExercise(i.exerciseId)!;
+    return Number(!!ex.small || !(BIG.includes(ex.bodyPart) || ex.bodyPart === 'shoulders'));
+  };
+  items.sort((a, b) => small(a) - small(b));
+  items.forEach((item, i) => {
+    const ex = getExercise(item.exerciseId)!;
+    why[ex.id] = reason(ex, ex.bodyPart, i === 0 && parts.length > 1 && ex.bodyPart === parts[0], recent[ex.bodyPart], workouts, now);
+  });
   // Spend what is left on extra sets, hardest-hit body parts last.
   for (let added = true; added; ) {
     added = false;
