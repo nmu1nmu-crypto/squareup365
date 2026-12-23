@@ -5,7 +5,7 @@ import { plural } from '@/lib/format';
 import { toExercise } from '@/lib/library';
 import { useLayout } from '@/lib/hooks';
 import { isLocked, useEntitlement } from '@/lib/premium';
-import { fits } from '@/lib/setup';
+import { fits, noEquipment } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { BackCareNote } from './back-care';
@@ -25,13 +25,20 @@ const isSpecial = (g: BodyPart | Special): g is Special => g in SPECIAL;
 const labelOf = (g: BodyPart | Special) => (isSpecial(g) ? SPECIAL[g].label : BODY_PART_LABEL[g]);
 const inGroup = (e: Exercise, g: BodyPart | Special | null) => !g || (isSpecial(g) ? SPECIAL[g].has(e) : e.bodyPart === g);
 
+type KitFilter = 'none' | 'mine';
+/** One at a time, because everything without equipment is also something you have the equipment for. */
+const KIT_FILTERS: { value: KitFilter; label: string }[] = [
+  { value: 'none', label: 'No equipment' },
+  { value: 'mine', label: 'Only what I have equipment for' },
+];
+
 /** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. Your own exercises have an x to delete them. */
 export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exercise, locked: boolean) => void }) {
   const t = useTheme();
   const { width, two } = useLayout();
   const entitlement = useEntitlement();
   const [query, setQuery] = useState('');
-  const [mine, setMine] = useState(false);
+  const [kit, setKit] = useState<KitFilter | null>(null);
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
   const [group, setGroup] = useState<BodyPart | Special | null>(null);
@@ -45,9 +52,9 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
     const q = query.trim().toLowerCase();
     const own = custom.filter((c) => !c.deletedAt).map((c) => ({ e: toExercise(c), i: 0 }));
     return [...own, ...EXERCISES.map((e, i) => ({ e, i }))].filter(
-      ({ e }) => (!mine || !profile || fits(e, profile)) && inGroup(e, group) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
+      ({ e }) => (kit !== 'none' || noEquipment(e)) && (kit !== 'mine' || !profile || fits(e, profile)) && inGroup(e, group) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
     );
-  }, [query, group, mine, profile, custom]);
+  }, [query, group, kit, profile, custom]);
 
   return (
     <>
@@ -76,8 +83,8 @@ export function ExerciseList({ onPick, map }: { map?: boolean; onPick: (e: Exerc
         })}
       </View>
       {group === 'backCare' && <BackCareNote />}
-      <Picks label="Equipment filter" options={[{ value: 'mine', label: 'Only what I have equipment for' }]} chosen={mine ? ['mine'] : []} onToggle={() => setMine(!mine)} />
-      {!shown.length && <T tone="muted">Nothing matches. Try another word or body part.</T>}
+      <Picks label="Equipment filter" options={KIT_FILTERS} chosen={kit ? [kit] : []} onToggle={(k) => setKit(k === kit ? null : k)} />
+      {!shown.length && <T tone="muted">{kit ? 'Nothing matches. Try another word or body part, or turn off the equipment filter.' : 'Nothing matches. Try another word or body part.'}</T>}
       <View style={styles.grid}>
         {shown.map(({ e, i }) => {
           const locked = isLocked(e, i, entitlement);

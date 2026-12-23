@@ -1,7 +1,7 @@
 import { EQUIPMENT_GROUPS } from '@/data/equipment';
 import { EQUIPMENT_PICTURE } from '@/data/equipment-pictures';
 import { EXERCISES, getExercise } from '@/data/exercises';
-import { bestAddition, fits, PRESETS, SPREAD, SUGGESTED, weekdaysOf } from '@/lib/setup';
+import { bestAddition, fits, noEquipment, PRESETS, SPREAD, SUGGESTED, weekdaysOf } from '@/lib/setup';
 import { buildPlan, nextRoutine } from '@/lib/training';
 import type { Experience, Goal, Routine, Workout } from '@/lib/types';
 
@@ -14,6 +14,15 @@ test('every piece of equipment has a picture, and every exercise asks for equipm
   expect(new Set(ids).size).toBe(ids.length);
   expect(Object.keys(EQUIPMENT_PICTURE).sort()).toEqual([...ids].sort());
   for (const e of EXERCISES) for (const k of e.needs.flat()) expect(ids).toContain(k);
+});
+
+test('the "No equipment" filter leaves out anything that needs a thing, even a towel, a step or something to hold', () => {
+  const shown = EXERCISES.filter(noEquipment);
+  // Read the exercise before adding its label here: a new one may need something the equipment list doesn't have.
+  expect([...new Set(shown.map((e) => e.equipment))].sort()).toEqual(['A wall', 'Doorway', 'Mat', 'No equipment', 'Something steady to hold', 'Wall']);
+  expect(shown.filter((e) => e.equipment === 'Something steady to hold').map((e) => e.id)).toEqual(['quad-stretch']);
+  expect(EXERCISES.filter((e) => !e.needs.length && !noEquipment(e)).map((e) => e.id).sort()).toEqual(['calf-raise', 'leg-swings', 'towel-curl']);
+  for (const id of ['bench-dip', 'pull-up', 'box-jump', 'band-row', 'jump-rope', 'foam-roll-quads']) expect(noEquipment(getExercise(id)!)).toBe(false);
 });
 
 test('a suggested week fits the time and the equipment, whatever people answer', () => {

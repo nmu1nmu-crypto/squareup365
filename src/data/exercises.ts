@@ -32,6 +32,8 @@ export type Exercise = {
   equipment: string;
   /** What you must have. Any one item from each group will do. */
   needs: Kit[][];
+  /** Uses an object the equipment list doesn't have, such as a towel or a step. Anyone can do it, but it isn't a "No equipment" exercise. */
+  prop?: boolean;
   load: Load;
   /** Reps are counted per side, so volume doubles. */
   perSide?: boolean;
@@ -1178,6 +1180,7 @@ export const EXERCISES: Exercise[] = [
     fallback: true,
     equipment: 'Towel and a wall',
     needs: [],
+    prop: true,
     load: 'bodyweight',
     startKg: 0,
     stepKg: 0,
@@ -2298,6 +2301,7 @@ export const EXERCISES: Exercise[] = [
     small: true,
     equipment: 'Step, dumbbells optional',
     needs: [],
+    prop: true,
     load: 'pair',
     startKg: 0,
     stepKg: 2,
@@ -3044,6 +3048,7 @@ export const EXERCISES: Exercise[] = [
     level: 'Beginner',
     equipment: 'Something steady to hold',
     needs: [],
+    prop: true,
     load: 'bodyweight',
     perSide: true,
     target: 10,

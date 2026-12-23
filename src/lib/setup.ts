@@ -28,6 +28,9 @@ export function fits(ex: Exercise, s: Setup): boolean {
   return ex.needs.every((group) => group.some((k) => kit.includes(k)));
 }
 
+/** True when all you need is a floor, a wall or a doorway. A mat is only for comfort, so it doesn't count as equipment. */
+export const noEquipment = (ex: Exercise): boolean => ex.load === 'bodyweight' && !ex.needs.length && !ex.prop;
+
 /** Weights that come in their own sizes. */
 const NOT_DUMBBELLS: Kit[] = ['kettlebells', 'medicine-ball', 'sandbag', 'landmine'];
 
