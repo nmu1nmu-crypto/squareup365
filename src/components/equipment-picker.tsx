@@ -1,15 +1,17 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { EQUIPMENT_GROUPS, kitLabel, type Kit } from '@/data/equipment';
 import { EQUIPMENT_PICTURE } from '@/data/equipment-pictures';
 import { EXERCISES, type Place } from '@/data/exercises';
 import { plural, toUnit } from '@/lib/format';
 import { useLayout } from '@/lib/hooks';
+import { searchEquipment } from '@/lib/search';
 import { bestAddition, fits, hasExercises, kitFor } from '@/lib/setup';
 import { useTheme } from '@/lib/theme';
 import type { Profile, Unit } from '@/lib/types';
 import { Icon } from './icon';
+import { SearchBox } from './search-box';
 import { Button, Picks, Row, Switchy, T } from './ui';
 
 type Value = Pick<Profile, 'equipment' | 'dumbbells'>;
@@ -22,19 +24,16 @@ const same = (a: number, b: number) => Math.abs(a - b) < 0.1;
 
 /** What you have at one place, as pictures, and which dumbbells. Weights are kept in kg whichever unit is showing. */
 export function EquipmentPicker({ place, unit, value, onChange }: { place: Place; unit: Unit; value: Value; onChange: (v: Value) => void }) {
-  const t = useTheme();
   const [query, setQuery] = useState('');
   const kit = kitFor({ place, equipment: value.equipment });
   const setKit = (next: Kit[]) => onChange({ ...value, equipment: { ...value.equipment, [place]: next } });
-  const q = query.trim().toLowerCase();
-  const groups = EQUIPMENT_GROUPS.map((g) => ({ title: g.title, items: g.items.filter((i) => `${i.label} ${g.title}`.toLowerCase().includes(q)).map((i): Kit => i.id) })).filter((g) => g.items.length);
+  const found = useMemo(() => searchEquipment(query), [query]);
+  const groups = EQUIPMENT_GROUPS.map((g) => ({ title: g.title, items: g.items.map((i): Kit => i.id).filter((id) => found.items.includes(id)) })).filter((g) => g.items.length);
 
   return (
     <View style={{ gap: 14 }}>
-      <View style={[styles.search, { backgroundColor: t.inset, borderColor: t.line }]}>
-        <Icon name="search" size={18} color={t.muted} />
-        <TextInput accessibilityLabel="Search equipment" value={query} onChangeText={setQuery} placeholder="Search equipment" placeholderTextColor={t.muted} autoCorrect={false} style={{ flex: 1, height: 46, fontSize: 16, color: t.text }} />
-      </View>
+      <SearchBox inset label="Search equipment" placeholder="Search equipment" value={query} onChange={setQuery} />
+      {found.close && groups.length > 0 && <T tone="muted">Nothing matches all of that. These are the closest.</T>}
       {!groups.length && <T>Nothing matches that. Try a shorter word.</T>}
       {groups.map((g) => {
         const all = g.items.every((k) => kit.includes(k));
@@ -50,7 +49,7 @@ export function EquipmentPicker({ place, unit, value, onChange }: { place: Place
           </View>
         );
       })}
-      {kit.includes('dumbbells') && !q && <Dumbbells place={place} unit={unit} value={value} onChange={onChange} />}
+      {kit.includes('dumbbells') && !query.trim() && <Dumbbells place={place} unit={unit} value={value} onChange={onChange} />}
     </View>
   );
 }
@@ -140,7 +139,6 @@ function Dumbbells({ place, unit, value, onChange }: { place: Place; unit: Unit;
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', margin: -5 },
   tile: { aspectRatio: 1, borderRadius: 20, padding: 5, overflow: 'hidden' },
   tick: { position: 'absolute', right: 6, top: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

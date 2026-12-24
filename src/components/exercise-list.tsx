@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, type BodyPart, type Exercise } from '@/data/exercises';
 import { plural } from '@/lib/format';
 import { toExercise } from '@/lib/library';
 import { useLayout } from '@/lib/hooks';
 import { isLocked, useEntitlement } from '@/lib/premium';
+import { exerciseIndex, searchExercises } from '@/lib/search';
 import { fits, noEquipment } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -13,8 +14,9 @@ import { BodyMap } from './body-map';
 import { Poster } from './demo';
 import { FilterBar } from './filter-bar';
 import { Icon } from './icon';
+import { SearchBox } from './search-box';
 import { Sheet, SheetRow } from './sheet';
-import { Card, Confirm, T } from './ui';
+import { Button, Card, Confirm, T } from './ui';
 
 /** Groups that aren't a muscle. */
 const SPECIAL = {
@@ -51,21 +53,22 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
   const part = !group || isSpecial(group) ? null : group;
   const columns = width >= 900 ? 4 : two ? 3 : 2;
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const own = custom.filter((c) => !c.deletedAt).map((c) => ({ e: toExercise(c), i: 0 }));
-    return [...own, ...EXERCISES.map((e, i) => ({ e, i }))].filter(
-      ({ e }) => e.id !== without && (kit !== 'none' || noEquipment(e)) && (kit !== 'mine' || !profile || fits(e, profile)) && inGroup(e, group) && (!q || `${e.name} ${e.equipment} ${BODY_PART_LABEL[e.bodyPart]} ${e.muscles.map((m) => m.name).join(' ')}`.toLowerCase().includes(q)),
-    );
-  }, [query, group, kit, profile, custom, without]);
+  const place = useMemo(() => new Map(EXERCISES.map((e, i) => [e.id, i])), []);
+  const index = useMemo(() => exerciseIndex([...custom.filter((c) => !c.deletedAt).map(toExercise), ...EXERCISES].filter((e) => e.id !== without)), [custom, without]);
+  const found = useMemo(() => searchExercises(index, query), [index, query]);
+  const shown = useMemo(
+    () => found.items.filter((e) => (kit !== 'none' || noEquipment(e)) && (kit !== 'mine' || !profile || fits(e, profile)) && inGroup(e, group)),
+    [found, group, kit, profile],
+  );
+  const searching = query.trim() !== '';
+  // Matches that the chosen muscle or equipment filter is hiding.
+  const hidden = searching && !shown.length ? found.items.length : 0;
 
   return (
     <>
-      <View style={[styles.search, { backgroundColor: t.card, borderColor: t.line }]}>
-        <Icon name="search" size={18} color={t.muted} />
-        <TextInput accessibilityLabel="Search exercises" value={query} onChangeText={setQuery} placeholder="Search by name, muscle or equipment" placeholderTextColor={t.muted} autoCorrect={false} style={[styles.input, { color: t.text }]} />
-      </View>
-      {map && (
+      <SearchBox label="Search exercises" placeholder="Search by name, muscle or equipment" value={query} onChange={setQuery} />
+      {/* While you search, the map and unused muscle buttons step aside so results sit right under the box. */}
+      {map && !searching && (
         <Card style={styles.map}>
           <View style={{ flex: 1, paddingTop: 16, gap: 2 }}>
             <T v="small" tone="soft">Tap a muscle</T>
@@ -79,14 +82,21 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
         label="Filters"
         filters={[
           { key: 'kit', label: KIT_FILTERS.find((k) => k.value === kit)?.label ?? 'Equipment', icon: 'exercises', on: !!kit, onPress: () => setChoosing(true) },
-          ...[null, ...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])].map((p) => ({ key: p ?? 'all', label: p ? labelOf(p) : 'All', on: p === group, onPress: () => setGroup(p) })),
+          ...(searching ? (group ? [null, group] : []) : [null, ...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])]).map((p) => ({ key: p ?? 'all', label: p ? labelOf(p) : 'All', on: p === group, onPress: () => setGroup(p) })),
         ]}
       />
-      {group === 'backCare' && <BackCareNote />}
-      {!shown.length && <T tone="muted">{kit ? 'Nothing matches. Try another word or body part, or turn off the equipment filter.' : 'Nothing matches. Try another word or body part.'}</T>}
+      {(group === 'backCare' || found.backCare) && <BackCareNote />}
+      {hidden > 0 ? (
+        <View style={{ gap: 10, alignItems: 'flex-start' }}>
+          <T tone="muted">Nothing matches with the filters you picked.</T>
+          <Button kind="quiet" label={`Show ${plural(hidden, 'exercise')} without filters`} onPress={() => { setGroup(null); setKit(null); }} />
+        </View>
+      ) : !shown.length ? (
+        <T tone="muted">{kit ? 'Nothing matches. Try another word or body part, or turn off the equipment filter.' : 'Nothing matches. Try another word or body part.'}</T>
+      ) : found.close && <T tone="muted">Nothing matches all of that. These are the closest.</T>}
       <View style={styles.grid}>
-        {shown.map(({ e, i }) => {
-          const locked = isLocked(e, i, entitlement);
+        {shown.map((e) => {
+          const locked = isLocked(e, place.get(e.id) ?? 0, entitlement);
           return (
             <View key={e.id} style={{ width: `${100 / columns}%`, padding: 6 }}>
               <Pressable accessibilityRole="button" accessibilityLabel={`${e.name}, ${BODY_PART_LABEL[e.bodyPart]}${locked ? ', Premium' : ''}`} onPress={() => onPick(e, locked)} style={({ pressed }) => [styles.item, { backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.8 : 1 }]}>
@@ -134,8 +144,6 @@ export function DeleteExercise({ open, exercise, onClose, onDeleted }: { open: b
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14 },
-  input: { flex: 1, height: 48, fontSize: 16, minWidth: 0 },
   map: { flexDirection: 'row', paddingVertical: 8, paddingRight: 6, gap: 0, backgroundColor: '#000' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
   item: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
