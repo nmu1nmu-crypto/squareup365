@@ -22,7 +22,7 @@ test('the "No equipment" filter leaves out anything that needs a thing, even a t
   expect([...new Set(shown.map((e) => e.equipment))].sort()).toEqual(['A wall', 'Doorway', 'Mat', 'No equipment', 'Something steady to hold', 'Wall']);
   expect(shown.filter((e) => e.equipment === 'Something steady to hold').map((e) => e.id)).toEqual(['quad-stretch']);
   expect(EXERCISES.filter((e) => !e.needs.length && !noEquipment(e)).map((e) => e.id).sort()).toEqual(['calf-raise', 'leg-swings', 'towel-curl']);
-  for (const id of ['jumping-jack', 'high-knees', 'butt-kicks', 'plank-shoulder-tap', 'bodyweight-lunge', 'bodyweight-russian-twist']) expect(noEquipment(getExercise(id)!)).toBe(true);
+  for (const id of ['jumping-jack', 'high-knees', 'butt-kicks', 'plank-shoulder-tap', 'bodyweight-lunge', 'bodyweight-russian-twist', 'burpee', 'squat-jump', 'skater', 'floor-dip', 'close-grip-push-up', 'plank-to-push-up', 'sumo-squat', 'donkey-kick', 'glute-bridge-march', 'hollow-hold']) expect(noEquipment(getExercise(id)!)).toBe(true);
   for (const id of ['bench-dip', 'pull-up', 'box-jump', 'band-row', 'jump-rope', 'foam-roll-quads']) expect(noEquipment(getExercise(id)!)).toBe(false);
 });
 
