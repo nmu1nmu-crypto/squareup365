@@ -76,6 +76,40 @@ test.each(READY_ROUTINES.filter((r) => r.category === 'define').map((r) => [r.ti
   expect(tipsFor(r).some((t) => t.includes('less body fat'))).toBe(true);
 });
 
+/** How hard a session is: its sets, with harder moves worth half as much again, and 5 minutes of steady cardio worth one set. */
+const work = (r: (typeof READY_ROUTINES)[number]) =>
+  r.items.reduce((n, i) => {
+    const ex = getExercise(i.exerciseId)!;
+    return n + (ex.timed === 'cardio' && i.reps > 60 ? (i.sets * i.reps) / 300 : i.sets * (ex.level === 'Beginner' ? 1 : 1.5));
+  }, 0);
+
+// Strength gets harder with weight, so it is only compared with itself. "Heart rate up" is checked by time, below.
+test.each(CATEGORIES.filter((c) => c.id !== 'cardio').map((c) => [c.title, c.id] as const))('%s gets steadily harder', (_, id) => {
+  const all = READY_ROUTINES.filter((r) => r.category === id);
+  for (const list of [all.filter((r) => r.goal !== 'strength'), all.filter((r) => r.goal === 'strength')]) {
+    const scores = list.map(work);
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
+  }
+  const top = (l: string) => Math.max(...all.filter((r) => r.level === l).map(work));
+  expect(top('Intermediate')).toBeGreaterThan(top('Beginner'));
+  expect(top('Advanced')).toBeGreaterThan(top('Intermediate'));
+});
+
+test('cardio sessions get longer with each level', () => {
+  const seconds = (id: string) => READY_ROUTINES.find((r) => r.id === id)!.items.reduce((n, i) => n + i.sets * i.reps, 0);
+  expect(seconds('cardio-machines')).toBeGreaterThan(seconds('cardio-easy'));
+  expect(seconds('cardio-row')).toBeGreaterThan(seconds('cardio-bike'));
+  expect(seconds('cardio-long')).toBeGreaterThan(seconds('cardio-row'));
+});
+
+test('levels go in order and no two cards share a name', () => {
+  for (const c of CATEGORIES) {
+    const levels = READY_ROUTINES.filter((r) => r.category === c.id).map((r) => LEVELS.indexOf(r.level));
+    expect(levels).toEqual([...levels].sort());
+  }
+  expect(new Set(READY_ROUTINES.map((r) => r.title)).size).toBe(READY_ROUTINES.length);
+});
+
 test('home workouts only need things people keep at home', () => {
   const kit = new Set(READY_ROUTINES.filter((r) => r.category === 'home').flatMap((r) => r.items.flatMap((i) => getExercise(i.exerciseId)!.needs.map((group) => (group.includes('chair') ? 'chair' : group[0])))));
   expect([...kit].sort()).toEqual(['bands', 'chair', 'dumbbells', 'kettlebells']);
@@ -106,6 +140,9 @@ test('a copy keeps its colour until another is picked', () => {
   expect(colorOf(mine())).toBe(readyColor(ready));
   s().updateRoutine(id, { color: 0 });
   expect(colorOf(mine())).toBe(0);
+  // It is a copy, so a new name or new exercises on Explore never change it.
+  s().updateRoutine(id, { title: 'An older name' });
+  expect(mine()).toMatchObject({ title: 'An older name', readyId: ready.id });
   // A colour from a newer version of the app, and routines that never had one.
   expect(CARD_COLORS[colorOf({ id: 'abc', color: 99 })]).toBeDefined();
   expect(colorOf({ id: 'abc' })).toBe(colorOf({ id: 'abc' }));
