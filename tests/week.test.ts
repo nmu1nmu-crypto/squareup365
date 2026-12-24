@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { READY_ROUTINES } from '@/data/routines';
+import { runShortcut, useQuickStart } from '@/lib/app-shortcut';
 import { changeItem, copyAt, copyOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { buildPlan, listed, nextRoutine } from '@/lib/training';
@@ -256,4 +257,19 @@ test('undoing a change to one day leaves no trace of it', () => {
   expect(on(WED).once).toBe(true);
   store().editDay(WED, false, (items) => [first, ...items]);
   expect(on(WED).once).toBe(false);
+});
+
+test('the app icon starts today, or offers a choice on a rest day', () => {
+  const opened = () => useQuickStart.getState().open;
+  useQuickStart.setState({ open: false });
+  runShortcut('today');
+  expect(store().active!.title).toBe('Full body B');
+  // With a workout going it changes nothing.
+  runShortcut('quick');
+  expect(opened()).toBe(false);
+  store().discard();
+  store().changeDay(WED, null, false);
+  runShortcut('today');
+  expect(store().active).toBeNull();
+  expect(opened()).toBe(true);
 });

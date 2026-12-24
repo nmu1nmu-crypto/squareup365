@@ -10,6 +10,7 @@ import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T
 import { ChangeDaySheet, DayItemSheet, QuickStartSheet } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
+import { useQuickStart } from '@/lib/app-shortcut';
 import { dose, loadLabel, longDate, plural, shortDate } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
@@ -43,7 +44,8 @@ function Today() {
   // The day being looked at. Null follows today, so the page is right again after midnight.
   const [picked, setPicked] = useState<number | null>(null);
   const [changing, setChanging] = useState(false);
-  const [quick, setQuick] = useState(false);
+  const quick = useQuickStart((s) => s.open);
+  const setQuick = (open: boolean) => useQuickStart.setState({ open });
   const [editing, setEditing] = useState<{ item: PlanItem; copy: number } | null>(null);
 
   const week = thisWeek({ profile, routines }, workouts, now);

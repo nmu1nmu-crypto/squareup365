@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { UndoBar } from '@/components/undo-bar';
 import { placeFor } from '@/lib/account';
+import { useAppShortcut } from '@/lib/app-shortcut';
 import { useStore } from '@/lib/store';
 import { useHealthSync } from '@/lib/health-sync';
 import { useSaveAhead } from '@/lib/offline-media';
@@ -28,6 +29,7 @@ export default function RootLayout() {
 
   // Privacy and terms are always open, so the router needs telling which screen each person belongs on.
   const start = useStore((s) => placeFor(s));
+  useAppShortcut(hydrated && start === '(tabs)');
   const nav = useMemo(() => ({ ...DarkTheme, colors: { ...DarkTheme.colors, primary: t.accent, background: t.bg, card: t.bg, text: t.text, border: t.line } }), [t]);
   if (!hydrated) return null;
 

@@ -1,8 +1,10 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Share, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
+import { Poster } from '@/components/demo';
 import { Dose } from '@/components/dose';
+import { DragList } from '@/components/drag-list';
 import { Icon } from '@/components/icon';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
@@ -10,6 +12,7 @@ import { Button, Card, Columns, Field, IconButton, RoundButton, Row, Screen, Seg
 import { RoutineDays, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { splice } from '@/lib/list';
+import { dose } from '@/lib/format';
 import { REST_OPTIONS } from '@/lib/options';
 import { copyAt, nameOf, sessionOf, sourceOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
@@ -40,11 +43,10 @@ export default function RoutineScreen() {
   const { items } = routine;
   const save = (next: PlanItem[]) => updateRoutine(id, { items: next });
   const change = (index: number, c: Partial<PlanItem>) => save(items.map((x, i) => (i === index ? { ...x, ...c } : x)));
-  const move = (index: number, by: number) => {
-    const next = [...items];
-    [next[index], next[index + by]] = [next[index + by], next[index]];
-    save(next);
-    setAt(index + by);
+  const move = (from: number, to: number) => save(splice(splice(items, from, 1), to, 0, items[from]));
+  const step = (by: number) => {
+    move(at, at + by);
+    setAt(at + by);
   };
   const remove = (index: number) => {
     const gone = items[index];
@@ -91,26 +93,39 @@ export default function RoutineScreen() {
             <RoutineDays routine={routine} />
           </Card>
           {!items.length && <Card><T>Add your first exercise, then set how many sets and reps you want. Weights are suggested for you when you start.</T></Card>}
-          <SwipeList style={{ gap: 16 }}>
-            {items.map((item, i) => {
-              const ex = getExercise(item.exerciseId);
-              if (!ex) return null;
-              return (
-                <SwipeRow key={`${item.exerciseId}-${i}`} actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
-                  <Card style={{ padding: 14 }}>
-                    <Row>
-                      <View style={{ flex: 1 }}>
-                        <T v="strong">{ex.name}</T>
-                        {!fits(ex, profile) && <T v="small" tone="soft">Needs equipment you don’t have here.</T>}
-                      </View>
-                      <IconButton icon="more" label={`Change ${ex.name}`} onPress={() => { setAt(i); setChanging(true); }} />
-                    </Row>
-                    <Dose exercise={ex} value={item} onChange={(c) => change(i, c)} />
-                  </Card>
-                </SwipeRow>
-              );
-            })}
-          </SwipeList>
+          {items.length > 0 && (
+            <Card style={{ paddingVertical: 4, paddingLeft: 6, paddingRight: 12 }}>
+              <SwipeList>
+                <DragList items={items} keyOf={(item, i) => `${item.exerciseId}-${copyAt(items, i)}`} onMove={move}>
+                  {(item, i, handle) => {
+                    const ex = getExercise(item.exerciseId);
+                    if (!ex) return null;
+                    const open = () => {
+                      setAt(i);
+                      setChanging(true);
+                    };
+                    return (
+                      <SwipeRow actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
+                        <View style={[styles.item, { borderColor: t.line, borderTopWidth: i ? 1 : 0 }]}>
+                          {handle}
+                          <Pressable accessibilityRole="button" accessibilityLabel={`${ex.name}, ${dose(ex, item.sets, item.reps)}. Change`} onPress={open} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
+                            <View style={styles.thumb}><Poster exercise={ex} compact /></View>
+                            <View style={{ flex: 1 }}>
+                              <T v="strong">{ex.name}</T>
+                              <T v="small" tone="muted">{dose(ex, item.sets, item.reps)}</T>
+                              {!fits(ex, profile) && <T v="small" tone="soft">Needs equipment you don’t have here</T>}
+                            </View>
+                          </Pressable>
+                          <IconButton icon="more" label={`Change ${ex.name}`} onPress={open} />
+                        </View>
+                      </SwipeRow>
+                    );
+                  }}
+                </DragList>
+              </SwipeList>
+            </Card>
+          )}
+          {items.length > 1 && <T v="small" tone="muted">Drag the lines on the left to change the order.</T>}
           <Button kind={items.length ? 'quiet' : 'primary'} icon="plus" label="Add exercise" onPress={() => router.push({ pathname: '/add-exercise', params: { routine: id } })} />
         </>
         <>
@@ -137,13 +152,20 @@ export default function RoutineScreen() {
       <RoutineSheet editing choice={choice} onClose={() => setChoice(null)} />
       {/* Stays open while moving, so an exercise can go up several places. */}
       <Sheet open={changing} onClose={() => setChanging(false)} title={picked?.name ?? ''} detail={`Number ${at + 1} of ${items.length}`}>
+        {picked && items[at] && <Dose exercise={picked} value={items[at]} onChange={(c) => change(at, c)} />}
         <View>
           <SheetRow first icon="swap" title="Swap for another exercise" onPress={() => { setChanging(false); router.push({ pathname: '/add-exercise', params: { routine: id, swap: items[at].exerciseId, copy: String(copyAt(items, at)) } }); }} />
-          {at > 0 && <SheetRow icon="up" title="Move up" onPress={() => move(at, -1)} />}
-          {at < items.length - 1 && <SheetRow icon="down" title="Move down" onPress={() => move(at, 1)} />}
+          {at > 0 && <SheetRow icon="up" title="Move up" onPress={() => step(-1)} />}
+          {at < items.length - 1 && <SheetRow icon="down" title="Move down" onPress={() => step(1)} />}
           <SheetRow icon="trash" title="Remove" onPress={() => { setChanging(false); remove(at); }} />
         </View>
       </Sheet>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  item: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9 },
+  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  thumb: { width: 64, height: 46, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },
+});

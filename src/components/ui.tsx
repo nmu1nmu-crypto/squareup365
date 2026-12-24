@@ -1,5 +1,5 @@
 import { useScrollToTop } from 'expo-router';
-import { Children, useRef, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { Children, createContext, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout, useMenuSpace } from '@/lib/hooks';
@@ -158,6 +158,9 @@ export function LinkRow({ icon, title, detail, value, onPress }: { icon?: IconNa
   );
 }
 
+/** Lets something on the page hold it still, as while dragging a row. */
+export const ScrollLock = createContext<{ locked: boolean; lock: (on: boolean) => void }>({ locked: false, lock: () => {} });
+
 /**
  * Page scaffold. `tab` screens have no header, so they clear the status bar themselves and carry the
  * glow. `footer` is a bar with a line above it; `panel` draws its own background. Left and
@@ -171,12 +174,14 @@ export function Screen({ children, tab, footer, panel }: PropsWithChildren<{ tab
   // Tapping the tab you're on goes back to the top.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scroll);
+  const [locked, lock] = useState(false);
+  const scrolling = useMemo(() => ({ locked, lock }), [locked]);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView ref={scroll} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
+      <ScrollView ref={scroll} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
         {tab && <Glow />}
         <SafeAreaView edges={tab ? ['top', 'left', 'right'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }]}>
-          {children}
+          <ScrollLock value={scrolling}>{children}</ScrollLock>
         </SafeAreaView>
       </ScrollView>
       {footer && (

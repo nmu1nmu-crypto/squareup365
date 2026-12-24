@@ -11,8 +11,10 @@ import { useTheme } from '@/lib/theme';
 import { BackCareNote } from './back-care';
 import { BodyMap } from './body-map';
 import { Poster } from './demo';
+import { FilterBar } from './filter-bar';
 import { Icon } from './icon';
-import { Card, Confirm, Picks, T } from './ui';
+import { Sheet, SheetRow } from './sheet';
+import { Card, Confirm, T } from './ui';
 
 /** Groups that aren't a muscle. */
 const SPECIAL = {
@@ -27,9 +29,9 @@ const inGroup = (e: Exercise, g: BodyPart | Special | null) => !g || (isSpecial(
 
 type KitFilter = 'none' | 'mine';
 /** One at a time, because everything without equipment is also something you have the equipment for. */
-const KIT_FILTERS: { value: KitFilter; label: string }[] = [
-  { value: 'none', label: 'No equipment' },
-  { value: 'mine', label: 'Only what I have equipment for' },
+const KIT_FILTERS: { value: KitFilter; label: string; title: string }[] = [
+  { value: 'none', label: 'No equipment', title: 'No equipment' },
+  { value: 'mine', label: 'My equipment', title: 'Only what I have equipment for' },
 ];
 
 /** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. `startAt` opens on one body part, and `without` leaves an exercise out. Your own exercises have an x to delete them. */
@@ -39,6 +41,7 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
   const entitlement = useEntitlement();
   const [query, setQuery] = useState('');
   const [kit, setKit] = useState<KitFilter | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
   const [group, setGroup] = useState<BodyPart | Special | null>(startAt ?? null);
@@ -72,18 +75,14 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
           <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setGroup(p === part ? null : p)} height={width < 340 ? 168 : width < 380 ? 204 : 236} />
         </Card>
       )}
-      <View style={styles.filters}>
-        {[null, ...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])].map((p) => {
-          const on = p === group;
-          return (
-            <Pressable key={p ?? 'all'} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setGroup(p)} style={[styles.filter, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line }]}>
-              <T v="label" tone={on ? 'onAccent' : 'body'} style={{ fontSize: 13 }}>{p ? labelOf(p) : 'All'}</T>
-            </Pressable>
-          );
-        })}
-      </View>
+      <FilterBar
+        label="Filters"
+        filters={[
+          { key: 'kit', label: KIT_FILTERS.find((k) => k.value === kit)?.label ?? 'Equipment', icon: 'exercises', on: !!kit, onPress: () => setChoosing(true) },
+          ...[null, ...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])].map((p) => ({ key: p ?? 'all', label: p ? labelOf(p) : 'All', on: p === group, onPress: () => setGroup(p) })),
+        ]}
+      />
       {group === 'backCare' && <BackCareNote />}
-      <Picks label="Equipment filter" options={KIT_FILTERS} chosen={kit ? [kit] : []} onToggle={(k) => setKit(k === kit ? null : k)} />
       {!shown.length && <T tone="muted">{kit ? 'Nothing matches. Try another word or body part, or turn off the equipment filter.' : 'Nothing matches. Try another word or body part.'}</T>}
       <View style={styles.grid}>
         {shown.map(({ e, i }) => {
@@ -110,6 +109,11 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
           );
         })}
       </View>
+      <Sheet open={choosing} onClose={() => setChoosing(false)} title="Equipment">
+        <View>
+          {[{ value: null, title: 'Show everything' }, ...KIT_FILTERS].map((k, i) => <SheetRow key={k.title} first={i === 0} icon={i === 0 ? 'list' : i === 1 ? 'figure' : 'exercises'} title={k.title} on={k.value === kit} onPress={() => { setKit(k.value); setChoosing(false); }} />)}
+        </View>
+      </Sheet>
       {chosen && <DeleteExercise open={asking} exercise={chosen} onClose={() => setAsking(false)} />}
     </>
   );
@@ -133,8 +137,6 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14 },
   input: { flex: 1, height: 48, fontSize: 16, minWidth: 0 },
   map: { flexDirection: 'row', paddingVertical: 8, paddingRight: 6, gap: 0, backgroundColor: '#000' },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  filter: { borderRadius: 999, borderWidth: 1, paddingHorizontal: 13, minHeight: 44, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
   item: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   lock: { position: 'absolute', top: 8, right: 8, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' },

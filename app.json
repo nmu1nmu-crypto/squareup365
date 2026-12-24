@@ -12,7 +12,19 @@
       "bundleIdentifier": "com.squareup365.app",
       "infoPlist": {
         "CFBundleDisplayName": "SquareUpGym",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIApplicationShortcutItems": [
+          {
+            "UIApplicationShortcutItemType": "today",
+            "UIApplicationShortcutItemTitle": "Start today’s workout",
+            "UIApplicationShortcutItemIconSymbolName": "play.fill"
+          },
+          {
+            "UIApplicationShortcutItemType": "quick",
+            "UIApplicationShortcutItemTitle": "Quick start",
+            "UIApplicationShortcutItemIconSymbolName": "list.bullet"
+          }
+        ]
       }
     },
     "android": {

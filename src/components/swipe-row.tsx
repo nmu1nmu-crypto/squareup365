@@ -2,7 +2,7 @@ import { createContext, use, useRef, useState, type PropsWithChildren, type RefO
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
-import { T } from './ui';
+import { ScrollLock, T } from './ui';
 
 export type SwipeAction = { icon: IconName; label: string; danger?: boolean; onPress: () => void };
 const SLOT = 70;
@@ -27,12 +27,14 @@ export function SwipeRow({ actions, children }: PropsWithChildren<{ actions: Swi
   const t = useTheme();
   const row = useRef<ScrollViewInstance>(null);
   const { width, openRef } = use(List)!;
+  const { locked } = use(ScrollLock);
   if (!width || !actions.length) return <View>{children}</View>;
   const room = actions.length * SLOT + 8;
   return (
     <ScrollView
       ref={row}
       horizontal
+      scrollEnabled={!locked}
       bounces={false}
       overScrollMode="never"
       directionalLockEnabled
