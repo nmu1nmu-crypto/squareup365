@@ -236,7 +236,7 @@ function Hello({ children, still }: { children: ReactNode; still: boolean }) {
         <View style={{ flex: 1, minHeight: two ? undefined : 200, alignSelf: 'stretch' }} {...swipe.panHandlers}>
           <View style={styles.brand}>
             <Lifter size={32} />
-            <T v="heading" style={{ fontSize: 18 }}>SquareUpGym</T>
+            <T v="heading" style={{ fontSize: 18 }}>squareUpGym</T>
           </View>
           <View style={styles.stage} onLayout={(e) => setRoom(e.nativeEvent.layout)}>
             {scale > 0 && (

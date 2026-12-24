@@ -73,7 +73,7 @@ export default function Week() {
               kind="quiet"
               icon="share"
               label="Share this week"
-              onPress={() => void Share.share({ message: `My training week, ${dates}: ${plural(s.count, 'workout')}, ${plural(s.sets, 'set')}, ${volume(s.volume, profile.unit)} lifted${s.bests.length ? ` and ${plural(s.bests.length, 'personal best')}` : ''}. Logged with SquareUpGym.` }).catch(() => undefined)}
+              onPress={() => void Share.share({ message: `My training week, ${dates}: ${plural(s.count, 'workout')}, ${plural(s.sets, 'set')}, ${volume(s.volume, profile.unit)} lifted${s.bests.length ? ` and ${plural(s.bests.length, 'personal best')}` : ''}. Logged with squareUpGym.` }).catch(() => undefined)}
             />
           )}
         </>

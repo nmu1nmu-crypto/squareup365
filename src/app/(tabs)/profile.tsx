@@ -214,7 +214,7 @@ function ExportData() {
   const save = async (kind: 'csv' | 'json') => {
     setStatus(null);
     const s = useStore.getState();
-    const name = `SquareUpGym-${kind === 'csv' ? 'workouts' : 'everything'}-${dateKey(Date.now())}.${kind}`;
+    const name = `squareUpGym-${kind === 'csv' ? 'workouts' : 'everything'}-${dateKey(Date.now())}.${kind}`;
     try {
       if (kind === 'csv') await shareFile(name, workoutsCsv(s.workouts, s.profile!.unit), 'text/csv');
       else await shareFile(name, everythingJson(s), 'application/json');

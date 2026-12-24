@@ -83,7 +83,7 @@ Before anyone outside the Supabase team can sign in by email:
 2. **Code in the email.** The app asks for a code, but the default emails send a link. Change the body of both "Confirm signup" and "Magic link" to:
 
    ```html
-   <h2>Your SquareUpGym code</h2>
+   <h2>Your squareUpGym code</h2>
    <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
    ```
 

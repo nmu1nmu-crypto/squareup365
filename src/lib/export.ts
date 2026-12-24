@@ -34,7 +34,7 @@ export function everythingJson(s: Data, now = Date.now()): string {
   const named = <X extends { exerciseId: string }>(list: X[]) => list.map((x) => ({ name: nameOf(x.exerciseId), ...x }));
   return JSON.stringify(
     {
-      app: 'SquareUpGym',
+      app: 'squareUpGym',
       format: 1,
       exportedAt: new Date(now).toISOString(),
       notes: 'Weights are in kg. Times are milliseconds since 1970. For timed exercises, reps are seconds.',

@@ -7,7 +7,7 @@ export const SUPPORT_EMAIL = 'contact@squareupgym.com';
 export async function emailSupport(): Promise<boolean> {
   const about = `\n\n\nApp version ${Constants.expoConfig?.version}, ${Platform.OS} ${Platform.Version ?? ''}`.trimEnd();
   try {
-    await Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('SquareUpGym support')}&body=${encodeURIComponent(about)}`);
+    await Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('squareUpGym support')}&body=${encodeURIComponent(about)}`);
     return true;
   } catch {
     return false;

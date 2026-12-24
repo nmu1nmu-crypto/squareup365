@@ -34,7 +34,7 @@ export function shareText(routine: Pick<Routine, 'title' | 'items' | 'restSecond
     x: used.map(({ id, name, bodyPart, load, perSide, notes }) => ({ id, name, bodyPart, load, perSide, notes })),
   };
   const lines = routine.items.map((i) => `${getExercise(i.exerciseId)?.name ?? 'Exercise'}: ${dose(getExercise(i.exerciseId), i.sets, i.reps)}`);
-  return `${routine.title}\n${lines.join('\n')}\n\nTo add it, copy this whole message and paste it in SquareUpGym under Routines, Add a shared routine.\n${LINK}${encode(JSON.stringify(payload))}`;
+  return `${routine.title}\n${lines.join('\n')}\n\nTo add it, copy this whole message and paste it in squareUpGym under Routines, Add a shared routine.\n${LINK}${encode(JSON.stringify(payload))}`;
 }
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
