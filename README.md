@@ -19,6 +19,7 @@ What's in it:
 - **Timed exercises**: an exercise with `timed` is a hold or cardio, and its reps are seconds everywhere (`src/lib/types.ts`). The set timer runs to the target and logs the time.
 - **Back care** (`src/app/back-care.tsx`): gentle exercises with advice to read first. Plans, GymPal and the coach never add the ones marked `manual`. Have a physiotherapist check the section before the public launch.
 - **Stretch & mobility** (`src/app/stretch.tsx`): moves with `stretch: 'before'` to warm up and `'after'` to hold once training is done. Always `manual`. They never count as training a muscle, set records or ask for more.
+- **Feedback and requests** (`src/app/feedback/`, `src/lib/feedback.ts`): people ask for an exercise or equipment, or say something about the app, from Profile or from a search that found nothing. They can follow it under What you’ve sent. Requests with the same name are counted together. Everyone’s feedback shows them to the owner only, without names or emails. The database checks who that is: add the account's user id to the `owners` table by hand.
 - **Rest alert**: a local notification when rest ends. No push server.
 
 ## Run it

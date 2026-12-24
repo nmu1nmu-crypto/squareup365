@@ -65,6 +65,10 @@ export default function RootLayout() {
           <Stack.Screen name="month" options={{ title: 'Monthly summary' }} />
           <Stack.Screen name="week" options={{ title: 'Weekly summary' }} />
           <Stack.Screen name="account" options={{ title: 'Account and data' }} />
+          <Stack.Screen name="feedback/index" options={{ title: 'Send feedback' }} />
+          <Stack.Screen name="feedback/sent" options={{ title: 'What you’ve sent' }} />
+          <Stack.Screen name="feedback/all" options={{ title: 'Everyone’s feedback' }} />
+          <Stack.Screen name="feedback/request" options={{ title: '' }} />
           <Stack.Screen name="premium" options={{ title: 'Premium', presentation: 'modal' }} />
           <Stack.Screen name="add-exercise" options={{ title: 'Add exercise', presentation: 'modal' }} />
         </Stack.Protected>

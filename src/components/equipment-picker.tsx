@@ -10,6 +10,7 @@ import { searchEquipment } from '@/lib/search';
 import { bestAddition, fits, hasExercises, kitFor } from '@/lib/setup';
 import { useTheme } from '@/lib/theme';
 import type { Profile, Unit } from '@/lib/types';
+import { AskForIt } from './feedback';
 import { Icon } from './icon';
 import { SearchBox } from './search-box';
 import { Button, Picks, Row, Switchy, T } from './ui';
@@ -22,8 +23,8 @@ const RACK: Record<Unit, number[]> = {
 };
 const same = (a: number, b: number) => Math.abs(a - b) < 0.1;
 
-/** What you have at one place, as pictures, and which dumbbells. Weights are kept in kg whichever unit is showing. */
-export function EquipmentPicker({ place, unit, value, onChange }: { place: Place; unit: Unit; value: Value; onChange: (v: Value) => void }) {
+/** What you have at one place, as pictures, and which dumbbells. `canAsk` offers to ask us for what a search didn't find. Weights are kept in kg whichever unit is showing. */
+export function EquipmentPicker({ place, unit, value, onChange, canAsk }: { place: Place; unit: Unit; value: Value; onChange: (v: Value) => void; canAsk?: boolean }) {
   const [query, setQuery] = useState('');
   const kit = kitFor({ place, equipment: value.equipment });
   const setKit = (next: Kit[]) => onChange({ ...value, equipment: { ...value.equipment, [place]: next } });
@@ -33,7 +34,8 @@ export function EquipmentPicker({ place, unit, value, onChange }: { place: Place
   return (
     <View style={{ gap: 14 }}>
       <SearchBox inset label="Search equipment" placeholder="Search equipment" value={query} onChange={setQuery} />
-      {found.close && groups.length > 0 && <T tone="muted">Nothing matches all of that. These are the closest.</T>}
+      {canAsk && query.trim() !== '' && (found.close || !groups.length) && <AskForIt kind="equipment" query={query} />}
+      {found.close && groups.length > 0 && <T tone="muted">These are the closest.</T>}
       {!groups.length && <T>Nothing matches that. Try a shorter word.</T>}
       {groups.map((g) => {
         const all = g.items.every((k) => kit.includes(k));

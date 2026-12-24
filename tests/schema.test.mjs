@@ -9,7 +9,8 @@ const B = '00000000-0000-4000-8000-00000000000b';
 const W = '00000000-0000-4000-8000-000000000001';
 const MIGRATIONS = new URL('../supabase/migrations/', import.meta.url);
 
-test('users only reach their own rows', async () => {
+/** A fresh database with two people, and a way to run SQL as one of them. */
+async function start() {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
@@ -24,6 +25,11 @@ test('users only reach their own rows', async () => {
     await db.exec(`reset role; set app.uid = '${uid}'; set role ${role};`);
     try { return await db.query(sql); } finally { await db.exec('reset role'); }
   };
+  return { db, as };
+}
+
+test('users only reach their own rows', async () => {
+  const { db, as } = await start();
   const save = (uid, ms) => as(uid, `insert into workouts (id, user_id, data, updated_ms) values ('${W}', '${uid}', '{"v":${ms}}', ${ms})
     on conflict (id) do update set data = excluded.data, updated_ms = excluded.updated_ms`);
 
@@ -63,4 +69,64 @@ test('users only reach their own rows', async () => {
   await db.exec(`delete from auth.users where id = '${A}'`);
   assert.equal((await db.query('select * from workouts')).rows.length, 0, 'deleting the account deletes its data');
   assert.equal((await db.query('select * from records')).rows.length, 0);
+});
+
+test('feedback is private, merged by name and answered by the owner only', async () => {
+  const { db, as } = await start();
+  const send = (uid, kind, name, note = '') => as(uid, `select send_feedback('${kind}', '${name}', '${note}', '1.0.0', 'iPhone 17')`);
+  const mine = async (uid) => (await as(uid, 'select kind, name, note, status, device from feedback order by created_at')).rows;
+  const all = async (uid) => (await as(uid, 'select * from all_feedback()')).rows;
+
+  await send(A, 'exercise', 'Zercher squat');
+  await send(A, 'exercise', ' zercher  SQUATS ', 'Bar in the elbows');
+  await send(B, 'exercise', 'Zercher-squat');
+  await send(B, 'equipment', 'A sled');
+  await send(A, 'app', '', 'Love it');
+  await send(A, 'app', '', 'Love it');
+  assert.deepEqual((await mine(A)).map((f) => f.kind), ['exercise', 'app', 'app'], 'asking twice for the same thing counts once');
+  assert.equal((await mine(A))[0].note, 'Bar in the elbows');
+  assert.equal((await mine(A))[0].device, null, 'the phone is only kept with messages about the app');
+  assert.equal((await mine(B)).length, 2);
+
+  await assert.rejects(send('', 'exercise', 'Sled push'), 'signed out');
+  await assert.rejects(as('', `select send_feedback('exercise', 'x')`, 'anon'));
+  await assert.rejects(send(A, 'exercise', ' '));
+  await assert.rejects(send(A, 'exercise', '!!!'));
+  await assert.rejects(send(A, 'other', 'x'));
+  await assert.rejects(send(A, 'app', 'x', ''));
+  await assert.rejects(send(A, 'exercise', 'x'.repeat(61)));
+  await assert.rejects(as(A, `insert into feedback (user_id, kind, topic, name) values ('${A}', 'exercise', 'x', 'x')`), 'only through send_feedback');
+  await assert.rejects(as(A, `update feedback set status = 'added'`));
+
+  await assert.rejects(all(A));
+  await assert.rejects(as(A, `select answer_feedback('exercise', 'zercher squat', 'added')`));
+  await assert.rejects(as(A, `insert into owners values ('${A}')`), 'nobody can make themselves the owner');
+  await db.exec(`insert into owners values ('${B}')`);
+  assert.equal((await as(A, 'select is_owner() o')).rows[0].o, false);
+  await assert.rejects(as(A, 'select * from owners'));
+  assert.equal((await as(B, 'select is_owner() o')).rows[0].o, true);
+
+  const list = await all(B);
+  assert.equal(list.length, 4);
+  assert.deepEqual([list[0].topic, list[0].people, list[0].notes], ['zercher squat', 2, ['Bar in the elbows']]);
+  assert.ok(!JSON.stringify(list).includes(A), 'never says who asked');
+  assert.equal(list.find((f) => f.kind === 'equipment').topic, 'sled');
+
+  await as(B, `select answer_feedback('exercise', 'zercher squat', 'making')`);
+  assert.equal((await mine(A))[0].status, 'making');
+  assert.equal((await mine(B))[0].status, 'making');
+  await assert.rejects(as(B, `select answer_feedback('exercise', 'zercher squat', 'read')`));
+  const message = list.find((f) => f.kind === 'app');
+  await assert.rejects(as(B, `select answer_feedback('app', '${message.topic}', 'added')`));
+  await as(B, `select answer_feedback('app', '${message.topic}', 'read')`);
+  assert.deepEqual((await mine(A)).slice(1).map((f) => f.status).sort(), ['read', 'sent']);
+  await as(B, `select answer_feedback('equipment', 'sled', 'declined')`);
+  await send(A, 'equipment', 'Sled');
+  assert.equal((await mine(A)).at(-1).status, 'declined', 'a later ask gets the same answer');
+
+  for (let i = 0; i < 6; i++) await send(A, 'exercise', `Move ${i}`);
+  await assert.rejects(send(A, 'exercise', 'One too many'), /too many today/);
+
+  await db.exec(`delete from auth.users where id = '${A}'`);
+  assert.equal((await db.query('select * from feedback')).rows.length, 2, 'deleting the account deletes its feedback');
 });

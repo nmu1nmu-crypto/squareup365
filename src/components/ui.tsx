@@ -146,7 +146,7 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
 export function LinkRow({ icon, title, detail, value, onPress }: { icon?: IconName; title: string; detail?: string; value?: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: pressed ? 0.7 : 1 })}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6, opacity: pressed ? 0.7 : 1 })}>
       {icon && <Icon name={icon} size={20} color={t.accent} />}
       <View style={{ flex: 1 }}>
         <T v="strong">{title}</T>

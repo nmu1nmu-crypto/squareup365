@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { Children, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { Children, useCallback, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DashRing } from '@/components/charts';
 import { DeleteAccount } from '@/components/delete-account';
@@ -12,6 +12,7 @@ import { Button, Card, Columns, Confirm, LinkRow, Row, Screen, Segmented, Switch
 import { BODY_LAYERS } from '@/data/body.generated';
 import { EXERCISES } from '@/data/exercises';
 import { everythingJson, workoutsCsv } from '@/lib/export';
+import { loadOwner, loadSent, useFeedback } from '@/lib/feedback';
 import { plural, shortDate } from '@/lib/format';
 import { signOut, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
@@ -125,6 +126,7 @@ export default function ProfileTab() {
               </Lines>
             </Group>
           )}
+          {supabase && <Feedback />}
           <Group title="About">
             <Lines>
               <LinkRow title="Contact support" detail={noMail ? `No email app is set up. Write to ${SUPPORT_EMAIL}.` : SUPPORT_EMAIL} onPress={() => void emailSupport().then((opened) => setNoMail(!opened))} />
@@ -159,6 +161,25 @@ function Lines({ children }: { children: ReactNode }) {
     <Card style={{ paddingVertical: 4, gap: 0 }}>
       {Children.toArray(children).map((c, i) => <View key={i} style={i > 0 && { borderTopWidth: 1, borderColor: t.line }}>{c}</View>)}
     </Card>
+  );
+}
+
+function Feedback() {
+  const sent = useFeedback((s) => s.sent?.length);
+  const owner = useFeedback((s) => s.owner);
+  // Without signal the rows stay as they were.
+  useFocusEffect(useCallback(() => {
+    void loadSent().catch(() => undefined);
+    void loadOwner().catch(() => undefined);
+  }, []));
+  return (
+    <Group title="Feedback">
+      <Lines>
+        <LinkRow icon="chat" title="Send feedback" detail="Ask for an exercise or equipment, or tell us about the app" onPress={() => router.push('/feedback')} />
+        <LinkRow icon="list" title="What you’ve sent" value={sent ? `${sent}` : undefined} onPress={() => router.push('/feedback/sent')} />
+        {owner && <LinkRow icon="user" title="Everyone’s feedback" onPress={() => router.push('/feedback/all')} />}
+      </Lines>
+    </Group>
   );
 }
 

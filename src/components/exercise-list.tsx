@@ -12,6 +12,7 @@ import { useTheme } from '@/lib/theme';
 import { BackCareNote } from './back-care';
 import { BodyMap } from './body-map';
 import { Poster } from './demo';
+import { AskForIt } from './feedback';
 import { FilterBar } from './filter-bar';
 import { Icon } from './icon';
 import { SearchBox } from './search-box';
@@ -61,6 +62,8 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
     [found, group, kit, profile],
   );
   const searching = query.trim() !== '';
+  // Something we don't have. A search about pain gets advice instead.
+  const missing = searching && found.backCare === undefined && (found.close || !found.items.length);
   // Matches that the chosen muscle or equipment filter is hiding.
   const hidden = searching && !shown.length ? found.items.length : 0;
 
@@ -86,6 +89,7 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
         ]}
       />
       {(group === 'backCare' || found.backCare) && <BackCareNote />}
+      {missing && <AskForIt kind="exercise" query={query} />}
       {hidden > 0 ? (
         <View style={{ gap: 10, alignItems: 'flex-start' }}>
           <T tone="muted">Nothing matches with the filters you picked.</T>
@@ -93,7 +97,7 @@ export function ExerciseList({ onPick, map, startAt, without }: { map?: boolean;
         </View>
       ) : !shown.length ? (
         <T tone="muted">{kit ? 'Nothing matches. Try another word or body part, or turn off the equipment filter.' : 'Nothing matches. Try another word or body part.'}</T>
-      ) : found.close && <T tone="muted">Nothing matches all of that. These are the closest.</T>}
+      ) : found.close && <T tone="muted">These are the closest.</T>}
       <View style={styles.grid}>
         {shown.map((e) => {
           const locked = isLocked(e, place.get(e.id) ?? 0, entitlement);

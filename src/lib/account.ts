@@ -1,5 +1,6 @@
 import type { AuthError } from '@supabase/supabase-js';
 import { signInWithApple } from './apple';
+import { forgetFeedback } from './feedback';
 import { connectHealth } from './health';
 import { healthAnswered, pullMeasures } from './health-sync';
 import { clearShared } from './share-file';
@@ -65,6 +66,7 @@ export async function codeSignIn(email: string, code: string): Promise<void> {
 /** Works with no signal too: the device forgets the sign-in even if the server can't be told. Data stays here. */
 export async function signOut(): Promise<void> {
   useStore.setState({ signedIn: false });
+  forgetFeedback();
   await supabase?.auth.signOut({ scope: 'local' });
 }
 
@@ -72,6 +74,7 @@ export async function signOut(): Promise<void> {
 export async function eraseDevice(): Promise<void> {
   useStore.getState().reset();
   clearShared();
+  forgetFeedback();
   await supabase?.auth.signOut({ scope: 'local' });
 }
 
