@@ -3,6 +3,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Defs, Ellipse, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { DashRing } from '@/components/charts';
+import { Barbell } from '@/components/lifter';
 import { T } from '@/components/ui';
 import { BODY_LAYERS } from '@/data/body.generated';
 import type { BodyPart } from '@/data/exercises';
@@ -56,13 +57,7 @@ export function LiftingLogo({ size, still }: { size: number; still: boolean }) {
         {layer(<Rect x={43} y={43} width={14} height={14} rx={3.4} fill={t.accent} />)}
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: track(v, [0.85, 1.05], [0, 1]), transform: [{ translateY: track(v, [0.85, 1.25, 1.5, 1.95, 2.15, 2.45], [-40 * u, 5 * u, 4 * u, -8 * u, -8 * u, 0]) }] }]}>
-        {layer(
-          <>
-            <Rect x={12} y={30.5} width={76} height={7} rx={3.5} fill={t.accent} />
-            <Rect x={19} y={20.5} width={9} height={27} rx={3.8} fill={t.accent} />
-            <Rect x={72} y={20.5} width={9} height={27} rx={3.8} fill={t.accent} />
-          </>,
-        )}
+        {layer(<Barbell y={34} fill={t.accent} />)}
       </Animated.View>
     </View>
   );
