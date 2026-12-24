@@ -3,7 +3,7 @@ import { CATEGORIES, LEVELS, READY_ROUTINES } from '@/data/routines';
 import { CARD_COLORS } from '@/lib/card-colors';
 import { colorOf, copyOf, needsNothing, readyColor, tipsFor } from '@/lib/routine';
 import { useStore } from '@/lib/store';
-import { estimateMinutes, setsByPart } from '@/lib/training';
+import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
 
 const WEEKLY = { Beginner: 12, Intermediate: 18, Advanced: 22 };
 const LANDINGS = { Beginner: 0, Intermediate: 100, Advanced: 120 };
@@ -58,6 +58,12 @@ test.each(READY_ROUTINES.map((r) => [r.title, r] as const))('%s follows the trai
   const landings = list.reduce((n, i) => n + (['burpee', 'squat-jump', 'box-jump'].includes(i.exerciseId) ? i.sets * i.reps : i.exerciseId === 'skater' ? (i.sets * i.reps) / 1.2 : 0), 0);
   expect(landings).toBeLessThanOrEqual(LANDINGS[r.level]);
   expect(tipsFor(r).some((t) => t.includes('jumps'))).toBe(landings > 0 || list.some((i) => ['jump-rope', 'jumping-jack', 'high-knees'].includes(i.exerciseId)));
+});
+
+// Explore promises "every big muscle in one session" for these.
+test.each(READY_ROUTINES.filter((r) => r.category === 'full').map((r) => [r.title, r] as const))('%s trains every big muscle', (_, r) => {
+  const sets = setsByPart(r.items);
+  expect(BIG.filter((p) => !sets[p])).toEqual([]);
 });
 
 test('every goal has routines for every level, with and without equipment where that can work', () => {

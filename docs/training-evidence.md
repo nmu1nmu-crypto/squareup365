@@ -40,6 +40,7 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 | --- | --- | --- |
 | Done 2 or 3 times a week, with a day between | [1, 2], [NSCA](https://www.nsca.com/education/articles/kinetic-select/determination-of-resistance-training-frequency/) | Good |
 | Weekly sets for a muscle stay within 12, 18 and 22 for Beginner, Intermediate and Advanced. Core counts direct sets only, and cardio isn't counted | The limits plans already use | Our reading of [3] |
+| Full body routines train chest, back, quads and glutes every time | What Explore promises, and what the full body plans of [Hevy](https://www.hevyapp.com/workout-plans-for-every-fitness-level/) and the [Reddit fitness wiki](https://thefitness.wiki/routines/r-fitness-basic-beginner-routine/) cover each week | Good |
 | Beginner: easier exercises and no more than 3 sets of each. Short cardio rounds can go up to 8 | Same as plans for new people | Practical choice |
 | Big moves before small ones | [8]*, [10]* | Good for strength |
 | At least 2 minutes rest after heavy sets of 8 or fewer | [6]*, [7]*. [8]* says 3 to 5 for trained lifters | Mixed |
