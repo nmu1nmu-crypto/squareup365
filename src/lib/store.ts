@@ -33,6 +33,8 @@ type State = {
   timerShows: TimerShows;
   /** Shrunk to a bar at the bottom of the workout. */
   timerSmall: boolean;
+  /** Today opens on the whole week. */
+  weekView: boolean;
   workouts: Workout[];
   routines: Routine[];
   customExercises: CustomExercise[];
@@ -124,6 +126,7 @@ type Actions = {
   /** Adds measurements read from Apple Health, skipping ones already here. */
   importMeasures(list: HealthMeasure[]): void;
   setHealth(on: boolean): void;
+  setWeekView(on: boolean): void;
   reset(): void;
 };
 
@@ -138,6 +141,7 @@ const initial: Omit<State, 'hydrated'> = {
   timerStyle: 'ring',
   timerShows: 'auto',
   timerSmall: false,
+  weekView: false,
   workouts: [],
   routines: [],
   customExercises: [],
@@ -187,6 +191,7 @@ export const useStore = create<State & Actions>()(
         ...initial,
         hydrated: false,
         setDraftTheme: (draftTheme) => set({ draftTheme }),
+        setWeekView: (weekView) => set({ weekView }),
         completeOnboarding: (p) => {
           const profile = { ...p, updatedAt: Date.now() };
           set((s) => settle({ profile, routines: s.routines }, null));

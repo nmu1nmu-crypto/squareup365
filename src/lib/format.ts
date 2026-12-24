@@ -82,4 +82,10 @@ export function shortDate(t: number): string {
   const d = new Date(t);
   return `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
 }
+/** "21 to 27 December", or "28 Dec to 3 Jan" across two months. */
+export function dayRange(from: number, to: number): string {
+  const [a, b] = [new Date(from), new Date(to)];
+  if (a.getMonth() === b.getMonth()) return `${a.getDate()} to ${b.getDate()} ${MONTHS[b.getMonth()]}`;
+  return `${a.getDate()} ${MONTHS[a.getMonth()].slice(0, 3)} to ${b.getDate()} ${MONTHS[b.getMonth()].slice(0, 3)}`;
+}
 export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;

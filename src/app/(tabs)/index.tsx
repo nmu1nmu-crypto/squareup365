@@ -7,11 +7,12 @@ import { Icon } from '@/components/icon';
 import { LiveWorkout } from '@/components/live-workout';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
+import { WeekList } from '@/components/week-list';
 import { ChangeDaySheet, DayItemSheet, QuickStartSheet } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { useQuickStart } from '@/lib/app-shortcut';
-import { dose, loadLabel, longDate, plural, shortDate } from '@/lib/format';
+import { dayRange, dose, loadLabel, longDate, plural, shortDate } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { splice } from '@/lib/list';
@@ -38,10 +39,11 @@ function Today() {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
-  const { start, startRoutine, moveDay, editDay } = useStore.getState();
+  const weekView = useStore((s) => s.weekView);
+  const { start, startRoutine, moveDay, editDay, setWeekView } = useStore.getState();
   const recovery = useReadiness();
   const { width } = useLayout();
-  // The day being looked at. Null follows today, so the page is right again after midnight.
+  // The day being looked at. Null is the whole week if that is how Today opens, and otherwise follows today, so the page is right again after midnight.
   const [picked, setPicked] = useState<number | null>(null);
   const [changing, setChanging] = useState(false);
   const quick = useQuickStart((s) => s.open);
@@ -50,7 +52,9 @@ function Today() {
 
   const week = thisWeek({ profile, routines }, workouts, now);
   const today = week.find((d) => d.today)!;
-  const day = week.find((d) => d.at === picked) ?? today;
+  const chosen = week.find((d) => d.at === picked);
+  const day = chosen ?? today;
+  const whole = weekView && !chosen;
   const { done, planned } = progressOf(week);
   const next = nextPlanned(now, { profile, routines });
   // Nobody has to plan a week: with no days set, the routine left longest is offered instead.
@@ -130,19 +134,44 @@ function Today() {
     </Card>
   );
 
+  // Small enough for "Ready to square up?" to stay on one line beside two buttons.
+  const titleSize = width < 480 && { fontSize: width < 390 ? 22 : width < 430 ? 24 : 27, lineHeight: 33 };
+  const showWeek = (on: boolean) => {
+    setWeekView(on);
+    setPicked(null);
+  };
+  if (whole) {
+    return (
+      <Screen tab fill>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <T v="small" tone="muted">{dayRange(week[0].at, week[6].at)}{planned > 0 && `, ${done} of ${planned} done`}</T>
+            <T v="title" header style={titleSize}>This week</T>
+          </View>
+          <RoundButton icon="today" label="Show one day" onPress={() => showWeek(false)} />
+          <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />
+        </Row>
+        <WeekList week={week} onOpen={(d) => setPicked(d.at)} onStart={(d) => start(sessionOf(d.routine!, d.items))} />
+        {!planned && <Button icon="today" label="Plan my week" onPress={() => router.push('/plan')} style={styles.round} />}
+        <QuickStartSheet open={quick} week={week} onClose={() => setQuick(false)} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen tab>
       <View>
         <Row>
           <View style={{ flex: 1 }}>
             <T v="small" tone="muted">{longDate(day.at)}</T>
-            <T v="title" header style={width < 380 && { fontSize: 25, lineHeight: 31 }}>{day.today ? 'Ready to square up?' : WEEKDAYS[day.weekday]}</T>
+            <T v="title" header style={titleSize}>{day.today ? 'Ready to square up?' : WEEKDAYS[day.weekday]}</T>
           </View>
+          <RoundButton icon="list" label="Show the whole week" onPress={() => showWeek(true)} />
           <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />
         </Row>
         {!profile.hideQuotes && day.today && <T v="small">{quoteFor(now)}</T>}
       </View>
-      <WeekStrip week={week} open={day.at} onPick={(d) => setPicked(d.today ? null : d.at)} />
+      <WeekStrip week={week} open={day.at} onPick={(d) => setPicked(d.today && !weekView ? null : d.at)} />
       <Columns>
         <>
           {card}

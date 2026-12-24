@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { READY_ROUTINES } from '@/data/routines';
 import { runShortcut, useQuickStart } from '@/lib/app-shortcut';
+import { linesFor } from '@/components/week-list';
+import { dayRange } from '@/lib/format';
 import { changeItem, copyAt, copyOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { buildPlan, listed, nextRoutine } from '@/lib/training';
@@ -272,4 +274,16 @@ test('the app icon starts today, or offers a choice on a rest day', () => {
   runShortcut('today');
   expect(store().active).toBeNull();
   expect(opened()).toBe(true);
+});
+
+test('the week list names its dates, also across two months', () => {
+  expect(dayRange(at('2026-12-21'), at('2026-12-27'))).toBe('21 to 27 December');
+  expect(dayRange(at('2026-12-28'), at('2027-01-03'))).toBe('28 Dec to 3 Jan');
+});
+
+test('the week list shows fewer exercise names when there is less room', () => {
+  expect(linesFor(690, 5)).toBeGreaterThan(1);
+  expect(linesFor(557, 7)).toBe(1);
+  expect(linesFor(557, 7, 2)).toBe(1);
+  expect(linesFor(1100, 0)).toBe(4);
 });
