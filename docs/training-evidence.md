@@ -42,6 +42,7 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 | Weekly sets for a muscle stay within 12, 18 and 22 for Beginner, Intermediate and Advanced. Core counts direct sets only, and cardio isn't counted | The limits plans already use | Our reading of [3] |
 | HIIT at home: bursts of 20 to 30 seconds for Beginner and up to 40 for Advanced, with rests at least as long | [ACE](https://www.acefitness.org/continuing-education/certified/september-2024/8711/body-weight-interval-training-equipment-free-and-highly-versatile/) suggests 20 to 45 seconds and longer recovery for new people | Fair |
 | Lose weight: every routine has cardio, most have lifting too, and the page says food matters most | In 116 trials, 150 minutes of cardio a week went with about 2.8 kg lost [16]. Lifting while eating less looked better than eating less alone for keeping lean mass, though the ranges were wide [17]. HIIT wasn't better than other brisk activity [18]*. [NHS](https://www.nhs.uk/live-well/healthy-weight/managing-your-weight/tips-to-help-you-lose-weight/): 150 minutes a week, and no more than 0.5 to 1 kg a week | Good for small losses, fair for lean mass |
+| Muscle definition: at least 8 lifts, 10 or more reps, every muscle but calves trained directly, and the page says body fat matters as much as muscle | ["Toning" is muscle growth plus less body fat](https://uwm.edu/urec/?p=21903), and high reps alone don't do it. The length is what people expect from these sessions, not a proven advantage | Good for the message, practical choice for the length |
 | Full body and Home workout routines train chest, back, quads and glutes every time | What Explore promises, and what the full body plans of [Hevy](https://www.hevyapp.com/workout-plans-for-every-fitness-level/) and the [Reddit fitness wiki](https://thefitness.wiki/routines/r-fitness-basic-beginner-routine/) cover each week | Good |
 | Beginner: easier exercises and no more than 3 sets of each. Short cardio rounds can go up to 8 | Same as plans for new people | Practical choice |
 | Big moves before small ones | [8]*, [10]* | Good for strength |
@@ -49,6 +50,19 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 | Up to 100 jump landings for Intermediate and 120 for Advanced, none for Beginner. Low hops such as skipping aren't counted | [Common teaching ranges](https://open-exam-prep.com/study-guides/nsca-cpt/mobility-bodyweight-performance/plyometrics), not official policy | Weak |
 | The goal on each routine matches its sets: 8 reps or fewer with 2 minutes of rest for Strength, 15 or more reps or short rests for Endurance, intervals or cardio for HIIT | The four goals, above | Practical choice |
 | Timed intervals rest at least as long as they work, up to 3 minutes | [FIU handout](https://push.fiu.edu/wp-content/uploads/2019/01/High_Intensity_Interval_Training___Efficient.3.pdf), [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/) | Fair |
+
+## What a session should aim for
+
+Added 24 December 2026. Working targets for one whole-body session. Trainer bodies give sets, reps and rest, but say little about how many exercises to do. The [ACSM and AHA advice](https://worksafe.public-health.uiowa.edu/pubs/bulletin/Physical-Activity-Healthy-Adults-%20ACSM%20-AHA.pdf) for general health is 8 to 10 exercises, and a [2021 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772) puts the least at 3: legs, a pull and a push. So the exercise counts are our judgement, and weekly sets matter more.
+
+| Goal | Exercises | Sets of each | Reps | Rest |
+| --- | --- | --- | --- | --- |
+| Strength | 3 to 6 | 3 to 5 | 5 to 8 | 2 to 3 minutes |
+| Muscle | 5 to 8 | 2 to 4 | 8 to 12 | 60 to 120 seconds |
+| Endurance | 5 to 8 | 2 to 4 | 15 or more | 60 seconds or less |
+| HIIT | 4 to 6 | 2 to 5 bursts | 20 to 40 seconds | At least as long as the burst |
+| Lose weight | 4 to 6 lifts, then cardio | 2 to 4 | 10 to 15 | 45 to 90 seconds |
+| Muscle definition | 8 to 10 | 2 to 4 | 10 to 20 | 45 to 75 seconds |
 
 ## Known gaps
 

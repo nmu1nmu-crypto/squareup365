@@ -66,6 +66,16 @@ test.each(READY_ROUTINES.filter((r) => r.category === 'full' || r.category === '
   expect(BIG.filter((p) => !sets[p])).toEqual([]);
 });
 
+// "Longer sessions with higher reps, for every muscle."
+test.each(READY_ROUTINES.filter((r) => r.category === 'define').map((r) => [r.title, r] as const))('%s is long, has higher reps and trains every muscle', (_, r) => {
+  const lifts = r.items.filter((i) => getExercise(i.exerciseId)!.timed !== 'cardio');
+  const direct = new Set(lifts.map((i) => getExercise(i.exerciseId)!.bodyPart));
+  expect(lifts.length).toBeGreaterThanOrEqual(8);
+  expect(BODY_PARTS.filter((p) => p !== 'calves' && !direct.has(p))).toEqual([]);
+  expect(Math.min(...lifts.map((i) => i.reps))).toBeGreaterThanOrEqual(10);
+  expect(tipsFor(r).some((t) => t.includes('less body fat'))).toBe(true);
+});
+
 test('home workouts only need things people keep at home', () => {
   const kit = new Set(READY_ROUTINES.filter((r) => r.category === 'home').flatMap((r) => r.items.flatMap((i) => getExercise(i.exerciseId)!.needs.map((group) => (group.includes('chair') ? 'chair' : group[0])))));
   expect([...kit].sort()).toEqual(['bands', 'chair', 'dumbbells', 'kettlebells']);
