@@ -16,7 +16,7 @@ test('every category has two or more routines at each level, and neighbours have
     const next = READY_ROUTINES[i + 1];
     if (next?.category === r.category && next.level === r.level) expect(readyColor(next)).not.toBe(readyColor(r));
   }
-  for (const r of READY_ROUTINES.filter((x) => x.category === 'ten' || x.category === 'none')) expect(needsNothing(r)).toBe(true);
+  for (const r of READY_ROUTINES.filter((x) => ['ten', 'none', 'hiit'].includes(x.category))) expect(needsNothing(r)).toBe(true);
   for (const r of READY_ROUTINES.filter((x) => x.category === 'ten')) expect(estimateMinutes(r.items, r.restSeconds)).toBeLessThanOrEqual(10);
 });
 
@@ -60,10 +60,22 @@ test.each(READY_ROUTINES.map((r) => [r.title, r] as const))('%s follows the trai
   expect(tipsFor(r).some((t) => t.includes('jumps'))).toBe(landings > 0 || list.some((i) => ['jump-rope', 'jumping-jack', 'high-knees'].includes(i.exerciseId)));
 });
 
-// Explore promises "every big muscle in one session" for these.
-test.each(READY_ROUTINES.filter((r) => r.category === 'full').map((r) => [r.title, r] as const))('%s trains every big muscle', (_, r) => {
+// Explore promises "every big muscle in one session" and "the whole body" for these.
+test.each(READY_ROUTINES.filter((r) => r.category === 'full' || r.category === 'home').map((r) => [r.title, r] as const))('%s trains every big muscle', (_, r) => {
   const sets = setsByPart(r.items);
   expect(BIG.filter((p) => !sets[p])).toEqual([]);
+});
+
+test('home workouts only need things people keep at home', () => {
+  const kit = new Set(READY_ROUTINES.filter((r) => r.category === 'home').flatMap((r) => r.items.flatMap((i) => getExercise(i.exerciseId)!.needs.map((group) => (group.includes('chair') ? 'chair' : group[0])))));
+  expect([...kit].sort()).toEqual(['bands', 'chair', 'dumbbells', 'kettlebells']);
+});
+
+test('weight loss routines mix lifting and cardio, and are honest about food', () => {
+  const lose = READY_ROUTINES.filter((r) => r.category === 'lose');
+  for (const r of lose) expect(r.items.some((i) => getExercise(i.exerciseId)!.timed === 'cardio')).toBe(true);
+  for (const l of LEVELS) expect(lose.some((r) => r.level === l && r.items.some((i) => getExercise(i.exerciseId)!.timed !== 'cardio'))).toBe(true);
+  for (const r of lose) expect(tipsFor(r).some((t) => t.includes('Eating a little less'))).toBe(true);
 });
 
 test('every goal has routines for every level, with and without equipment where that can work', () => {

@@ -40,7 +40,9 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 | --- | --- | --- |
 | Done 2 or 3 times a week, with a day between | [1, 2], [NSCA](https://www.nsca.com/education/articles/kinetic-select/determination-of-resistance-training-frequency/) | Good |
 | Weekly sets for a muscle stay within 12, 18 and 22 for Beginner, Intermediate and Advanced. Core counts direct sets only, and cardio isn't counted | The limits plans already use | Our reading of [3] |
-| Full body routines train chest, back, quads and glutes every time | What Explore promises, and what the full body plans of [Hevy](https://www.hevyapp.com/workout-plans-for-every-fitness-level/) and the [Reddit fitness wiki](https://thefitness.wiki/routines/r-fitness-basic-beginner-routine/) cover each week | Good |
+| HIIT at home: bursts of 20 to 30 seconds for Beginner and up to 40 for Advanced, with rests at least as long | [ACE](https://www.acefitness.org/continuing-education/certified/september-2024/8711/body-weight-interval-training-equipment-free-and-highly-versatile/) suggests 20 to 45 seconds and longer recovery for new people | Fair |
+| Lose weight: every routine has cardio, most have lifting too, and the page says food matters most | In 116 trials, 150 minutes of cardio a week went with about 2.8 kg lost [16]. Lifting while eating less looked better than eating less alone for keeping lean mass, though the ranges were wide [17]. HIIT wasn't better than other brisk activity [18]*. [NHS](https://www.nhs.uk/live-well/healthy-weight/managing-your-weight/tips-to-help-you-lose-weight/): 150 minutes a week, and no more than 0.5 to 1 kg a week | Good for small losses, fair for lean mass |
+| Full body and Home workout routines train chest, back, quads and glutes every time | What Explore promises, and what the full body plans of [Hevy](https://www.hevyapp.com/workout-plans-for-every-fitness-level/) and the [Reddit fitness wiki](https://thefitness.wiki/routines/r-fitness-basic-beginner-routine/) cover each week | Good |
 | Beginner: easier exercises and no more than 3 sets of each. Short cardio rounds can go up to 8 | Same as plans for new people | Practical choice |
 | Big moves before small ones | [8]*, [10]* | Good for strength |
 | At least 2 minutes rest after heavy sets of 8 or fewer | [6]*, [7]*. [8]* says 3 to 5 for trained lifters | Mixed |
@@ -71,5 +73,8 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 13. [UK Chief Medical Officers' guidelines](https://gov.uk/government/publications/physical-activity-guidelines-adults-and-older-adults/physical-activity-for-adults-and-older-adults-19-and-over-text-of-the-infographic)
 14. [Morton and others, protein, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/): 49 studies
 15. [Schoenfeld and others, loading for strength, growth and endurance, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7927075/)
+16. [Jayedi and others, aerobic exercise and weight loss, 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC11672165/): 116 trials, 6,880 people, few longer than 48 weeks
+17. [Exercise types while eating less, 2025](https://www.frontiersin.org/articles/10.3389/fnut.2025.1579024/full): 62 trials
+18. [ACSM consensus statement on activity and body weight, 2024](https://experts.umn.edu/en/publications/physical-activity-and-excess-body-weight-and-adiposity-for-adults/)
 
 AI-written plans score better with experts when the prompt has more detail about the person ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11963122/)), and tend to be vague about effort ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12492345/)). That is why the prompt includes level, time, weekly sets and next weights.
