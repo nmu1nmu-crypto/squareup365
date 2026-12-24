@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Exercise } from '@/data/exercises';
 import { MAX_SECONDS } from '@/lib/training';
-import { countLabel, fromUnit, weightNumber } from '@/lib/format';
+import { countLabel, fromUnit, inRounds, weightNumber } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { offerUndo } from '@/lib/undo';
 import { useTheme } from '@/lib/theme';
@@ -54,7 +54,7 @@ export function SetTable({ workoutId, index, exercise, sets }: { workoutId: stri
               {weighted && (
                 <NumberField label={`Set ${i + 1} weight in ${unit}`} decimal value={weightNumber(s.kg, unit)} onCommit={(v) => editSet(workoutId, index, i, { kg: Math.min(1000, fromUnit(v, unit)) })} />
               )}
-              {exercise.timed === 'cardio' ? (
+              {exercise.timed === 'cardio' && !inRounds(exercise) ? (
                 <NumberField label={`Set ${i + 1} minutes`} decimal value={String(Math.round(s.reps / 6) / 10)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.cardio, Math.round(v * 60)) })} />
               ) : exercise.timed ? (
                 <NumberField label={`Set ${i + 1} seconds`} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.hold, Math.round(v)) })} />

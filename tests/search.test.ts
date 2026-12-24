@@ -27,6 +27,14 @@ describe('exercise search', () => {
     ['calves', 'Calf raise'],
     ['curl', 'Dumbbell curl'],
     ['bench', 'Barbell bench press'],
+    ['glute drive', 'Machine hip thrust'],
+    ['prowler', 'Sled push'],
+    ['sled drag', 'Backward sled pull'],
+    ['star jumps', 'Jumping jacks'],
+    ['bum kicks', 'Butt kicks'],
+    ['smith bench', 'Smith machine bench press'],
+    ['lunges without weights', 'Bodyweight lunge'],
+    ['reverse hyperextension', 'Reverse hyper'],
   ])('puts the right one first for "%s"', (q, first) => {
     expect(names(q)[0]).toBe(first);
   });
@@ -79,7 +87,7 @@ describe('exercise search', () => {
 });
 
 describe('equipment search', () => {
-  it.each([['dumbel', 'dumbbells'], ['trx', 'suspension-straps'], ['swiss ball', 'exercise-ball'], ['hex bar', 'trap-bar'], ['cross trainer', 'elliptical'], ['rower', 'rowing-machine'], ['pullup bar', 'pull-up-bar'], ['skiping rope', 'jump-rope'], ['kettle bells', 'kettlebells']])('finds "%s"', (q, id) => {
+  it.each([['dumbel', 'dumbbells'], ['trx', 'suspension-straps'], ['swiss ball', 'exercise-ball'], ['hex bar', 'trap-bar'], ['cross trainer', 'elliptical'], ['rower', 'rowing-machine'], ['pullup bar', 'pull-up-bar'], ['skiping rope', 'jump-rope'], ['kettle bells', 'kettlebells'], ['prowler', 'sled'], ['glute drive', 'hip-thrust-machine'], ['pendulem squat', 'pendulum-squat']])('finds "%s"', (q, id) => {
     expect(searchEquipment(q).items[0]).toBe(id);
   });
 

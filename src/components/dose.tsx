@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import type { Exercise } from '@/data/exercises';
-import { countLabel } from '@/lib/format';
+import { countLabel, inRounds } from '@/lib/format';
 import type { PlanItem } from '@/lib/types';
 import { Stepper, T } from './ui';
 
@@ -16,7 +16,7 @@ export function Dose({ exercise: ex, value, onChange }: { exercise: Exercise; va
       </View>
       <View style={styles.number}>
         <T v="small" tone="muted">{countLabel(ex)}</T>
-        {ex.timed === 'cardio' ? (
+        {ex.timed === 'cardio' && !inRounds(ex) ? (
           <Stepper label={`${ex.name} minutes`} value={Math.max(1, Math.round(value.reps / 60))} min={1} max={120} onChange={(m) => onChange({ reps: m * 60 })} />
         ) : ex.timed ? (
           <Stepper label={`${ex.name} seconds`} value={value.reps} min={5} max={300} step={5} onChange={(reps) => onChange({ reps })} />
