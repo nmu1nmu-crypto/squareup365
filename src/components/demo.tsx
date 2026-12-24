@@ -1,8 +1,9 @@
 import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
+import { useIsFocused } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { BODY_PART_LABEL, type Effort, type Exercise } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
 import { OWN } from '@/data/media.generated';
@@ -53,39 +54,72 @@ export function Demo({ exercise }: { exercise: Exercise }) {
   );
 }
 
-function Clip({ clip, label }: { clip: string; label: string }) {
-  const reduced = useReducedMotion();
-  const [playing, setPlaying] = useState(false);
-  const [paused, setPaused] = useState(false);
+/** The clip on a loop, silent, while `on` is true and its screen is the one showing. Other apps' music carries on. */
+function useLoop(clip: string, on: boolean) {
+  const showing = useIsFocused() && on;
   const player = useVideoPlayer(clip, (p) => {
     p.loop = true;
     p.muted = true;
     p.audioMixingMode = 'mixWithOthers';
   });
-  useEventListener(player, 'playingChange', (e) => setPlaying(e.isPlaying));
   useEffect(() => {
-    if (reduced) player.pause();
-    else player.play();
-  }, [player, reduced]);
+    if (!showing) return player.pause();
+    player.play();
+    // The system pauses clips when the app is left or the phone is locked, and doesn't start them again.
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && player.play());
+    return () => sub.remove();
+  }, [player, showing]);
+  return player;
+}
+
+function Clip({ clip, label }: { clip: string; label: string }) {
+  const reduced = useReducedMotion();
+  const [playing, setPlaying] = useState(false);
+  /** Null until someone taps play or pause. */
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const on = chosen ?? !reduced;
+  const player = useLoop(clip, on);
+  useEventListener(player, 'playingChange', (e) => setPlaying(e.isPlaying));
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}. ${playing ? 'Pause' : 'Play'} demo`}
       onPress={() => {
-        setPaused(playing);
-        if (playing) player.pause();
-        else player.play();
+        setChosen(!playing);
+        if (!playing) player.play();
       }}
       style={StyleSheet.absoluteFill}>
       <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={styles.video} pointerEvents="none" />
-      {!playing && (paused || reduced) && (
+      {!playing && !on && (
         <View style={styles.playBadge}>
           <Icon name="play" size={26} color="#F4F5F7" />
         </View>
       )}
     </Pressable>
   );
+}
+
+/**
+ * The exercise moving by itself, for places where a tap does something else. It is the still picture until the clip is on
+ * this device, and stays that way with Reduce Motion on.
+ */
+export function MovingPoster({ exercise, compact, whole }: { exercise: Exercise; compact?: boolean; whole?: boolean }) {
+  const { clip } = useMedia(exercise.id);
+  const { uri } = useFile(clip);
+  const reduced = useReducedMotion();
+  return (
+    <>
+      <Poster exercise={exercise} compact={compact} whole={whole} />
+      {uri !== null && !reduced && <Loop key={uri} clip={uri} whole={whole} />}
+    </>
+  );
+}
+
+function Loop({ clip, whole }: { clip: string; whole?: boolean }) {
+  const player = useLoop(clip, true);
+  // Android's default surface ignores rounded corners and blending.
+  return <VideoView player={player} nativeControls={false} contentFit={whole ? 'contain' : 'cover'} playsInline surfaceType="textureView" style={styles.video} pointerEvents="none" accessible={false} />;
 }
 
 export function TempoGuide({ exercise }: { exercise: Exercise }) {
