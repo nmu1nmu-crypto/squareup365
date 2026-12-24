@@ -85,7 +85,7 @@ Before anyone outside the Supabase team can sign in by email:
 
 ## Website
 
-`site/` is squareupgym.com: a front page, privacy and terms. The legal words live once, in `src/data/legal.json`, and the app shows the same ones. After changing them, run `npm run build:site` and put `site/` online again.
+`site/` is squareupgym.com: a front page, privacy and terms. The legal words live once, in `src/data/legal.json`, and the app shows the same ones. After changing them, run `npm run build:site` and commit. Hostinger serves the branch `site-live`, which holds only the files in `site/`. Update it with `git push origin $(git subtree split --prefix site):site-live`, then pull it again in Hostinger (Websites > squareupgym.com > Git).
 
 GymPal chat needs two secrets on the `coach` function (Edge Functions > Secrets): `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`. It asks Claude Haiku 5.5 first. When Claude says the credit or spend limit has run out, the same question goes to GLM 5.3 through OpenRouter (`supabase/functions/coach/ai.ts`). Every request tries Claude first, so it switches back by itself when the credit renews. Other Claude errors don't switch. Keep auto-reload off in the Claude Console, or the credit never runs out and extra use is charged. Each person gets 40 requests a day.
 
