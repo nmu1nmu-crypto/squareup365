@@ -88,7 +88,7 @@ export default function ProfileTab() {
         <>
           <Group title={TRAINER_NAME} note={`${TRAINER_NAME} uses these to suggest exercises and weights, and to plan a new week.`}>
             <Lines>
-              {choice('Goal', profile.goal, GOALS.map((g) => ({ value: g.value, label: g.value[0].toUpperCase() + g.value.slice(1) })), (goal) => updateProfile({ goal }))}
+              {choice('Goal', profile.goal, GOALS, (goal) => updateProfile({ goal }))}
               {choice('Lifting experience', experienceOf(profile), EXPERIENCE, (experience) => updateProfile({ experience }))}
               {choice('Where you train', profile.place, PLACES, (place) => updateProfile({ place }))}
               <LinkRow title="Your equipment" onPress={() => router.push('/equipment')} />

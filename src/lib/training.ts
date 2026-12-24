@@ -15,8 +15,13 @@ export function newId(): string {
 const DOSE: Record<Goal, { sets: number; reps: number }> = {
   strength: { sets: 4, reps: 6 },
   muscle: { sets: 3, reps: 10 },
-  fitness: { sets: 3, reps: 12 },
+  endurance: { sets: 3, reps: 15 },
+  // The lifting part only. Intervals come after it.
+  hiit: { sets: 2, reps: 10 },
 };
+
+/** Rest between sets, in seconds, when the goal decides it. Null means the person's usual rest. Short sessions can't fit the longest rests. */
+export const restFor = (goal: Goal, minutes = 60): number | null => ({ strength: minutes <= 30 ? 120 : 150, muscle: null, endurance: 45, hiit: 60 })[goal];
 
 type Split = { title: string; parts: BodyPart[] };
 const SPLITS: Record<Profile['daysPerWeek'], Split[]> = {
@@ -46,10 +51,13 @@ const SPLITS: Record<Profile['daysPerWeek'], Split[]> = {
 };
 
 /** Reps to aim for, or seconds when the exercise is timed. */
-export function targetReps(ex: Exercise, goal: Goal): number {
-  if (ex.target) return ex.target;
+export function targetReps(ex: Exercise, { goal, experience }: Pick<Profile, 'goal' | 'experience'>): number {
+  // New people learn heavy lifts with sets of 8.
+  const reps = goal === 'strength' && experience === 'new' ? 8 : DOSE[goal].reps;
+  // Moves with a low target are too hard for long sets.
+  if (ex.target) return ex.timed || ex.steps || ex.target < 10 ? ex.target : Math.max(ex.target, reps);
   // Bodyweight work is too light for low reps, and small lifts such as raises and curls are hard on the joints at heavy loads.
-  return ex.load === 'bodyweight' || ex.small ? Math.max(10, DOSE[goal].reps) : DOSE[goal].reps;
+  return ex.load === 'bodyweight' || ex.small ? Math.max(10, reps) : reps;
 }
 
 /** Back care moves and stretches. They have their own sections, and nothing ever pushes you to do more of them. */
@@ -60,8 +68,9 @@ export const startSets = (ex: Exercise): number => (ex.stretch ? 1 : isGentle(ex
 
 type PlanInput = Pick<Profile, 'goal' | 'daysPerWeek' | 'minutes'> & Setup;
 
-/** People new to training do one set fewer. Experienced ones do one more, except on heavy strength work. */
+/** People new to training do one set fewer. Experienced ones do one more, except on heavy strength work. With intervals to come, everyone does two. */
 function setsFor(p: PlanInput): number {
+  if (p.goal === 'hiit') return DOSE.hiit.sets;
   const level = experienceOf(p);
   return DOSE[p.goal].sets + (level === 'new' ? -1 : level === 'experienced' && p.goal !== 'strength' ? 1 : 0);
 }
@@ -74,13 +83,13 @@ function secondsOf(items: PlanItem[], rest: number): number {
   }, 0);
 }
 
-/** Minutes a session takes at the usual rest, without rounding. */
-const minutesOf = (items: PlanItem[]) => secondsOf(items, DEFAULT_REST) / 60;
+/** Minutes a session takes, without rounding. */
+const minutesOf = (items: PlanItem[], rest: number) => secondsOf(items, rest) / 60;
 
 /** Drops sets, then the last exercises, until the session fits the time. */
-function trim(items: PlanItem[], minutes: number): PlanItem[] {
+function trim(items: PlanItem[], minutes: number, rest: number): PlanItem[] {
   const out = items.map((i) => ({ ...i }));
-  while (minutesOf(out) > minutes) {
+  while (minutesOf(out, rest) > minutes) {
     const most = Math.max(...out.map((i) => i.sets));
     if (most > 2) out.findLast((i) => i.sets === most)!.sets--;
     else if (out.length > 2) out.pop();
@@ -105,27 +114,28 @@ export function setsByPart(items: PlanItem[]): Record<BodyPart, number> {
 const WEEKLY_CAP = { new: 12, some: 18, experienced: 22 };
 
 /** Makes sessions as long as the time allows: more sets first, then more exercises for the body parts with the fewest sets that week. */
-function fitTime(week: PlanItem[][], minutes: number, spares: PlanItem[][], maxSets: number, cap: number): PlanItem[][] {
-  const out = week.map((items) => trim(items, minutes));
+function fitTime(week: PlanItem[][], limits: number[], spares: PlanItem[][], maxSets: number, cap: number, rest: number, longest: number): PlanItem[][] {
+  const out = week.map((items, n) => trim(items, limits[n], rest));
   const room = (item: PlanItem, sets: number) => {
     const part = getExercise(item.exerciseId)!.bodyPart;
     return setsByPart(out.flat())[part] + sets <= cap;
   };
   for (let added = true; added; ) {
     added = false;
-    for (const items of out)
+    out.forEach((items, n) => {
       for (const item of items) {
         if (item.sets >= maxSets || !room(item, 1)) continue;
         item.sets++;
-        if (minutesOf(items) <= minutes) added = true;
+        if (minutesOf(items, rest) <= limits[n]) added = true;
         else item.sets--;
       }
+    });
   }
   out.forEach((items, n) => {
-    for (;;) {
+    while (items.length < longest) {
       const done = setsByPart(out.flat());
       const next = spares[n]
-        .filter((i) => !items.some((x) => x.exerciseId === i.exerciseId) && minutesOf([...items, i]) <= minutes && room(i, i.sets))
+        .filter((i) => !items.some((x) => x.exerciseId === i.exerciseId) && minutesOf([...items, i], rest) <= limits[n] && room(i, i.sets))
         .sort((a, b) => done[getExercise(a.exerciseId)!.bodyPart] - done[getExercise(b.exerciseId)!.bodyPart])[0];
       if (!next) break;
       items.push({ ...next });
@@ -135,6 +145,8 @@ function fitTime(week: PlanItem[][], minutes: number, spares: PlanItem[][], maxS
 }
 
 const MAX_SETS = { new: 3, some: 4, experienced: 5 };
+/** Short rests leave time for a very long list. This keeps it doable, with room for intervals after. */
+const maxItems = (goal: Goal) => (goal === 'hiit' ? 7 : 8);
 
 /**
  * The exercises plans and GymPal pick from by themselves: nothing hand-added only, one version of a move that has an easier
@@ -151,10 +163,41 @@ export function automatic(all: Exercise[], p: Setup): Exercise[] {
   );
 }
 
+/**
+ * Leaves out exercises that don't suit the goal, while a body part has others: heavy barbell lifts for long, tiring sets,
+ * and bodyweight moves you can do many of when the aim is strength.
+ */
+export function suitsGoal(pool: Exercise[], goal: Goal): Exercise[] {
+  const wrong = (e: Exercise) =>
+    goal === 'endurance' ? e.load === 'barbell' && !e.small : goal === 'strength' && BIG.includes(e.bodyPart) && e.load === 'bodyweight' && !(e.target && e.target <= 8);
+  return pool.filter((e) => !wrong(e) || !pool.some((x) => x.bodyPart === e.bodyPart && !x.small && !wrong(x)));
+}
+
+/** Rounds of hard cardio that plans and GymPal use for the HIIT goal. Machines first, then ones that need nothing or a rope. */
+const INTERVALS = ['rowing-machine', 'exercise-bike', 'battle-ropes', 'ski-trainer', 'elliptical', 'stair-climber', 'jump-rope', 'mountain-climber', 'high-knees', 'skater', 'jumping-jack', 'butt-kicks'];
+export const INTERVAL = { work: 30, rest: 60 };
+
+/** The interval exercises someone can do here. New people get no sideways jumping. */
+export const intervalsFor = (p: Setup): Exercise[] => INTERVALS.map((id) => getExercise(id)!).filter((e) => fits(e, p) && !(experienceOf(p) === 'new' && e.level !== 'Beginner'));
+
+/** Which sessions of a HIIT week end with intervals. Never more than three, and spaced out so there is time to recover. */
+const hasIntervals = (n: number, days: number) => days < 4 || n % 2 === 0;
+const intervalRounds = (minutes: number) => (minutes <= 30 ? 4 : 6);
+/** Minutes of a planned session kept for intervals. */
+const intervalMinutes = (minutes: number) => (intervalRounds(minutes) * (40 + INTERVAL.rest) + 60) / 60;
+
+/** Puts intervals at the end of a HIIT week's sessions, taking turns between exercises. */
+function addIntervals(week: PlanItem[][], p: PlanInput, minutes: number): PlanItem[][] {
+  const pool = intervalsFor(p);
+  let used = 0;
+  return week.map((items, n) => (hasIntervals(n, p.daysPerWeek) ? [...items, { exerciseId: pool[used++ % Math.min(3, pool.length)].id, sets: intervalRounds(minutes), reps: INTERVAL.work }] : items));
+}
+
 /** Deterministic plan from plain rules. It works offline and is the fallback when the coach is unavailable. */
 export function buildPlan(p: PlanInput, now = Date.now()): Plan {
   const used: Partial<Record<BodyPart, number>> = {};
-  const available = automatic(EXERCISES, p);
+  const available = suitsGoal(automatic(EXERCISES, p), p.goal);
+  const rest = restFor(p.goal, p.minutes);
   // People new to training start with easier movements, and with ones that train several muscles at once.
   if (experienceOf(p) === 'new') available.sort((a, b) => Number(a.level !== 'Beginner') - Number(b.level !== 'Beginner') || Number(BIG.includes(a.bodyPart) && !!a.small) - Number(BIG.includes(b.bodyPart) && !!b.small));
   const sets = setsFor(p);
@@ -170,7 +213,7 @@ export function buildPlan(p: PlanInput, now = Date.now()): Plan {
         const pick = pool[(used[part] ?? 0) % pool.length];
         used[part] = (used[part] ?? 0) + 1;
         if (!items.some((i) => i.exerciseId === pick.id)) {
-          items.push({ exerciseId: pick.id, sets, reps: targetReps(pick, p.goal) });
+          items.push({ exerciseId: pick.id, sets, reps: targetReps(pick, p) });
           break;
         }
       }
@@ -178,14 +221,17 @@ export function buildPlan(p: PlanInput, now = Date.now()): Plan {
     // With few exercises (travel), top up so no session is too short.
     for (const e of available) {
       if (items.length >= 4) break;
-      if (!items.some((i) => i.exerciseId === e.id)) items.push({ exerciseId: e.id, sets, reps: targetReps(e, p.goal) });
+      if (!items.some((i) => i.exerciseId === e.id)) items.push({ exerciseId: e.id, sets, reps: targetReps(e, p) });
     }
-    spares.push(available.filter((e) => split.parts.includes(e.bodyPart)).map((e) => ({ exerciseId: e.id, sets, reps: targetReps(e, p.goal) })));
-    return { title: split.title, note: p.equipment?.[p.place] ? 'Built around the equipment you picked.' : PLACE_NOTE[p.place], items };
+    spares.push(available.filter((e) => split.parts.includes(e.bodyPart)).map((e) => ({ exerciseId: e.id, sets, reps: targetReps(e, p) })));
+    return { title: split.title, note: p.equipment?.[p.place] ? 'Built around the equipment you picked.' : PLACE_NOTE[p.place], items, ...(rest && { restSeconds: rest }) };
   });
   const level = experienceOf(p);
   const week = sessions.map((s) => s.items);
-  const timed = p.minutes ? fitTime(week, p.minutes, spares, MAX_SETS[level], WEEKLY_CAP[level]) : week.map((items) => trim(items, 60));
+  const minutes = p.minutes ?? 60;
+  const limits = week.map((_, n) => minutes - (p.goal === 'hiit' && hasIntervals(n, p.daysPerWeek) ? intervalMinutes(minutes) : 0));
+  const lifts = p.minutes ? fitTime(week, limits, spares, p.goal === 'hiit' ? 3 : MAX_SETS[level], WEEKLY_CAP[level], rest ?? DEFAULT_REST, maxItems(p.goal)) : week.map((items, n) => trim(items, limits[n], rest ?? DEFAULT_REST));
+  const timed = p.goal === 'hiit' ? addIntervals(lifts, p, minutes) : lifts;
   return { source: 'rules', rules: PLAN_RULES, sessions: sessions.map((s, i) => ({ ...s, items: timed[i] })), createdAt: now };
 }
 
@@ -213,6 +259,8 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
   const sessions = (raw as { sessions?: unknown } | null)?.sessions;
   if (!Array.isArray(sessions) || sessions.length < p.daysPerWeek) return null;
   const clean: PlanSession[] = [];
+  const rest = restFor(p.goal, p.minutes);
+  const hiit = p.goal === 'hiit';
   for (const s of sessions.slice(0, p.daysPerWeek)) {
     if (!s || typeof s.title !== 'string' || !Array.isArray(s.items)) return null;
     const items: PlanItem[] = [];
@@ -220,13 +268,15 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
       const ex = getExercise(String(i?.exerciseId));
       if (!ex || ex.manual || !fits(ex, p) || items.some((x) => x.exerciseId === ex.id)) continue;
       if (!Number.isFinite(i.sets) || !Number.isFinite(i.reps)) continue;
-      items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, experienceOf(p) === 'new' ? 3 : 5), reps: ex.timed || ex.steps ? targetReps(ex, p.goal) : clamp(Math.round(i.reps), ex.small || ex.load === 'bodyweight' ? 8 : 5, 20) });
+      items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, experienceOf(p) === 'new' ? 3 : 5), reps: ex.timed || ex.steps ? targetReps(ex, p) : clamp(Math.round(i.reps), ex.small || ex.load === 'bodyweight' ? 8 : 5, 20) });
       if (items.length === 7) break;
     }
     if (items.length < 3) return null;
-    clean.push({ title: s.title.slice(0, 40), note: String(s.note ?? '').slice(0, 200), items: p.minutes ? trim(items, p.minutes) : items });
+    const minutes = p.minutes && p.minutes - (hiit && hasIntervals(clean.length, p.daysPerWeek) ? intervalMinutes(p.minutes) : 0);
+    clean.push({ title: s.title.slice(0, 40), note: String(s.note ?? '').slice(0, 200), items: minutes ? trim(items, minutes, rest ?? DEFAULT_REST) : items, ...(rest && { restSeconds: rest }) });
   }
-  return { source: 'coach', sessions: clean, createdAt: now };
+  const withRounds = hiit ? addIntervals(clean.map((s) => s.items), p, p.minutes ?? 60) : null;
+  return { source: 'coach', sessions: withRounds ? clean.map((s, i) => ({ ...s, items: withRounds[i] })) : clean, createdAt: now };
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -280,8 +330,13 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
   // Sessions without weights never raise or lower what you lift at the gym or at home.
   const light = ex.load !== 'bodyweight' && unloaded(ex, setup);
   if (light) return { kg: 0, reps: Math.max(target, 10), change: 'hold', reason: `No weights ${setup.place === 'travel' ? 'while travelling' : 'here'}. Slow the lowering phase to make it harder.` };
-  const history = historyFor(ex.id, ex.load === 'bodyweight' ? workouts : workouts.filter((w) => w.place !== 'travel'));
+  const past = historyFor(ex.id, ex.load === 'bodyweight' ? workouts : workouts.filter((w) => w.place !== 'travel'));
+  // A weight for sets of 6 says little about sets of 15, so only sets of about this length count when there are any.
+  // Reps built up on the heaviest dumbbell you have count too, however many there are.
   const rack = weightsFor(ex, setup);
+  const topped = (h: (typeof past)[number]) => !!rack?.length && h.entry.sets.some((s) => s.kg >= rack[rack.length - 1] - 0.05);
+  const alike = past.filter((h) => h.entry.targetReps >= target - 3 && (h.entry.targetReps <= target + EXTRA_REPS || topped(h)));
+  const history = ex.load === 'bodyweight' || !alike.length ? past : alike;
   /** The heaviest one you have that is no heavier than kg, or your lightest. */
   const pick = (kg: number) => (rack && kg > 0 ? (rack.findLast((w) => w <= kg + 0.05) ?? rack[0]) : round(kg));
   if (!history.length) {
@@ -289,7 +344,7 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
       kg: pick(Math.round((ex.startKg * FIRST[experienceOf(setup)]) / (ex.stepKg || 1)) * (ex.stepKg || 1)),
       reps: target,
       change: 'first',
-      reason: ex.stretch ? 'First time. Go slowly until you feel a gentle pull, never pain.' : isGentle(ex) ? 'First time. Move slowly and stay in a range that doesn’t hurt.' : inRounds(ex) ? 'First time. Keep the rounds short and rest until you have your breath back.' : ex.timed === 'cardio' ? 'First time. Go at a pace where you can still talk.' : ex.timed ? 'First time. Stop as soon as you lose the position.' : ex.load === 'bodyweight' || ex.startKg === 0 ? 'First time. Stop each set with 2 or 3 good reps left.' : 'First time. Start light and change the weight if you have more than 3 reps left.',
+      reason: ex.stretch ? 'First time. Go slowly until you feel a gentle pull, never pain.' : isGentle(ex) ? 'First time. Move slowly and stay in a range that doesn’t hurt.' : inRounds(ex) ? 'First time. Keep the rounds short and rest until you have your breath back.' : ex.timed === 'cardio' && target <= 240 ? 'First time. Go hard, but keep enough back to finish every round.' : ex.timed === 'cardio' ? 'First time. Go at a pace where you can still talk.' : ex.timed ? 'First time. Stop as soon as you lose the position.' : ex.load === 'bodyweight' || ex.startKg === 0 ? 'First time. Stop each set with 2 or 3 good reps left.' : 'First time. Start light and change the weight if you have more than 3 reps left.',
     };
   }
   const read = (e: WorkoutExercise) => {
@@ -306,12 +361,21 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
     };
   };
   const last = read(history[0].entry);
+  if (!alike.length && ex.load !== 'bodyweight' && last.kg > 0) {
+    // The Epley estimate of the same effort at the new length, rounded down, and never a jump up on a guess.
+    const step = ex.stepKg || 1;
+    const same = Math.floor((last.kg * (1 + last.target / 30)) / (1 + target / 30) / step + 1e-6) * step;
+    const kg = pick(Math.max(ex.load === 'barbell' ? Math.min(EMPTY_BAR, ex.startKg) : step, Math.min(last.kg, same)));
+    return { kg, reps: target, change: 'hold', reason: target < last.target ? 'These sets are shorter than last time, so go up if you have more than 3 reps left.' : kg < last.kg ? 'Lighter than last time, because these sets are longer.' : 'These sets are longer than last time. Stop when your form slips.' };
+  }
 
   if (ex.load === 'bodyweight') {
     const base = Math.max(target, last.target);
     // These are about moving comfortably, so they never push for more.
     if (isGentle(ex)) return { kg: 0, reps: last.target, change: 'hold', reason: ex.stretch ? 'Same again. Go a little further only if it feels easy.' : 'Same again. Keep it gentle, and only do more if nothing hurt.' };
     if (ex.timed) {
+      // Intervals on a machine stay the same length, and get harder by going faster.
+      if (ex.timed === 'cardio' && !inRounds(ex) && history[0].entry.sets.length > 2) return { kg: 0, reps: target, change: 'hold', reason: last.hit && last.easy ? 'Same rounds again. Go a little faster.' : 'Same rounds again. Go hard, but finish every one.' };
       const { step, max } = LONGER[inRounds(ex) ? 'rounds' : ex.timed];
       if (last.hit && last.easy && base < max) return { kg: 0, reps: Math.min(max, base + step), change: 'up', reason: `You did the full time, so aim for ${duration(Math.min(max, base + step))}.` };
       return { kg: 0, reps: base, change: 'hold', reason: !last.hit ? `Work up to ${duration(base)} on every set.` : ex.timed === 'cardio' ? 'Same time again. Go a little faster if it felt easy.' : 'Same again. Keep the position strict.' };

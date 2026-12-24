@@ -8,16 +8,29 @@ This is a review of published research by an AI assistant. No qualified trainer,
 | --- | --- | --- | --- |
 | How often | At least 2 sessions a week for each major muscle group [1, 2]. For growth, frequency matters little once weekly sets are equal [3]. | Good for strength, mixed for growth | Every big muscle at least twice in each weekly plan |
 | Weekly sets | About 10 or more a week for growth [1]. Growth is measurable from about 4, and each extra set adds less, more so past about 18 [3]. | Good, though the exact curve is uncertain | Spare time stops going to a muscle at 12 (new), 18 or 22 (experienced) sets. Helping muscles count as half, as in [3]. The three limits are our reading of [3]. |
-| Load for strength | About 80% of a one-rep max or more, 2 to 3 sets, done early in the session [1]. | Good | Sets of 6 on big lifts, which is close to 80% with 2 reps spare |
+| Load for strength | About 80% of a one-rep max or more, 2 to 3 sets, done early in the session [1]. | Good | Sets of 6 on big lifts, which is close to 80% with 2 reps spare. Sets of 8 for new people |
 | Small lifts | No direct trial behind the exact number. | Practical choice | At least 10 reps on raises, curls and similar |
 | Going to failure | No consistent benefit [1]. Growth rises a little closer to failure, strength doesn't [4]*. | Mixed for growth | Stop 1 to 3 reps short |
-| Rest | Growth: a small benefit above 60 seconds and nothing clear above 90 [5]. Strength: a 2017 review suggested over 2 minutes for trained lifters [6]*, and a 2026 review found no clear difference [7]*. | Mixed | 90 seconds by default, and people can change it |
+| Rest | Growth: a small benefit above 60 seconds and nothing clear above 90 [5]. Strength: a 2017 review suggested over 2 minutes for trained lifters [6]*, and a 2026 review found no clear difference [7]*. | Mixed | 90 seconds by default, and people can change it. The Strength, Endurance and HIIT goals set their own, below |
 | Adding weight | Go up 2 to 10% once the target is beaten by 1 or 2 reps [8]*. Adding reps builds muscle about as well as adding weight [9]. | Good | Up one step at effort 8 or below. If the step is over 10%, reps build up first. How many reps is an estimate from the Epley formula. |
 | Exercise order | Whatever comes first gains the most strength. Growth isn't affected [10]*. | Good | Big lifts first |
 | Changing exercises | Some planned variety helps. Too much random change may hold back gains [11]*. | Limited: 8 studies of young men | Rotates between 3 exercises for each body part |
 | Bad sleep | About 3% less strength after sleep loss [12]. | Fair | Suggests an easier session, not a rest day |
-| Cardio | 150 minutes of moderate or 75 of vigorous activity a week [13]. | Good | Chat mentions it. Plans don't add cardio by themselves. |
+| Cardio | 150 minutes of moderate or 75 of vigorous activity a week [13]. | Good | Chat mentions it. Plans only add cardio for the HIIT goal. |
 | Protein | About 1.6 g per kg a day is enough for most people who lift [14]. | Fair: the likely range is 1.0 to 2.2. | Chat only |
+
+## The four goals
+
+Added 24 December 2026. Setup, the profile, weekly plans, GymPal and Explore all use these four. The words are in `GOALS` (`src/lib/options.ts`).
+
+| Goal | In the app | Based on | How sure |
+| --- | --- | --- | --- |
+| Strength | Sets of 5 to 8. Plans use 6, or 8 for new people. Rest is 2.5 minutes, or 2 in sessions of 30 minutes or less | [1], [6]*, [7]*. [8]* says 8 to 12 reps for new people, and 3 to 5 minutes of rest on heavy lifts | Good for the load, mixed for the rest |
+| Muscle | Sets of 8 to 12 with the person's usual rest | [1, 5]. Growth is similar across a wide range of loads [15] | Good |
+| Endurance | Sets of 15 or more with 45 seconds of rest. No heavy barbell lifts when there is another choice | [8]* says more than 15 reps and under 90 seconds. [15] found the extra benefit of light loads small or unclear | Fair at best |
+| HIIT | Weights first (2 sets of 10), then 4 to 6 rounds of 30 seconds hard and 60 easy, on no more than 3 days a week. One-off sessions stop at about 30 minutes | [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/): 2 sessions a week is enough for many people, and long ones make people give up | Fair for fitness. The exact rounds are a practical choice |
+
+A weight used for sets of 6 is not used for sets of 15. The app looks for past sets of about the same length first, then estimates a lighter weight with the Epley formula and rounds down.
 
 ## Ready-made routines
 
@@ -27,11 +40,12 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 | --- | --- | --- |
 | Done 2 or 3 times a week, with a day between | [1, 2], [NSCA](https://www.nsca.com/education/articles/kinetic-select/determination-of-resistance-training-frequency/) | Good |
 | Weekly sets for a muscle stay within 12, 18 and 22 for Beginner, Intermediate and Advanced. Core counts direct sets only, and cardio isn't counted | The limits plans already use | Our reading of [3] |
-| Beginner: easier exercises and no more than 3 sets of each | Same as plans for new people | Practical choice |
+| Beginner: easier exercises and no more than 3 sets of each. Short cardio rounds can go up to 8 | Same as plans for new people | Practical choice |
 | Big moves before small ones | [8]*, [10]* | Good for strength |
 | At least 2 minutes rest after heavy sets of 8 or fewer | [6]*, [7]*. [8]* says 3 to 5 for trained lifters | Mixed |
 | Up to 100 jump landings for Intermediate and 120 for Advanced, none for Beginner. Low hops such as skipping aren't counted | [Common teaching ranges](https://open-exam-prep.com/study-guides/nsca-cpt/mobility-bodyweight-performance/plyometrics), not official policy | Weak |
-| Timed intervals rest at least as long as they work | [FIU handout](https://push.fiu.edu/wp-content/uploads/2019/01/High_Intensity_Interval_Training___Efficient.3.pdf), [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/) | Fair |
+| The goal on each routine matches its sets: 8 reps or fewer with 2 minutes of rest for Strength, 15 or more reps or short rests for Endurance, intervals or cardio for HIIT | The four goals, above | Practical choice |
+| Timed intervals rest at least as long as they work, up to 3 minutes | [FIU handout](https://push.fiu.edu/wp-content/uploads/2019/01/High_Intensity_Interval_Training___Efficient.3.pdf), [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/) | Fair |
 
 ## Known gaps
 
@@ -55,5 +69,6 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 12. [Craven and others, sleep loss, 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9584849)
 13. [UK Chief Medical Officers' guidelines](https://gov.uk/government/publications/physical-activity-guidelines-adults-and-older-adults/physical-activity-for-adults-and-older-adults-19-and-over-text-of-the-infographic)
 14. [Morton and others, protein, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/): 49 studies
+15. [Schoenfeld and others, loading for strength, growth and endurance, 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7927075/)
 
 AI-written plans score better with experts when the prompt has more detail about the person ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11963122/)), and tend to be vague about effort ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12492345/)). That is why the prompt includes level, time, weekly sets and next weights.

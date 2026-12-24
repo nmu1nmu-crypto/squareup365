@@ -8,11 +8,12 @@ import { BODY_PART_LABEL, BODY_PARTS, getExercise, type BodyPart } from '@/data/
 import { dose, loadLabel, plural } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { toExercise } from '@/lib/library';
-import { PLACES } from '@/lib/options';
+import { GOALS, goalOf, PLACES } from '@/lib/options';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { buildSession, overdue, partLevels, PRESETS, readRequest, recentSets, TRAINER_NAME, type Energy } from '@/lib/trainer';
 import { suggest } from '@/lib/training';
+import type { Goal } from '@/lib/types';
 
 const MINUTES = [15, 30, 45, 60];
 const ENERGY: { value: Energy; label: string }[] = [
@@ -20,10 +21,10 @@ const ENERGY: { value: Energy; label: string }[] = [
   { value: 'normal', label: 'Fine' },
   { value: 'high', label: 'Fresh' },
 ];
-const EXAMPLES = ['Full body, half an hour', 'Quick arms at home', 'Chest and back, 45 minutes, feeling fresh'];
+const EXAMPLES = ['Full body, half an hour', '20 minutes of HIIT, no gym', 'Quick arms at home', 'Chest and back, 45 minutes, feeling fresh'];
 const PART_OPTIONS = BODY_PARTS.map((value) => ({ value, label: BODY_PART_LABEL[value] }));
 
-/** Four questions, one session: which muscles, how long, how fresh, and where. */
+/** Five questions, one session: which muscles, what for, how long, how fresh, and where. */
 export default function Trainer() {
   const t = useTheme();
   // Which of the New routine choices opened this. With none, it shows everything.
@@ -39,6 +40,8 @@ export default function Trainer() {
   const hasHistory = workouts.some((w) => w.finishedAt && !w.deletedAt);
   const [parts, setParts] = useState<BodyPart[]>(hasHistory && !picking ? due : PRESETS[0].parts);
   const [minutes, setMinutes] = useState(picking ? (profile.minutes ?? 45) : 30);
+  // For today only. The goal in the profile stays as it is.
+  const [goal, setGoal] = useState<Goal>(profile.goal);
   const [picked, setEnergy] = useState<Energy | null>(null);
 
   // A short night or a raised resting heart rate suggests an easier session, until the person says how they feel.
@@ -52,11 +55,13 @@ export default function Trainer() {
   const listen = (said = words) => {
     const r = readRequest(said);
     if (r.parts) setParts(r.parts);
+    if (r.goal) setGoal(r.goal);
     if (r.minutes) setMinutes(r.minutes);
     if (r.energy) setEnergy(r.energy);
     if (r.place) updateProfile({ place: r.place });
     const got = [
       r.parts?.map((p) => BODY_PART_LABEL[p].toLowerCase()).join(', '),
+      r.goal && (r.goal === 'hiit' ? 'HIIT' : goalOf(r.goal).label.toLowerCase()),
       r.minutes && `${r.minutes} minutes`,
       r.energy && `feeling ${ENERGY.find((e) => e.value === r.energy)!.label.toLowerCase()}`,
       r.place && { gym: 'at the gym', home: 'at home', travel: 'travelling' }[r.place],
@@ -69,7 +74,7 @@ export default function Trainer() {
   };
 
   const own = useMemo(() => custom.filter((c) => !c.deletedAt).map(toExercise), [custom]);
-  const session = useMemo(() => (parts.length ? buildSession({ parts, minutes, energy }, profile, workouts, own) : null), [parts, minutes, energy, profile, workouts, own]);
+  const session = useMemo(() => (parts.length ? buildSession({ parts, minutes, energy, goal }, profile, workouts, own) : null), [parts, minutes, energy, goal, profile, workouts, own]);
   const recent = useMemo(() => recentSets(workouts), [workouts]);
   const toggle = (p: BodyPart) => setParts((now) => (now.includes(p) ? now.filter((x) => x !== p) : [...now, p]));
 
@@ -93,7 +98,7 @@ export default function Trainer() {
             return (
               <View key={i.exerciseId} style={[styles.line, { borderColor: t.line }]}>
                 <T v="strong">{ex.name}</T>
-                <T v="small">{dose(ex, i.sets, s.reps)} · {loadLabel(ex, s.kg, profile.unit)}</T>
+                <T v="small">{dose(ex, i.sets, s.reps)} · {loadLabel(ex, s.kg, profile.unit, i.sets)}</T>
                 <T v="small" tone="muted">{session.why[i.exerciseId]}</T>
               </View>
             );
@@ -125,7 +130,7 @@ export default function Trainer() {
       }>
       <View style={{ gap: 4 }}>
         <T v="title" header>{picking ? 'Here’s your workout' : telling ? 'What do you fancy?' : 'What are we working on?'}</T>
-        <T>{picking ? `${TRAINER_NAME} picked this from your goal${hasHistory ? ', your equipment and what you’ve trained least' : ' and your equipment'}. Start it, or save it and change anything.` : telling ? 'Tell me the muscles, how long you’ve got and how you feel.' : `Tap the muscles. ${TRAINER_NAME} fits the rest around your time, energy and equipment.`}</T>
+        <T>{picking ? `${TRAINER_NAME} picked this from your goal${hasHistory ? ', your equipment and what you’ve trained least' : ' and your equipment'}. Start it, or save it and change anything.` : telling ? 'Tell me the muscles or your goal, how long you’ve got and how you feel.' : `Tap the muscles. ${TRAINER_NAME} fits the rest around your time, energy and equipment.`}</T>
       </View>
       {(way === undefined || telling) && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -146,7 +151,7 @@ export default function Trainer() {
           </Card>
           <>
             {summary}
-            <Button kind="quiet" icon="edit" label="Change muscles, time or energy" onPress={() => router.setParams({ way: 'muscles' })} />
+            <Button kind="quiet" icon="edit" label="Change muscles, goal, time or energy" onPress={() => router.setParams({ way: 'muscles' })} />
           </>
         </Columns>
       ) : (
@@ -161,6 +166,9 @@ export default function Trainer() {
             <Picks label="Muscles" options={PART_OPTIONS} chosen={parts} onToggle={toggle} />
           </>
           <>
+            <T v="strong">What’s today for?</T>
+            <Segmented tight label="Goal" options={GOALS} value={goal} onChange={setGoal} />
+            <T v="small">{goalOf(goal).detail} {goal === profile.goal ? 'This is the goal in your profile.' : `Just for today. Your profile stays on ${goalOf(profile.goal).label}.`}</T>
             <T v="strong">How long have you got?</T>
             <Segmented label="Time" options={[...new Set([...MINUTES, minutes])].sort((a, b) => a - b).map((value) => ({ value, label: `${value} min` }))} value={minutes} onChange={setMinutes} />
             <T v="strong">How do you feel?</T>

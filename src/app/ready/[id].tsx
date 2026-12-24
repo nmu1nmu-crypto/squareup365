@@ -10,6 +10,7 @@ import { getExercise } from '@/data/exercises';
 import { LEVEL_FOR, READY_ROUTINES } from '@/data/routines';
 import { CARD_COLORS } from '@/lib/card-colors';
 import { dose } from '@/lib/format';
+import { goalOf } from '@/lib/options';
 import { copyOf, readyColor, tipsFor } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
@@ -28,6 +29,7 @@ export default function ReadyRoutineScreen() {
   const r = READY_ROUTINES.find((x) => x.id === id);
   if (!r) return <Redirect href="/ready" />;
 
+  const goal = goalOf(r.goal);
   const exercises = r.items.map((i) => ({ ...i, ex: getExercise(i.exerciseId)! }));
   const chair = exercises.every((e) => CHAIR_WILL_DO.includes(e.exerciseId) || !e.ex.needs.some((group) => group[0] === 'bench'));
   // One item from each group is enough, so list the plainest one.
@@ -45,6 +47,7 @@ export default function ReadyRoutineScreen() {
           </View>
           <CardText size={16}>{r.note}</CardText>
           <View style={{ gap: 8 }}>
+            <HeroFact icon={goal.icon}>{goal.label}: {goal.aim.toLowerCase()}</HeroFact>
             <HeroFact icon="workout">About {estimateMinutes(r.items, r.restSeconds)} minutes</HeroFact>
             <HeroFact icon="calendar">{r.timesPerWeek} times a week</HeroFact>
             <HeroFact icon="exercises">{kit.length ? kit.join(', ') : 'No equipment'}</HeroFact>

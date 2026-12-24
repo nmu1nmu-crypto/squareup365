@@ -40,7 +40,7 @@ export function duration(seconds: number): string {
 export const amount = (ex: Exercise | undefined, reps: number) => (ex?.timed ? duration(reps) : plural(reps, ex?.steps ? 'step' : 'rep'));
 
 /** The heading over a column of sets. */
-export const countLabel = (ex: Exercise) => (ex.timed === 'cardio' && !inRounds(ex) ? 'Minutes' : ex.timed ? 'Seconds' : ex.steps ? 'Steps' : 'Reps') + (ex.perSide ? ' a side' : '');
+export const countLabel = (ex: Exercise, short = inRounds(ex)) => (ex.timed === 'cardio' && !short ? 'Minutes' : ex.timed ? 'Seconds' : ex.steps ? 'Steps' : 'Reps') + (ex.perSide ? ' a side' : '');
 
 /** "3 × 10", or "3 × 30 s" when it's timed. */
 export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `${sets} × ${ex?.timed ? duration(reps) : ex?.steps ? amount(ex, reps) : reps}`;
@@ -48,9 +48,12 @@ export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `$
 /** Hard cardio done in short rounds, such as battle ropes, rather than one long steady stretch. */
 export const inRounds = (ex: Exercise) => ex.timed === 'cardio' && (ex.target ?? 0) > 0 && ex.target! <= 60;
 
+/** The same, or a machine used for intervals, such as 8 rounds of 30 seconds on a bike. Shown in seconds. */
+export const shortRounds = (ex: Exercise, sets: number, seconds: number) => inRounds(ex) || (ex.timed === 'cardio' && sets > 1 && seconds <= 120);
+
 /** "22.5 kg each", "12 kg", "Band", "Bodyweight" */
-export function loadLabel(ex: Exercise, kg: number, unit: Unit): string {
-  if (ex.timed === 'cardio') return inRounds(ex) ? 'Short rounds' : 'Steady pace';
+export function loadLabel(ex: Exercise, kg: number, unit: Unit, sets = 1): string {
+  if (ex.timed === 'cardio') return inRounds(ex) ? 'Short rounds' : sets > 2 ? 'Hard rounds' : 'Steady pace';
   if (ex.stretch) return 'Easy pace';
   if (ex.needs.flat().some((k) => k === 'bands' || k === 'loop-bands')) return 'Band';
   if (ex.load === 'bodyweight' || kg === 0) return 'Bodyweight';

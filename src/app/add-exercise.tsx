@@ -28,7 +28,7 @@ export default function AddExercise() {
           if (locked) return router.push('/premium');
           const { addExercise, addToRoutine, swapExercise, updateRoutine, routines, editDay, profile } = useStore.getState();
           if (day && !swap) return setPicked(e.id);
-          const swapped = (items: PlanItem[]) => changeItem(items, swap!, Number(copy ?? 0), { exerciseId: e.id, sets: startSets(e), reps: targetReps(e, profile!.goal) });
+          const swapped = (items: PlanItem[]) => changeItem(items, swap!, Number(copy ?? 0), { exerciseId: e.id, sets: startSets(e), reps: targetReps(e, profile!) });
           if (live) swapExercise(Number(live), e.id);
           else if (day && swap) editDay(Number(day), every === '1', swapped);
           else if (routine && swap) updateRoutine(routine, { items: swapped(routines.find((r) => r.id === routine)!.items) });

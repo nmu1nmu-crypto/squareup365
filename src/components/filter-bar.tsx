@@ -5,7 +5,7 @@ import { useTheme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 import { T } from './ui';
 
-export type Filter = { key: string; label: string; on: boolean; icon?: IconName; onPress: () => void };
+export type Filter = { key: string; label: string; on: boolean; icon?: IconName; /** Opens a list of choices, so it ends with a small arrow. */ menu?: boolean; onPress: () => void };
 
 /** One line of filters that slides sideways, out to the edges of the page. Brings the chosen one into view. */
 export function FilterBar({ filters, label }: { filters: Filter[]; label: string }) {
@@ -38,6 +38,7 @@ export function FilterBar({ filters, label }: { filters: Filter[]; label: string
             style={[styles.filter, { backgroundColor: f.on ? t.accent : t.card, borderColor: f.on ? t.accent : t.line }]}>
             {f.icon && <Icon name={f.icon} size={16} color={color} />}
             <T v="label" style={{ fontSize: 13, color }}>{f.label}</T>
+            {f.menu && <Icon name="down" size={14} color={color} />}
           </Pressable>
         );
       })}

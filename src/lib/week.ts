@@ -163,17 +163,21 @@ export function applyPlan(s: Weekly, sessions: PlanSession[], weekdays: number[]
     let title = x.title;
     for (let n = 2; names.has(title); n++) title = `${x.title} ${n}`;
     names.add(title);
-    return { id: newId(), title, items: x.items, restSeconds: s.profile.restSeconds ?? DEFAULT_REST, from, madeAt: now, updatedAt: now };
+    return { id: newId(), title, items: x.items, restSeconds: x.restSeconds ?? s.profile.restSeconds ?? DEFAULT_REST, from, madeAt: now, updatedAt: now };
   });
   const days = Array.from({ length: 7 }, (_, i) => made[weekdays.indexOf(i)]?.id ?? null);
   return { routines: [...made, ...kept], profile: withWeek(s.profile, { days, once: {}, madeAt: now }, now) };
 }
 
+/** Before 24 December 2026 there was a "fitness" goal, with sets of 12. Endurance is the closest now. */
+const withGoal = (p: Profile): Profile => ((p.goal as string) === 'fitness' ? { ...p, goal: 'endurance' } : p);
+
 /**
  * Gives a profile from before weeks were made of routines one of its own, from the plan it had. People who make their
  * own workouts start with an empty week, because they never chose days.
  */
-export function settle({ profile, routines }: Weekly, plan: Plan | null, now = Date.now()): Weekly {
+export function settle({ profile: saved, routines }: Weekly, plan: Plan | null, now = Date.now()): Weekly {
+  const profile = withGoal(saved);
   if (profile.week) return { profile, routines };
   // One step newer, so it is backed up, but a real edit on another device still wins.
   const updatedAt = profile.updatedAt + 1;
@@ -194,7 +198,7 @@ export function mergeWeekly(mine: Weekly | null, theirs: Profile | undefined, ro
   const same = theirs?.updatedAt === profile.updatedAt && !!theirs.week && theirs.week.madeAt !== profile.week?.madeAt;
   if (!theirs || !(firstSync || same || theirs.updatedAt > profile.updatedAt)) return { profile, routines };
   // Saved by a version of the app that didn't have weeks yet, so ours is kept.
-  if (!theirs.week && !firstSync) return { profile: { ...theirs, week: profile.week, updatedAt: theirs.updatedAt + 1 }, routines };
+  if (!theirs.week && !firstSync) return { profile: { ...withGoal(theirs), week: profile.week, updatedAt: theirs.updatedAt + 1 }, routines };
   const madeAt = profile.week?.madeAt;
   const used = JSON.stringify(theirs.week ?? {});
   // Our own copies of the suggested routines would be doubles.

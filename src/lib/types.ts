@@ -3,7 +3,7 @@ import type { BodyPart, Load, Place } from '@/data/exercises';
 import type { ThemeName } from './theme';
 
 export type Body = 'male' | 'female';
-export type Goal = 'strength' | 'muscle' | 'fitness';
+export type Goal = 'strength' | 'muscle' | 'endurance' | 'hiit';
 export type Unit = 'kg' | 'lb';
 
 export type Experience = 'new' | 'some' | 'experienced';
@@ -78,7 +78,8 @@ export type Workout = {
 };
 
 export type PlanItem = { exerciseId: string; sets: number; reps: number };
-export type PlanSession = { title: string; note: string; items: PlanItem[] };
+/** `restSeconds` is missing when the person's usual rest will do. */
+export type PlanSession = { title: string; note: string; items: PlanItem[]; restSeconds?: number };
 /** A suggested week, before it is turned into routines. */
 export type Plan = {
   source: 'rules' | 'coach';

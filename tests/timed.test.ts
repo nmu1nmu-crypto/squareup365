@@ -21,7 +21,7 @@ const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntr
 describe('timed exercises', () => {
   it('start with a time, not reps, and carry no weight', () => {
     for (const e of EXERCISES.filter((x) => x.timed)) expect(e).toMatchObject({ load: 'bodyweight', startKg: 0, target: expect.any(Number) });
-    expect(targetReps(plank, 'strength')).toBe(30);
+    expect(targetReps(plank, { goal: 'strength' })).toBe(30);
     expect([startSets(run), startSets(plank), startSets(bird), startSets(getExercise('calf-stretch')!)]).toEqual([1, 3, 2, 1]);
   });
   it('read as time', () => {
@@ -79,7 +79,7 @@ describe('back care', () => {
     expect(manual.size).toBe(38);
     for (const { place, kit } of PRESETS)
       for (const daysPerWeek of [2, 3, 4, 5] as const)
-        for (const s of buildPlan({ goal: 'fitness', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);
+        for (const s of buildPlan({ goal: 'endurance', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);
     for (const i of buildSession({ parts: ['core', 'back', 'quads'], minutes: 90, energy: 'high' }, profile, [])!.items) expect(manual).not.toContain(i.exerciseId);
     const items = ['push-up', 'plank', 'crunch', 'bird-dog'].map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
     const checked = validateCoachPlan({ sessions: [{ title: 'A', items }, { title: 'B', items }] }, { goal: 'muscle', place: 'gym', daysPerWeek: 2 })!;

@@ -26,7 +26,7 @@ describe('library', () => {
 });
 
 describe('plan', () => {
-  it.each(['strength', 'muscle', 'fitness'] as const)('fits every place and day count for %s', (goal) => {
+  it.each(['strength', 'muscle', 'endurance', 'hiit'] as const)('fits every place and day count for %s', (goal) => {
     for (const place of ['gym', 'home', 'travel'] as const)
       for (const daysPerWeek of [2, 3, 4, 5] as const) {
         const plan = buildPlan({ goal, place, daysPerWeek });
@@ -35,7 +35,7 @@ describe('plan', () => {
           expect(s.items.length).toBeGreaterThanOrEqual(4);
           expect(new Set(s.items.map((i) => i.exerciseId)).size).toBe(s.items.length);
           for (const i of s.items) expect(fits(getExercise(i.exerciseId)!, { place })).toBe(true);
-          expect(estimateMinutes(s.items)).toBeLessThanOrEqual(60);
+          expect(estimateMinutes(s.items, s.restSeconds)).toBeLessThanOrEqual(60);
         }
       }
   });
@@ -44,14 +44,15 @@ describe('plan', () => {
     expect(new Set(ids).size).toBeGreaterThanOrEqual(14);
   });
   it('trains every big muscle at least twice a week, without piling sets on one', () => {
-    for (const goal of ['strength', 'muscle', 'fitness'] as const)
+    for (const goal of ['strength', 'muscle', 'endurance', 'hiit'] as const)
       for (const place of ['gym', 'home'] as const)
         for (const experience of ['new', 'some', 'experienced'] as const)
           for (const daysPerWeek of [2, 3, 4, 5] as const)
             for (const minutes of [undefined, 30, 45, 60]) {
               const { sessions } = buildPlan({ goal, place, experience, daysPerWeek, minutes });
               for (const part of BIG) expect(sessions.filter((s) => s.items.some((i) => getExercise(i.exerciseId)!.bodyPart === part)).length).toBeGreaterThanOrEqual(2);
-              const sets = setsByPart(sessions.flatMap((s) => s.items));
+              // Rounds of cardio aren't sets of lifting.
+              const sets = setsByPart(sessions.flatMap((s) => s.items).filter((i) => getExercise(i.exerciseId)!.timed !== 'cardio'));
               for (const part of BIG) expect(sets[part]).toBeLessThanOrEqual(26);
             }
   });

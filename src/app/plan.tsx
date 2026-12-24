@@ -6,7 +6,7 @@ import { DayPicker, isPlannable, TimePicker, type Days } from '@/components/choi
 import { Button, Card, Columns, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise } from '@/data/exercises';
 import { plural } from '@/lib/format';
-import { GOALS, PLACES, WEEKDAYS } from '@/lib/options';
+import { GOALS, goalOf, PLACES, WEEKDAYS } from '@/lib/options';
 import { SPREAD, weekdaysOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
@@ -48,7 +48,8 @@ export default function PlanScreen() {
           <T v="strong">How long each time?</T>
           <TimePicker value={minutes} onChange={setMinutes} />
           <T v="strong">What for?</T>
-          <Segmented label="Goal" options={GOALS.map((g) => ({ value: g.value, label: g.value[0].toUpperCase() + g.value.slice(1) }))} value={goal} onChange={setGoal} />
+          <Segmented tight label="Goal" options={GOALS} value={goal} onChange={setGoal} />
+          <T v="small">{goal === 'hiit' ? 'Weights first, then short intervals. Your heart gets fitter and you keep your strength.' : goalOf(goal).detail}</T>
           <T v="strong">Where?</T>
           <Segmented label="Place" options={PLACES} value={place} onChange={setPlace} />
           <Card style={{ backgroundColor: '#000' }}>
@@ -67,7 +68,7 @@ export default function PlanScreen() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <T v="small" tone="muted">{WEEKDAYS[weekdays[i]] ?? `Day ${i + 1}`}</T>
                   <T v="heading">{s.title}</T>
-                  <T v="small">{plural(s.items.length, 'exercise')} · about {estimateMinutes(s.items)} min</T>
+                  <T v="small">{plural(s.items.length, 'exercise')} · about {estimateMinutes(s.items, s.restSeconds)} min</T>
                 </View>
               </Row>
               <T v="small" tone="muted">{s.items.map((x) => getExercise(x.exerciseId)!.name).join(', ')}</T>

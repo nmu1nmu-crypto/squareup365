@@ -3,7 +3,7 @@ import { EXERCISES, getExercise } from '@/data/exercises';
 import { DEFAULT_REST, experienceOf, fits, SPREAD, weekdaysOf } from './setup';
 import { useStore } from './store';
 import { supabase } from './supabase';
-import { finished, monthStats, suggest, targetReps, validateCoachPlan, weekStreak } from './training';
+import { finished, monthStats, restFor, suggest, targetReps, validateCoachPlan, weekStreak } from './training';
 import { recentSets } from './trainer';
 import type { SetEntry, Workout } from './types';
 import { weekRoutines } from './week';
@@ -27,7 +27,7 @@ export function coachContext(now = Date.now()) {
     experience: experienceOf(p),
     daysPerWeek: p.daysPerWeek,
     minutesPerSession: p.minutes,
-    restSeconds: p.restSeconds ?? DEFAULT_REST,
+    restSeconds: restFor(p.goal, p.minutes) ?? p.restSeconds ?? DEFAULT_REST,
     place: p.place,
     unit: p.unit,
     dumbbellsKg: p.dumbbells?.[p.place]?.length ? p.dumbbells[p.place] : undefined,
@@ -92,7 +92,7 @@ export function coachNotes(workouts: Workout[], now = Date.now()): string[] {
   const notes: string[] = [];
   const up = [...new Set(past.slice(0, 6).flatMap((w) => w.exercises.map((e) => e.exerciseId)))]
     .map((id) => getExercise(id)!)
-    .filter((e) => e && e.load !== 'bodyweight' && suggest(e, targetReps(e, profile?.goal ?? 'muscle'), workouts, profile ?? undefined).change === 'up');
+    .filter((e) => e && e.load !== 'bodyweight' && suggest(e, targetReps(e, profile ?? { goal: 'muscle' }), workouts, profile ?? undefined).change === 'up');
   if (up.length) notes.push(`Ready to go heavier: ${up.slice(0, 3).map((e) => e.name.toLowerCase()).join(', ')}.`);
   const streak = weekStreak(workouts, now);
   if (streak > 1) notes.push(`You’ve trained ${streak} weeks in a row.`);

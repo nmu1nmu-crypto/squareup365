@@ -1,13 +1,14 @@
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type BodyPart, type Exercise } from '@/data/exercises';
 import { fits, unloaded, DEFAULT_REST } from './setup';
-import { automatic, BIG, estimateMinutes, finished, historyFor, setsByPart, targetReps } from './training';
-import type { PlanItem, Profile, Workout } from './types';
+import { automatic, BIG, estimateMinutes, finished, historyFor, INTERVAL, intervalsFor, restFor, setsByPart, suitsGoal, targetReps } from './training';
+import type { Goal, PlanItem, Profile, Workout } from './types';
 
 /** The name people see for the built-in trainer. */
 export const TRAINER_NAME = 'GymPal';
 
 export type Energy = 'low' | 'normal' | 'high';
-export type TrainerRequest = { parts: BodyPart[]; minutes: number; energy: Energy };
+/** `goal` is for today only. Without one, it is the goal in the profile. */
+export type TrainerRequest = { parts: BodyPart[]; minutes: number; energy: Energy; goal?: Goal };
 export type TrainerSession = { title: string; items: PlanItem[]; restSeconds: number; minutes: number; why: Record<string, string>; note: string };
 
 const DAY = 86_400_000;
@@ -56,15 +57,18 @@ export function partLevels(items: PlanItem[]): Partial<Record<BodyPart, number>>
  *  - within a body part, it rotates through the three exercises you've done most recently, so each comes round often enough to progress
  *  - lifts for the big muscle groups are done first, while you're fresh
  *  - only exercises your equipment allows, and only as many sets as the time allows
+ *  - reps and rest follow the goal, and HIIT is intervals instead of lifting
  * Weights come later, from the same progression rules as every other workout.
  */
 export function buildSession(req: TrainerRequest, profile: Profile, workouts: Workout[], own: Exercise[] = [], now = Date.now()): TrainerSession | null {
+  const goal = req.goal ?? profile.goal;
+  if (goal === 'hiit') return req.parts.length ? intervalSession(req, profile, workouts) : null;
   const recent = recentSets(workouts, now);
   const parts = [...new Set(req.parts)].sort((a, b) => recent[a] - recent[b]);
   const newcomer = profile.experience === 'new';
   const pools = parts.map((part) => {
     const last = (e: Exercise) => historyFor(e.id, workouts)[0]?.at ?? 0;
-    const chosen = automatic([...EXERCISES, ...own], profile);
+    const chosen = suitsGoal(automatic([...EXERCISES, ...own], profile), goal);
     // Something you already do stays in, such as full push-ups when you’re new.
     const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && !e.manual && fits(e, profile) && (chosen.includes(e) || last(e)));
     const usual = pool.filter((e) => last(e) > now - 42 * DAY).sort((a, b) => last(b) - last(a)).slice(0, ROTATION);
@@ -83,7 +87,8 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
   });
   if (!pools.some((p) => p.length)) return null;
 
-  const restSeconds = Math.max(45, (profile.restSeconds ?? DEFAULT_REST) + (req.energy === 'low' ? 15 : 0));
+  const restSeconds = Math.max(45, (restFor(goal, req.minutes) ?? profile.restSeconds ?? DEFAULT_REST) + (req.energy === 'low' ? 15 : 0));
+  const aim = { goal, experience: profile.experience };
   const minSets = req.energy === 'low' ? 2 : req.minutes <= 20 ? 2 : 3;
   const maxSets = req.energy === 'low' ? 2 : req.energy === 'high' && !newcomer ? 5 : 4;
   const budget = req.minutes * 60;
@@ -96,7 +101,7 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
     pools.forEach((pool, i) => {
       const ex = pool[round];
       if (!ex || (items.length && used + cost(minSets) > budget)) return;
-      items.push({ exerciseId: ex.id, sets: minSets, reps: unloaded(ex, profile) ? Math.max(10, targetReps(ex, profile.goal)) : targetReps(ex, profile.goal) });
+      items.push({ exerciseId: ex.id, sets: minSets, reps: unloaded(ex, profile) ? Math.max(10, targetReps(ex, aim)) : targetReps(ex, aim) });
       used += cost(minSets);
     });
   }
@@ -122,6 +127,29 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
     }
   }
   return { title: titleFor(parts), items, restSeconds, minutes: estimateMinutes(items, restSeconds), why, note: NOTES[req.energy] };
+}
+
+/** Longest interval session, in minutes. Going hard for longer than this mostly means going less hard. */
+const LONGEST = 30;
+
+/** Rounds of hard cardio with easy minutes between. Ones that work the chosen muscles come first, then what you did longest ago. */
+function intervalSession(req: TrainerRequest, profile: Profile, workouts: Workout[]): TrainerSession {
+  const rounds = req.energy === 'low' ? 3 : 4;
+  const minutes = Math.min(LONGEST, req.minutes);
+  const last = (e: Exercise) => historyFor(e.id, workouts)[0]?.at ?? 0;
+  const items: PlanItem[] = [];
+  const pool = intervalsFor(profile).sort((a, b) => Number(req.parts.includes(b.bodyPart)) - Number(req.parts.includes(a.bodyPart)) || last(a) - last(b));
+  while (pool.length && items.length < 4) {
+    // Moves on to another body part when it can, so one muscle doesn't tire first.
+    const used = items.map((i) => getExercise(i.exerciseId)!.bodyPart);
+    const [ex] = pool.splice(Math.max(0, pool.findIndex((e) => !used.includes(e.bodyPart))), 1);
+    const more = [...items, { exerciseId: ex.id, sets: rounds, reps: INTERVAL.work }];
+    if (items.length && more.length * (rounds * (40 + INTERVAL.rest) + 60) > minutes * 60) break;
+    items.push(more[more.length - 1]);
+  }
+  const why = Object.fromEntries(items.map((i) => [i.exerciseId, `Raises your heart rate and works your ${BODY_PART_LABEL[getExercise(i.exerciseId)!.bodyPart].toLowerCase()}.`]));
+  const effort = { low: 'Fewer rounds today. Keep them brisk, not flat out.', normal: 'Go hard for each round, then move slowly until the next one.', high: 'Go as hard as you can keep up for every round, then move slowly until the next one.' }[req.energy];
+  return { title: 'HIIT intervals', items, restSeconds: INTERVAL.rest, minutes: estimateMinutes(items, INTERVAL.rest), why, note: req.minutes > LONGEST ? `${effort} About ${LONGEST} minutes is plenty for this.` : effort };
 }
 
 const NOTES: Record<Energy, string> = {
@@ -166,9 +194,15 @@ const WORDS: [RegExp, BodyPart[]][] = [
   [/\b(calf|calves)\b/, ['calves']],
   [/\b(core|abs?|abdominals?|stomach)\b/, ['core']],
 ];
+const GOAL_WORDS: [RegExp, Goal][] = [
+  [/\b(hiit|intervals?|cardio)\b/, 'hiit'],
+  [/\b(endurance|stamina)\b/, 'endurance'],
+  [/\b(strength|stronger|heavy|heavier)\b/, 'strength'],
+  [/\b(muscles?|hypertrophy|bigger)\b/, 'muscle'],
+];
 const NUMBERS: Record<string, number> = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty five': 45, 'forty-five': 45, sixty: 60 };
 
-/** Picks the four answers out of a typed or dictated sentence. Anything it can't find is left out. */
+/** Picks the answers out of a typed or dictated sentence. Anything it can't find is left out. */
 export function readRequest(sentence: string): Partial<TrainerRequest> & { place?: Profile['place'] } {
   // "Come back", "back home" and the like aren't about the back muscles.
   const s = ` ${sentence.toLowerCase().replace(/\b(just|got|get|am|i'm|i’m|be|come|came) back\b|(?<!and |, |& )\bback (home|from)\b/g, ' $2 ')} `;
@@ -181,6 +215,9 @@ export function readRequest(sentence: string): Partial<TrainerRequest> & { place
   const from = wanted.length ? wanted : skipped.length ? PRESETS[0].parts : [];
   const parts = BODY_PARTS.filter((p) => from.includes(p) && !skipped.includes(p));
   if (parts.length) out.parts = parts;
+
+  const goal = GOAL_WORDS.find(([re]) => said(re) && !refused(re));
+  if (goal) out.goal = goal[1];
 
   const digits = /(\d{1,3})\s*-?\s*(m|mins?|minutes?)\b/.exec(s);
   const word = Object.keys(NUMBERS).filter((w) => new RegExp(`\\b${w}\\s+min`).test(s)).sort((a, b) => b.length - a.length)[0];

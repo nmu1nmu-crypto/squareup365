@@ -232,7 +232,7 @@ export const useStore = create<State & Actions>()(
           const ex = getExercise(exerciseId);
           const { profile, workouts } = get();
           if (!ex || !profile) return;
-          const s = suggest(ex, targetReps(ex, profile.goal), workouts, { ...profile, place: get().active?.place ?? profile.place });
+          const s = suggest(ex, targetReps(ex, profile), workouts, { ...profile, place: get().active?.place ?? profile.place });
           edit(null, (w) => ({ ...w, exercises: [...w.exercises, { exerciseId, targetReps: s.reps, sets: makeSets(startSets(ex), s.kg, s.reps) }] }));
         },
         removeExercise: (index) => edit(null, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== index) })),
@@ -243,7 +243,7 @@ export const useStore = create<State & Actions>()(
           const { active, profile, workouts } = get();
           const old = active?.exercises[index];
           if (!ex || !profile || !old) return;
-          const s = suggest(ex, targetReps(ex, profile.goal), workouts, { ...profile, place: active.place });
+          const s = suggest(ex, targetReps(ex, profile), workouts, { ...profile, place: active.place });
           // Sets already done stay logged, and the new exercise takes the ones that were left.
           const done = old.sets.filter((x) => x.done);
           const left = old.sets.length - done.length || startSets(ex);
@@ -303,7 +303,7 @@ export const useStore = create<State & Actions>()(
           const ex = getExercise(exerciseId);
           const routine = get().routines.find((r) => r.id === id);
           if (!ex || !routine) return;
-          const item: PlanItem = { exerciseId, sets: startSets(ex), reps: targetReps(ex, get().profile?.goal ?? 'muscle'), ...dose };
+          const item: PlanItem = { exerciseId, sets: startSets(ex), reps: targetReps(ex, get().profile ?? { goal: 'muscle' }), ...dose };
           get().updateRoutine(id, { items: [...routine.items, item] });
         },
         importRoutine: ({ title, items, restSeconds, custom }) => {

@@ -225,7 +225,7 @@ export function AddToDaySheet({ at, exerciseId, onClose, onAdded }: { at: number
   const day = planFor(at, { profile, routines });
   if (!ex || !day.routine) return null;
   const today = day.at === new Date().setHours(0, 0, 0, 0);
-  const value = { sets: startSets(ex), reps: targetReps(ex, profile.goal), ...amount };
+  const value = { sets: startSets(ex), reps: targetReps(ex, profile), ...amount };
   return (
     <Sheet open={!!exerciseId} onClose={onClose} title={`Add ${ex.name}`}>
       <Dose exercise={ex} value={value} onChange={(c) => setAmount({ ...amount, ...c })} />

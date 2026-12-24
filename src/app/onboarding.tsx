@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Choice, DayPicker, isPlannable, TimePicker, type Days } from '@/components/choices';
 import { EquipmentPicker, EquipmentSummary } from '@/components/equipment-picker';
-import { Icon, type IconName } from '@/components/icon';
+import { Icon } from '@/components/icon';
 import { Swatches } from '@/components/swatches';
 import { Button, Card, Columns, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
 import { EQUIPMENT_PICTURE } from '@/data/equipment-pictures';
@@ -13,7 +13,7 @@ import { mediaFor } from '@/data/media';
 import { FIGURE } from '@/data/media.generated';
 import { dose, plural } from '@/lib/format';
 import { useLayout } from '@/lib/hooks';
-import { GOALS, LEVELS, UNITS, WEEKDAYS } from '@/lib/options';
+import { goalOf, GOALS, LEVELS, UNITS, WEEKDAYS } from '@/lib/options';
 import { bestAddition, fits, kitFor, PRESETS, sameKit, SPREAD, SUGGESTED } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -29,7 +29,6 @@ const PATHS: Record<'plan' | 'own', Step[]> = {
 };
 /** Steps that use the whole window on an iPad. */
 const WIDE: Step[] = ['kit', 'week', 'pick'];
-const GOAL_ICON: Record<Goal, IconName> = { strength: 'exercises', muscle: 'stats', fitness: 'pulse' };
 
 /** The setup questions, ending in a suggested week, or in a first routine for people who make their own. */
 export default function Onboarding() {
@@ -64,7 +63,7 @@ export default function Onboarding() {
   const base = { body: body ?? 'male', theme, unit, ...setup };
   const finishOwn = (ids: string[]) => {
     completeOnboarding({ ...base, goal, daysPerWeek: 3, own: true });
-    if (ids.length) createRoutine({ title: 'My first routine', items: ids.map((id) => ({ exerciseId: id, sets: startSets(getExercise(id)!), reps: targetReps(getExercise(id)!, goal) })) });
+    if (ids.length) createRoutine({ title: 'My first routine', items: ids.map((id) => ({ exerciseId: id, sets: startSets(getExercise(id)!), reps: targetReps(getExercise(id)!, { goal }) })) });
   };
 
   const next: Record<Step, ReactNode> = {
@@ -142,7 +141,7 @@ export default function Onboarding() {
       {step === 'goal' && (
         <Question title="What do you want most?" text="This sets how heavy and how long your sets are.">
           <View accessibilityRole="radiogroup" accessibilityLabel="Goal" style={{ gap: 12 }}>
-            {GOALS.map((g) => <Choice key={g.value} on={goal === g.value} onPress={() => setGoal(g.value)} title={g.label} detail={g.detail} note={experience === 'new' && g.value === 'muscle' ? 'Suggested for beginners' : undefined} art={(on) => <GoalIcon goal={g.value} on={on} />} />)}
+            {GOALS.map((g) => <Choice key={g.value} on={goal === g.value} onPress={() => setGoal(g.value)} title={g.aim} detail={`${g.label}. ${g.detail}`} note={experience === 'new' && g.value === 'muscle' ? 'Suggested for beginners' : undefined} art={(on) => <GoalIcon goal={g.value} on={on} />} />)}
           </View>
           {experience === 'new' && <T>Sets of 10 are light enough to learn the moves and heavy enough to get stronger.</T>}
           <T v="small" tone="muted">Talk to a doctor before starting if you have an injury or health condition.</T>
@@ -232,7 +231,7 @@ function Bars({ filled, on }: { filled: number; on: boolean }) {
 
 function GoalIcon({ goal, on }: { goal: Goal; on: boolean }) {
   const t = useTheme();
-  return <Icon name={GOAL_ICON[goal]} size={28} color={on ? t.onAccent : t.text} />;
+  return <Icon name={goalOf(goal).icon} size={28} color={on ? t.onAccent : t.text} />;
 }
 
 function Bodies({ value, onChange }: { value: Body | null; onChange: (b: Body) => void }) {
@@ -283,15 +282,15 @@ function Week({ setup, weekdays, chosenDays, usable, look }: { setup: Parameters
   const all = plan.sessions.flatMap((s) => s.items);
   const missing = BODY_PARTS.filter((p) => !all.some((i) => getExercise(i.exerciseId)!.bodyPart === p));
   const best = bestAddition(setup);
-  const longest = Math.max(...plan.sessions.map((s) => estimateMinutes(s.items)));
-  const reps = targetReps(EXERCISES.find((e) => e.load !== 'bodyweight')!, setup.goal);
+  const longest = Math.max(...plan.sessions.map((s) => estimateMinutes(s.items, s.restSeconds)));
+  const reps = targetReps(EXERCISES.find((e) => e.load !== 'bodyweight')!, setup);
   return (
     <>
       <T v="title" header>Your suggested week</T>
       <Columns>
         <Card tinted>
           <T><T v="strong">{plural(setup.daysPerWeek, 'day')}, because</T> {chosenDays ? 'you chose it' : `it suits ${WHO[setup.experience]}`}.</T>
-          <T><T v="strong">Sets of {reps}, because</T> you want to {GOALS.find((g) => g.value === setup.goal)!.label.toLowerCase()}. Bodyweight moves use at least 10.</T>
+          <T><T v="strong">Sets of {reps}, because</T> you want to {goalOf(setup.goal).aim.toLowerCase()}. {setup.goal === 'hiit' ? 'Short intervals follow the weights.' : setup.goal === 'endurance' ? 'Harder bodyweight moves use fewer.' : 'Most bodyweight moves use at least 10.'}</T>
           <T><T v="strong">{plural(usable, 'exercise')}</T> {usable === 1 ? 'fits' : 'fit'} the equipment you picked{longest < setup.minutes - 5 && `, which fills about ${longest} of your ${setup.minutes} minutes`}.</T>
           {missing.length > 0 && <T><T v="strong">Not covered:</T> {missing.map((p) => BODY_PART_LABEL[p].toLowerCase()).join(', ')}.{best && ` ${kitLabel(best.kit)} would help most.`}</T>}
         </Card>
@@ -300,7 +299,7 @@ function Week({ setup, weekdays, chosenDays, usable, look }: { setup: Parameters
             <Card key={s.title}>
               <View>
                 <T v="heading" header>{WEEKDAYS[weekdays[i]]}: {s.title}</T>
-                <T v="small" tone="muted">{plural(s.items.length, 'exercise')}, about {estimateMinutes(s.items)} minutes</T>
+                <T v="small" tone="muted">{plural(s.items.length, 'exercise')}, about {estimateMinutes(s.items, s.restSeconds)} minutes</T>
               </View>
               {s.items.map((item) => {
                 const e = getExercise(item.exerciseId)!;

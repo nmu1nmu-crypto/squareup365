@@ -6,7 +6,7 @@ import { plural } from './format';
 import { WEEKDAYS } from './options';
 import { TRAINER_NAME } from './trainer';
 import { estimateMinutes } from './training';
-import type { PlanItem, Routine, Workout } from './types';
+import type { Goal, PlanItem, Routine, Workout } from './types';
 
 export const nameOf = (r: Pick<Routine, 'title'>): string => r.title.trim() || 'My routine';
 
@@ -47,7 +47,7 @@ export const itemsOf = (w: Pick<Workout, 'exercises'>): PlanItem[] => w.exercise
 /** The things to save when a ready-made routine is copied. */
 export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, restSeconds: r.restSeconds, from: 'ready' as const, readyId: r.id });
 
-/** Colour shows the level on Explore. The two routines a category has at each level get one each. */
+/** Colour shows the level on Explore. Routines next to each other at the same level take turns with its two colours. */
 export function readyColor(r: ReadyRoutine): number {
   const pair = READY_ROUTINES.filter((x) => x.category === r.category && x.level === r.level);
   return LEVELS.indexOf(r.level) * 2 + (pair.indexOf(r) % 2);
@@ -65,12 +65,22 @@ export const needsNothing = (r: Pick<ReadyRoutine, 'items'>): boolean => r.items
 
 const JUMPS = ['burpee', 'squat-jump', 'skater', 'box-jump', 'jump-rope', 'jumping-jack', 'high-knees'];
 
+const GOAL_TIP: Record<Goal, string> = {
+  strength: 'Stop each set with 2 or 3 good reps left. Once every set feels solid, add weight or pick a harder version.',
+  muscle: 'Stop each set when you could still do 1 to 3 more.',
+  endurance: 'Go lighter than usual, keep moving for every rep, and stop when your form slips.',
+  hiit: 'Work hard, but keep every move tidy. If you can’t recover in the rest, take longer.',
+};
+
+/** "90 seconds", "2 minutes", "2 and a half minutes" */
+export const restWords = (s: number): string => (s < 120 || s % 30 ? `${s} seconds` : `${Math.floor(s / 60)}${s % 60 ? ' and a half' : ''} minutes`);
+
 /** How to do a ready-made routine well and safely. The reasons are in docs/training-evidence.md. */
 export function tipsFor(r: ReadyRoutine): string[] {
   const category = CATEGORIES.find((c) => c.id === r.category)!;
   return [
-    `Warm up for 5 minutes first. Rest ${r.restSeconds} seconds between sets.`,
-    r.category === 'cardio' ? 'Work hard, but keep every move tidy.' : 'Stop each set when you could still do 1 to 3 more.',
+    `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
+    GOAL_TIP[r.goal],
     'Leave at least a day between sessions.',
     ...(r.items.some((i) => JUMPS.includes(i.exerciseId)) ? ['This one has jumps. Land softly, and stop when your landings get heavy.'] : []),
     ...('pair' in category ? [category.pair] : []),

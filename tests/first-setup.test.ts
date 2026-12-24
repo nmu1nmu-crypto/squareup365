@@ -5,7 +5,7 @@ import { bestAddition, fits, noEquipment, PRESETS, SPREAD, SUGGESTED, weekdaysOf
 import { buildPlan, nextRoutine } from '@/lib/training';
 import type { Experience, Goal, Routine, Workout } from '@/lib/types';
 
-const minutes = (items: { sets: number }[]) => items.reduce((t, i) => t + i.sets * 130 + 60, 0) / 60;
+const minutes = (items: { sets: number }[], rest = 90) => items.reduce((t, i) => t + i.sets * (40 + rest) + 60, 0) / 60;
 const routine = (id: string, updatedAt: number, extra: Partial<Routine> = {}): Routine => ({ id, title: id, items: [{ exerciseId: 'crunch', sets: 3, reps: 10 }], restSeconds: 90, updatedAt, ...extra });
 const did = (routineId: string, finishedAt: number): Workout => ({ id: `w${finishedAt}`, title: '', place: 'gym', startedAt: 1, finishedAt, updatedAt: 1, routineId, exercises: [] });
 
@@ -28,17 +28,17 @@ test('the "No equipment" filter leaves out anything that needs a thing, even a t
 
 test('a suggested week fits the time and the equipment, whatever people answer', () => {
   for (const experience of ['new', 'some', 'experienced'] as Experience[])
-    for (const goal of ['strength', 'muscle', 'fitness'] as Goal[])
+    for (const goal of ['strength', 'muscle', 'endurance', 'hiit'] as Goal[])
       for (const daysPerWeek of [2, 3, 4, 5] as const)
         for (const limit of [20, 30, 45, 60])
           for (const { place, kit } of PRESETS) {
             const p = { experience, goal, daysPerWeek, place, minutes: limit, equipment: { [place]: kit } };
             const { sessions } = buildPlan(p);
             expect(sessions).toHaveLength(daysPerWeek);
-            for (const { items } of sessions) {
+            for (const { items, restSeconds } of sessions) {
               expect(items.length).toBeGreaterThanOrEqual(2);
               expect(new Set(items.map((i) => i.exerciseId)).size).toBe(items.length);
-              expect(minutes(items)).toBeLessThanOrEqual(limit);
+              expect(minutes(items, restSeconds)).toBeLessThanOrEqual(limit);
               for (const i of items) {
                 expect(fits(getExercise(i.exerciseId)!, p)).toBe(true);
                 expect(i.sets).toBeGreaterThanOrEqual(2);

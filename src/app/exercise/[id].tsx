@@ -27,7 +27,7 @@ export default function ExerciseScreen() {
 
   const trend = exerciseTrend(exercise.id, workouts);
   const last = historyFor(exercise.id, workouts)[0];
-  const next = suggest(exercise, targetReps(exercise, profile.goal), workouts, profile);
+  const next = suggest(exercise, targetReps(exercise, profile), workouts, profile);
   const lastSets = last?.entry.sets.filter((s) => s.done);
 
   return (

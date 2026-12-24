@@ -1,11 +1,15 @@
+import type { IconName } from '@/components/icon';
 import type { Load, Place } from '@/data/exercises';
 import type { Experience, Goal, Unit } from './types';
 
-export const GOALS: { value: Goal; label: string; detail: string }[] = [
-  { value: 'strength', label: 'Get stronger', detail: 'Heavier sets of 6' },
-  { value: 'muscle', label: 'Build muscle', detail: 'Moderate sets of 10' },
-  { value: 'fitness', label: 'Get fitter', detail: 'Lighter sets of 12' },
+/** The same four goals everywhere: setup, profile, plans, GymPal and Explore. `aim` finishes "I want to". */
+export const GOALS: { value: Goal; label: string; aim: string; detail: string; icon: IconName }[] = [
+  { value: 'strength', label: 'Strength', aim: 'Get stronger', detail: 'Heavy sets of 5 to 8. Rest 2 minutes or more.', icon: 'exercises' },
+  { value: 'muscle', label: 'Muscle', aim: 'Build muscle', detail: 'Sets of 8 to 12. Rest 1 to 2 minutes.', icon: 'stats' },
+  { value: 'endurance', label: 'Endurance', aim: 'Last longer', detail: 'Lighter sets of 15 or more, or very short rests.', icon: 'endless' },
+  { value: 'hiit', label: 'HIIT', aim: 'Get fitter', detail: 'Intervals and cardio. Go hard, then recover.', icon: 'pulse' },
 ];
+export const goalOf = (g: Goal) => GOALS.find((x) => x.value === g)!;
 export const PLACES: { value: Place; label: string }[] = [
   { value: 'gym', label: 'Gym' },
   { value: 'home', label: 'Home' },

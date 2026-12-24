@@ -237,7 +237,7 @@ function ItemRow({ item, first, onMore }: { item: PlanItem; first: boolean; onMo
         <View style={[styles.thumb, two && !wide && { width: 52, height: 44 }]}><Poster exercise={ex} compact /></View>
         <View style={{ flex: 1 }}>
           <T v="strong">{ex.name}</T>
-          <T v="small" tone="muted">{dose(ex, item.sets, s.reps)}, {loadLabel(ex, s.kg, profile.unit)}</T>
+          <T v="small" tone="muted">{dose(ex, item.sets, s.reps)}, {loadLabel(ex, s.kg, profile.unit, item.sets)}</T>
           {!fits(ex, profile) && <T v="small" tone="soft">Needs equipment you don’t have here</T>}
         </View>
       </Pressable>
