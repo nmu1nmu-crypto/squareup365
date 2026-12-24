@@ -79,13 +79,13 @@ On iPhone and iPad the main sign-in is Sign in with Apple (`src/lib/apple.ios.ts
 
 Before anyone outside the Supabase team can sign in by email:
 
-1. **Email sending.** Supabase's built-in sender only delivers to team members. Add an SMTP provider such as Resend under Authentication > Emails > SMTP Settings.
-2. **Code in the email.** The app asks for a code, but the default emails send a link. Change the body of both "Confirm signup" and "Magic link" to:
+1. **Website.** The email shows the logo from squareupgym.com and links to its privacy and terms pages. Put the files in `site/` online there first.
+2. **Email sending.** Supabase's built-in sender only delivers to team members, and a free project can't change its email templates while using it. Add an SMTP provider such as Resend under Authentication > Emails > SMTP Settings.
+3. **Code in the email.** The app asks for a code, but the default emails send a link. Under Authentication > Emails, paste `supabase/templates/code.html` into both "Confirm sign up" (first sign-in) and "Magic link or OTP" (every one after), with the subject `Your squareUpGym code`. The app never triggers the other templates.
 
-   ```html
-   <h2>Your squareUpGym code</h2>
-   <p>Enter this code in the app: <strong>{{ .Token }}</strong></p>
-   ```
+## Website
+
+`site/` is squareupgym.com: a front page, privacy and terms. The legal words live once, in `src/data/legal.json`, and the app shows the same ones. After changing them, run `npm run build:site` and put `site/` online again.
 
 GymPal chat needs two secrets on the `coach` function (Edge Functions > Secrets): `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`. It asks Claude Haiku 5.5 first. When Claude says the credit or spend limit has run out, the same question goes to GLM 5.3 through OpenRouter (`supabase/functions/coach/ai.ts`). Every request tries Claude first, so it switches back by itself when the credit renews. Other Claude errors don't switch. Keep auto-reload off in the Claude Console, or the credit never runs out and extra use is charged. Each person gets 40 requests a day.
 
@@ -114,7 +114,7 @@ Screens follow the window width, not the device, so folding, unfolding and split
 ## Roadmap
 
 - Test on real devices, including Apple Health and the rest alert
-- Add a contact address to the privacy policy and terms, and have them checked before launch
+- Have the privacy policy and terms checked before launch
 - Health Connect with the first Android build
 - Set up sign-in emails and the coach key
 - Decide the free exercise count and connect payments
