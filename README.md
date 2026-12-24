@@ -85,7 +85,9 @@ Before anyone outside the Supabase team can sign in by email:
 
 ## Website
 
-`site/` is squareupgym.com: a front page, privacy and terms. The legal words live once, in `src/data/legal.json`, and the app shows the same ones. After changing them, run `npm run build:site` and commit. Hostinger serves the branch `site-live`, which holds only the files in `site/`. Update it with `git push origin $(git subtree split --prefix site):site-live`, then pull it again in Hostinger (Websites > squareupgym.com > Git).
+`site/` is squareupgym.com: a front page, a download page, contact, privacy and terms. The pages are written by `scripts/build-site.mjs` and styled by `scripts/site.css`. The legal words live once, in `src/data/legal.json`, and the app shows the same ones. After changing them, run `npm run build:site` and commit. Hostinger serves the branch `site-live`, which holds only the files in `site/`. Update it with `git push origin $(git subtree split --prefix site):site-live`, then pull it again in Hostinger (Websites > squareupgym.com > Git).
+
+On launch day, put the store addresses in `src/data/stores.json`, run `npm run build:site` and publish. Each store's badge replaces its "Coming soon" label, and `/get.html` starts sending phones to their store. The QR code (`site/img/qr-get.svg`) always opens `/get.html`, so it never changes and is safe to print. Keep that address, and `/icon-512.png`, `/privacy.html` and `/terms.html`, which the sign-in email uses.
 
 GymPal chat needs two secrets on the `coach` function (Edge Functions > Secrets): `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`. It asks Claude Haiku 5.5 first. When Claude says the credit or spend limit has run out, the same question goes to GLM 5.3 through OpenRouter (`supabase/functions/coach/ai.ts`). Every request tries Claude first, so it switches back by itself when the credit renews. Other Claude errors don't switch. Keep auto-reload off in the Claude Console, or the credit never runs out and extra use is charged. Each person gets 40 requests a day.
 

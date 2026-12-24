@@ -4,72 +4,214 @@ import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const legal = JSON.parse(readFileSync(new URL('src/data/legal.json', root), 'utf8'));
+const stores = JSON.parse(readFileSync(new URL('src/data/stores.json', root), 'utf8'));
+const CSS = readFileSync(new URL('scripts/site.css', root), 'utf8').trim();
+const HOME = 'https://squareupgym.com/';
 const MAIL = 'contact@squareupgym.com';
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const text = (s) => esc(s).replaceAll(MAIL, `<a href="mailto:${MAIL}">${MAIL}</a>`);
 
-const CSS = `
-:root{color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;background:#0B1210;color:#E7EFEC;font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-.wrap{max-width:680px;margin:0 auto;padding:28px 20px}
-a{color:#6EE7B7}
-header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
-.name{display:flex;gap:12px;align-items:center;color:#fff;font-weight:600;font-size:21px;text-decoration:none}
-.name img{border-radius:10px;display:block}
-b.g{color:#6EE7B7;font-weight:inherit}
-nav{display:flex;gap:20px}
-nav a,footer a{color:inherit}
-h1{font-size:34px;line-height:1.2;margin:28px 0 8px}
-h2{font-size:20px;margin:28px 0 4px}
-p{margin:0 0 12px}
-.muted,footer{color:#9DB0AA;font-size:15px}
-footer{border-top:1px solid #24312D;margin-top:44px;padding-top:20px}
-`.trim();
-
 const wordmark = 'square<b class="g">U</b>p<b class="g">Gym</b>';
+const brand = `<a class="name" href="/" aria-label="squareUpGym home"><img src="/icon-512.png" alt="" width="40" height="40"><span>${wordmark}</span></a>`;
 
-const page = (title, description, body) => `<!DOCTYPE html>
+/** Apple and Google ask for these lines wherever their badges are shown. */
+const credits = ({ apple, google }) =>
+  [
+    apple && 'Apple, the Apple logo, iPhone and iPad are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc.',
+    google && 'Google Play and the Google Play logo are trademarks of Google LLC.',
+  ]
+    .filter(Boolean)
+    .map((line) => `<p>${line}</p>`)
+    .join('\n');
+
+const page = (links, file, title, description, body) => `<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${description}">
-<meta name="theme-color" content="#0B1210">
+<meta name="theme-color" content="#07080A">
+<link rel="canonical" href="${HOME}${file}">
 <link rel="icon" href="/icon-512.png">
+<link rel="apple-touch-icon" href="/icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="squareUpGym">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${HOME}${file}">
+<meta property="og:image" content="${HOME}img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 ${CSS}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-<a class="name" href="/"><img src="/icon-512.png" alt="" width="40" height="40"><span>${wordmark}</span></a>
-<nav aria-label="Main"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></nav>
-</header>
-<main>
+<a class="skip" href="#main">Skip to content</a>
 ${body}
-</main>
-<footer><a href="mailto:${MAIL}">${MAIL}</a></footer>
+<footer class="site-foot">
+<div class="wrap">
+<div class="foot">
+${brand}
+<nav aria-label="Footer"><a href="/contact.html">Contact us</a><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a></nav>
 </div>
+<div class="small">
+<p>© 2026 squareUpGym</p>
+${credits(links)}
+</div>
+</div>
+</footer>
 </body>
 </html>
 `;
+
+const top = ({ apple, google }) => `<header class="wrap top">
+${brand}
+<nav aria-label="Main"><a href="/#app">The app</a><a href="/#questions">Questions</a>${apple || google ? '<a class="btn" href="/get.html">Get the app</a>' : '<a href="/contact.html">Contact</a>'}</nav>
+</header>`;
+
+/** A store's own badge once the app is in it. Until then a plain label, because a badge promises a download. */
+const store = (link, badge, alt, width, name, when) =>
+  link
+    ? `<li><a href="${esc(link)}"><img src="/img/${badge}" alt="${alt}" width="${width}" height="54"></a></li>`
+    : `<li class="soon"><b>${name}</b><span>${when}</span></li>`;
+const storeRow = ({ apple, google }) => `<ul class="stores">
+${store(apple, 'app-store-badge.svg', 'Download on the App Store', 182, 'iPhone &amp; iPad', 'Coming soon')}
+${store(google, 'google-play-badge.svg', 'Get it on Google Play', 182, 'Android', 'Coming later')}
+</ul>`;
+
+const shot = (name, alt, lazy = true) =>
+  `<div class="phone"><img src="/img/screen-${name}.webp" alt="${alt}" width="640" height="1387"${lazy ? ' loading="lazy"' : ''}></div>`;
+
+const home = (links) => {
+  const live = links.apple || links.google;
+  return `<div class="glow">
+${top(links)}
+<main id="main">
+<div class="wrap hero">
+<div>
+<h1>Gym and home workouts, planned and logged</h1>
+<p class="lede">squareUpGym builds your routine around your goal, your time and the equipment you have, then keeps track of every set.</p>
+${storeRow(links)}
+</div>
+<div class="phones">
+${shot('today', 'Today in squareUpGym: a dumbbell full body workout with the muscles it trains and a Start workout button', false)}
+${shot('exercise', 'The goblet squat page, with a clip of the movement and a map of the muscles worked', false)}
+</div>
+</div>
+</div>
+
+<section id="app">
+<div class="wrap">
+<h2>From plan to last set</h2>
+<div class="three">
+<div class="card"><div><h3>Pick a routine</h3><p>Choose a ready-made one by goal and level, or build your own week.</p></div>
+${shot('routine', 'A beginner full body routine with its time, equipment and exercises')}</div>
+<div class="card"><div><h3>Log as you lift</h3><p>Weight, reps and rest in one place, with a suggestion based on last time.</p></div>
+${shot('workout', 'A workout in progress, with weight and reps for three sets of goblet squats')}</div>
+<div class="card"><div><h3>Look back</h3><p>See each week and month, and open any workout you have finished.</p></div>
+${shot('history', 'History with this week’s workouts as a chart and December as a calendar')}</div>
+</div>
+</div>
+</section>
+
+<div class="wrap">
+<section class="split">
+<h2>Made for the gym floor and the living room</h2>
+<dl class="facts">
+<div><dt>160 exercises</dt><dd>Each one has a clip, form cues and a map of the muscles it works.</dd></div>
+<div><dt>Your equipment</dt><dd>Tell it what you have, down to which dumbbells, and it suggests exercises to match.</dd></div>
+<div><dt>Works without signal</dt><dd>Log a workout offline. Clips for your own routines are saved ahead of time.</dd></div>
+<div><dt>Private by default</dt><dd>No adverts and no tracking. Backup is your choice.</dd></div>
+</dl>
+</section>
+
+<section class="split" id="questions">
+<h2>Questions</h2>
+<div class="faq">
+<details><summary>When can I download it?</summary><p>${
+    links.apple && links.google
+      ? 'Now, on the App Store for iPhone and iPad, and on Google Play for Android.'
+      : links.apple
+        ? 'It’s on the App Store now for iPhone and iPad. Android comes later.'
+        : links.google
+          ? 'It’s on Google Play now for Android. iPhone and iPad are coming soon.'
+          : 'It isn’t in the stores yet. iPhone and iPad come first, then Android. This page will have the links on the day.'
+  }</p></details>
+<details><summary>Do I need a gym?</summary><p>No. You can train at home with your own weight, a pair of dumbbells or whatever you have.</p></details>
+<details><summary>I’m new to training. Is it for me?</summary><p>Yes. Ready-made routines are marked Beginner, Intermediate or Advanced, and every exercise shows how to do it. The app gives general fitness information, not medical advice.</p></details>
+<details><summary>Do I need an account?</summary><p>Yes. You sign in once, with your Apple Account or a code sent to your email.</p></details>
+<details><summary>What happens to my data?</summary><p>Your workouts are saved on your device. If you turn on backup, we keep a copy so you can use it on another one. The <a href="/privacy.html">privacy policy</a> has the details.</p></details>
+</div>
+</section>
+
+<section class="get${live ? '' : ' before'}" id="get">
+<div class="band">
+<div>
+<h2>${live ? 'Get squareUpGym on your phone' : 'Take squareUpGym with you'}</h2>
+<p class="scan">${live ? 'Point your phone’s camera at the code. It opens the right store for your phone.' : 'Point your phone’s camera at the code to open our download page. The app isn’t out yet, but the same code will take you to it on launch day.'}</p>
+${live ? '<a class="btn" href="/get.html">Get the app</a>' : ''}
+</div>
+<div class="qr"><img src="/img/qr-get.svg" alt="QR code for squareupgym.com/get.html" width="208" height="208" loading="lazy"></div>
+</div>
+</section>
+</div>
+</main>`;
+};
+
+const plain = (links, body) => `<div class="glow">
+${top(links)}
+<main id="main" class="wrap">
+<div class="doc">
+${body}
+</div>
+</main>
+</div>`;
+
+/** Where the QR code leads. Phones go straight to their own store once the app is in it. */
+const get = (links) => {
+  const live = links.apple || links.google;
+  const redirect = `
+<script>
+(function (apple, google) {
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var link = ios ? apple : /Android/.test(ua) ? google : null;
+  if (link) location.replace(link);
+})(${JSON.stringify(links.apple)}, ${JSON.stringify(links.google)});
+</script>`;
+  return plain(links, `<h1>${live ? 'Get squareUpGym' : 'squareUpGym is coming soon'}</h1>
+<p class="lede">${live ? 'Choose the store for your phone.' : 'The app isn’t in the stores yet. This page will have the download links on launch day.'}</p>
+${storeRow(links)}
+<p style="margin-top:32px"><a href="/#app">See what the app does</a></p>${live ? redirect : ''}`);
+};
+
+const contact = `<h1>Contact us</h1>
+<p class="lede">Questions, problems and ideas are all welcome.</p>
+<a class="mail" href="mailto:${MAIL}">${MAIL}</a>
+<h2>If something isn’t working</h2>
+<p>Tell us which phone you have, what you were doing and what happened. A screenshot helps.</p>
+<h2>If you have the app</h2>
+<p>You can also ask for an exercise or equipment, or send feedback, from your profile.</p>
+<h2>Your data</h2>
+<p>You can delete your account in the app, under Account in your profile. To ask for a copy of your data, or to have it corrected or deleted, email us. The <a href="/privacy.html">privacy policy</a> explains what we keep.</p>`;
 
 const doc = (heading, list) =>
   `<h1>${heading}</h1>\n<p class="muted">Last updated ${legal.updated}</p>\n` +
   list.map(([name, words]) => `<h2>${esc(name)}</h2>\n<p>${text(words)}</p>`).join('\n');
 
-/** Every page by file name. The test checks that site/ matches. */
-export const pages = {
-  'index.html': page('squareUpGym', 'Gym and home workouts, planned and logged.', `<h1>Gym and home workouts, planned and logged</h1>
-<p>squareUpGym builds your routine around your goal, your time and the equipment you have, then keeps track of every set.</p>
-<p class="muted">Need help? Email <a href="mailto:${MAIL}">${MAIL}</a>.</p>`),
-  'privacy.html': page('squareUpGym privacy policy', 'What squareUpGym stores, why, and how to delete it.', doc('Privacy policy', legal.privacy)),
-  'terms.html': page('squareUpGym terms', 'The terms for using squareUpGym.', doc('Terms', legal.terms)),
-};
+/** Every page by file name. `links` are the store addresses, null until the app is in that store. */
+export const build = (links) => ({
+  'index.html': page(links, '', 'squareUpGym: gym and home workouts, planned and logged', 'Routines built around your goal, your time and your equipment, with every set kept track of.', home(links)),
+  'get.html': page(links, 'get.html', 'Get squareUpGym', 'Download squareUpGym for your phone.', get(links)),
+  'contact.html': page(links, 'contact.html', 'Contact squareUpGym', 'How to reach squareUpGym with a question, a problem or an idea.', plain(links, contact)),
+  'privacy.html': page(links, 'privacy.html', 'squareUpGym privacy policy', 'What squareUpGym stores, why, and how to delete it.', plain(links, doc('Privacy policy', legal.privacy))),
+  'terms.html': page(links, 'terms.html', 'squareUpGym terms', 'The terms for using squareUpGym.', plain(links, doc('Terms', legal.terms))),
+});
+
+/** What is online now. The test checks that site/ matches. */
+export const pages = build(stores);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const [name, html] of Object.entries(pages)) writeFileSync(new URL(`site/${name}`, root), html);
