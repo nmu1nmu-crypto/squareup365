@@ -40,7 +40,7 @@ export function duration(seconds: number): string {
 export const amount = (ex: Exercise | undefined, reps: number) => (ex?.timed ? duration(reps) : plural(reps, ex?.steps ? 'step' : 'rep'));
 
 /** The heading over a column of sets. */
-export const countLabel = (ex: Exercise) => (ex.timed === 'cardio' ? 'Minutes' : ex.timed ? 'Seconds' : ex.steps ? 'Steps' : 'Reps') + (ex.perSide ? ' a side' : '');
+export const countLabel = (ex: Exercise) => (ex.timed === 'cardio' && !inRounds(ex) ? 'Minutes' : ex.timed ? 'Seconds' : ex.steps ? 'Steps' : 'Reps') + (ex.perSide ? ' a side' : '');
 
 /** "3 × 10", or "3 × 30 s" when it's timed. */
 export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `${sets} × ${ex?.timed ? duration(reps) : ex?.steps ? amount(ex, reps) : reps}`;

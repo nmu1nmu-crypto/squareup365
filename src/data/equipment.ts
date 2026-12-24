@@ -37,9 +37,14 @@ export const EQUIPMENT_GROUPS = [
       { id: 'cable', label: 'Cable machine' },
       { id: 'lat-pulldown', label: 'Lat pulldown' },
       { id: 'seated-row', label: 'Seated row' },
+      { id: 'high-row', label: 'High row' },
+      { id: 'low-row', label: 'Low row' },
+      { id: 'pullover-machine', label: 'Pullover machine' },
       { id: 'chest-press', label: 'Chest press' },
+      { id: 'incline-chest-press', label: 'Incline chest press' },
       { id: 'pec-fly', label: 'Pec fly' },
       { id: 'shoulder-press', label: 'Shoulder press' },
+      { id: 'lateral-raise-machine', label: 'Lateral raise machine' },
       { id: 'assisted-pull-up', label: 'Assisted pull-up' },
       { id: 't-bar-row', label: 'T-bar row' },
       { id: 'smith-machine', label: 'Smith machine' },
@@ -54,14 +59,20 @@ export const EQUIPMENT_GROUPS = [
     items: [
       { id: 'leg-press', label: 'Leg press' },
       { id: 'hack-squat', label: 'Hack squat' },
+      { id: 'pendulum-squat', label: 'Pendulum squat' },
+      { id: 'belt-squat', label: 'Belt squat' },
       { id: 'leg-extension', label: 'Leg extension' },
       { id: 'lying-leg-curl', label: 'Lying leg curl' },
       { id: 'seated-leg-curl', label: 'Seated leg curl' },
       { id: 'hip-abductor', label: 'Hip abductor' },
       { id: 'hip-adductor', label: 'Hip adductor' },
       { id: 'glute-kickback', label: 'Glute kickback' },
+      { id: 'hip-thrust-machine', label: 'Hip thrust machine' },
+      { id: 'standing-hip-thrust', label: 'Standing hip thrust' },
+      { id: 'reverse-hyper', label: 'Reverse hyper' },
       { id: 'standing-calf-raise', label: 'Standing calf raise' },
       { id: 'seated-calf-raise', label: 'Seated calf raise' },
+      { id: 'sled', label: 'Weight sled' },
     ],
   },
   {
@@ -104,5 +115,5 @@ export const EQUIPMENT: readonly { id: Kit; label: string }[] = EQUIPMENT_GROUPS
 export const kitLabel = (id: Kit): string => EQUIPMENT.find((e) => e.id === id)?.label ?? id;
 
 /** What a well-stocked gym usually has. Leaves out things people mostly own at home, and the rarer machines. */
-const NOT_IN_MOST_GYMS: Kit[] = ['landmine', 'sandbag', 'weighted-vest', 'air-bike', 'ski-trainer', 'loop-bands', 'suspension-straps', 'doorway-bar', 'rings', 'push-up-handles'];
+const NOT_IN_MOST_GYMS: Kit[] = ['landmine', 'sandbag', 'weighted-vest', 'air-bike', 'ski-trainer', 'loop-bands', 'suspension-straps', 'doorway-bar', 'rings', 'push-up-handles', 'pullover-machine', 'pendulum-squat', 'belt-squat', 'standing-hip-thrust', 'reverse-hyper', 'sled'];
 export const FULL_GYM: Kit[] = EQUIPMENT.map((e) => e.id).filter((id) => !NOT_IN_MOST_GYMS.includes(id));
