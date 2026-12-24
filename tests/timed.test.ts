@@ -63,7 +63,7 @@ describe('timed exercises', () => {
 });
 
 it('counts short rounds in seconds and long cardio in minutes', () => {
-  for (const id of ['jumping-jack', 'high-knees', 'butt-kicks', 'jump-rope', 'battle-ropes']) expect(countLabel(getExercise(id)!)).toBe('Seconds');
+  for (const id of ['jumping-jack', 'high-knees', 'butt-kicks', 'skater', 'jump-rope', 'battle-ropes']) expect(countLabel(getExercise(id)!)).toBe('Seconds');
   expect(countLabel(run)).toBe('Minutes');
 });
 
@@ -76,7 +76,7 @@ describe('back care', () => {
   it('is never put into a plan or a GymPal session for you, and neither are cardio and stretches', () => {
     const manual = new Set(EXERCISES.filter((e) => e.manual).map((e) => e.id));
     for (const e of EXERCISES.filter((x) => x.timed === 'cardio' || x.stretch)) expect(manual).toContain(e.id);
-    expect(manual.size).toBe(35);
+    expect(manual.size).toBe(38);
     for (const { place, kit } of PRESETS)
       for (const daysPerWeek of [2, 3, 4, 5] as const)
         for (const s of buildPlan({ goal: 'fitness', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);

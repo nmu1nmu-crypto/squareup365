@@ -164,6 +164,16 @@ const EXERCISE_WORDS: Record<string, string> = {
   'plank-shoulder-tap': 'plank taps',
   'bodyweight-lunge': 'forward lunge lunges without weights',
   'bodyweight-russian-twist': 'russian twist without weights',
+  'floor-dip': 'tricep dips crab dip',
+  'close-grip-push-up': 'diamond press up narrow triceps',
+  'sumo-squat': 'plie wide stance',
+  'squat-jump': 'jump squats jumping',
+  burpee: 'squat thrust',
+  skater: 'ice skater jumps speed lateral bound hop',
+  'donkey-kick': 'quadruped kickback bent knee',
+  'glute-bridge-march': 'marching hip bridge',
+  'plank-to-push-up': 'up down plank commando walk up press up',
+  'hollow-hold': 'hollow body banana boat',
 };
 
 /** Words that say nothing about what you want. Ignored unless they are all you typed. */

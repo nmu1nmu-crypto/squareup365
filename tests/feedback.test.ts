@@ -86,6 +86,6 @@ test('searches say when we do not have something, but never offer to add pain', 
   expect(searchExercises(index, 'bench press').close).toBe(false);
   // Set for any search about pain, which is how the list knows to stay quiet.
   expect(searchExercises(index, 'knee pain').backCare).toBeDefined();
-  const sled = searchEquipment('prowler sled');
-  expect(sled.close || !sled.items.length).toBe(true);
+  const sauna = searchEquipment('infrared sauna');
+  expect(sauna.close || !sauna.items.length).toBe(true);
 });
