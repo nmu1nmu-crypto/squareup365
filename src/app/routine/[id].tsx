@@ -1,26 +1,25 @@
-import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
-import { BodyMap } from '@/components/body-map';
+import { Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { Poster } from '@/components/demo';
 import { Dose } from '@/components/dose';
 import { DragList } from '@/components/drag-list';
-import { Icon } from '@/components/icon';
+import { CardText, RoutineHero } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
-import { Button, Card, Columns, Field, IconButton, RoundButton, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Columns, Field, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
 import { RoutineDays, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
+import { CARD_COLORS, CARD_INK } from '@/lib/card-colors';
 import { splice } from '@/lib/list';
 import { dose } from '@/lib/format';
 import { REST_OPTIONS } from '@/lib/options';
-import { copyAt, nameOf, sessionOf, sourceOf } from '@/lib/routine';
+import { colorOf, copyAt, infoOf, nameOf, sessionOf, sourceOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { partLevels } from '@/lib/trainer';
-import { estimateMinutes, listed } from '@/lib/training';
+import { listed } from '@/lib/training';
 import type { PlanItem } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 
@@ -69,29 +68,40 @@ export default function RoutineScreen() {
     }
   };
 
+  const color = colorOf(routine);
+  const add = () => router.push({ pathname: '/add-exercise', params: { routine: id } });
+  // Long names get smaller, so more of them shows.
+  const nameSize = title.length > 20 ? 21 : 28;
+
   return (
     <Screen
+      hero={{ color: CARD_COLORS[color].fill, content: (
+        <RoutineHero
+          color={color}
+          fallback="/routines"
+          actions={
+            <>
+              <IconButton onCard icon="share" label="Share" disabled={!items.length} onPress={() => void share()} />
+              <IconButton onCard icon="more" label="Routine options" onPress={() => setChoice({ id, mode: 'menu' })} />
+            </>
+          }>
+          <View style={{ gap: 4 }}>
+            <TextInput accessibilityLabel="Routine name" placeholder="Name this routine" placeholderTextColor="rgba(16,18,22,0.72)" value={routine.title} onChangeText={(v) => updateRoutine(id, { title: v })} maxLength={40} returnKeyType="done" style={[styles.name, { fontSize: nameSize }]} />
+            <CardText size={14}>{infoOf(items, routine.restSeconds)}</CardText>
+            <CardText size={14}>{source.label}. Tap the name to change it.</CardText>
+          </View>
+          <RoutineDays routine={routine} onCard />
+        </RoutineHero>
+      ) }}
       footer={
         <Row>
-          <Button kind="quiet" icon="share" label="Share" disabled={!items.length} onPress={() => void share()} style={{ flex: 1 }} />
-          <Button icon="play" label={active ? 'Workout in progress' : 'Start'} disabled={!items.length || !!active} style={{ flex: 2 }} onPress={() => { start(sessionOf(routine)); router.dismissTo('/'); }} />
+          <Button kind="quiet" icon="plus" label="Add exercise" onPress={add} style={{ flex: 1 }} />
+          <Button icon="play" label={active ? 'Workout in progress' : 'Start now'} disabled={!items.length || !!active} style={{ flex: 1 }} onPress={() => { start(sessionOf(routine)); router.dismissTo('/'); }} />
         </Row>
       }>
-      <Stack.Screen options={{ title: 'Routine' }} />
       <Columns lead>
         <>
-          <Row>
-            <Field label="Routine name" placeholder="Name this routine" value={routine.title} onChangeText={(v) => updateRoutine(id, { title: v })} maxLength={40} returnKeyType="done" style={{ flex: 1, minWidth: 0 }} />
-            <RoundButton icon="more" label="Routine options" onPress={() => setChoice({ id, mode: 'menu' })} />
-          </Row>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name={source.icon} size={15} color={t.muted} />
-            <T v="small" tone="muted">{source.label}. Tap the name to change it.</T>
-          </View>
-          <Card>
-            <T v="strong">Which days?</T>
-            <RoutineDays routine={routine} />
-          </Card>
+          <T v="heading" header>Exercises</T>
           {!items.length && <Card><T>Add your first exercise, then set how many sets and reps you want. Weights are suggested for you when you start.</T></Card>}
           {items.length > 0 && (
             <Card style={{ paddingVertical: 4, paddingLeft: 6, paddingRight: 12 }}>
@@ -126,21 +136,22 @@ export default function RoutineScreen() {
             </Card>
           )}
           {items.length > 1 && <T v="small" tone="muted">Drag the lines on the left to change the order.</T>}
-          <Button kind={items.length ? 'quiet' : 'primary'} icon="plus" label="Add exercise" onPress={() => router.push({ pathname: '/add-exercise', params: { routine: id } })} />
         </>
         <>
           <Card>
-            <Row>
-              <T v="strong">Rest between sets</T>
-              {items.length > 0 && <T v="small" tone="muted">about {estimateMinutes(items, routine.restSeconds)} min</T>}
-            </Row>
+            <T v="strong">Rest between sets</T>
             <Segmented label="Rest" options={REST_OPTIONS.some((o) => o.value === routine.restSeconds) ? REST_OPTIONS : [...REST_OPTIONS, { value: routine.restSeconds, label: `${routine.restSeconds}s` }].sort((a, b) => a.value - b.value)} value={routine.restSeconds} onChange={(restSeconds) => updateRoutine(id, { restSeconds })} />
           </Card>
-          {items.length > 0 && (
-            <Card style={{ backgroundColor: '#000' }}>
-              <BodyMap levels={partLevels(items)} height={260} />
-            </Card>
-          )}
+          <Card>
+            <T v="strong">Card colour</T>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Card colour" style={styles.colors}>
+              {CARD_COLORS.map((c, i) => (
+                <Pressable key={c.name} accessibilityRole="radio" accessibilityLabel={c.name} accessibilityState={{ checked: i === color }} aria-checked={i === color} onPress={() => updateRoutine(id, { color: i })} style={[styles.color, { borderColor: i === color ? t.text : 'transparent' }]}>
+                  <View style={[styles.dot, { backgroundColor: c.fill }]} />
+                </Pressable>
+              ))}
+            </View>
+          </Card>
           {copied && (
             <Card>
               <T v="small">Copy this and send it to a friend.</T>
@@ -165,6 +176,10 @@ export default function RoutineScreen() {
 }
 
 const styles = StyleSheet.create({
+  name: { color: CARD_INK, fontWeight: '600', minHeight: 44, padding: 0 },
+  colors: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  color: { width: 46, height: 46, borderRadius: 23, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 34, height: 34, borderRadius: 17 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 9 },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   thumb: { width: 64, height: 46, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },

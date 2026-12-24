@@ -32,9 +32,8 @@ export type Profile = {
   goals?: Goals;
   restSeconds?: number;
   hideQuotes?: boolean;
-  /** How the Routines tab looks. By weekday, with muscle pictures, unless changed. */
+  /** Sorts the Routines tab by name instead of by weekday. */
   routinesByName?: boolean;
-  hideRoutinePictures?: boolean;
   updatedAt: number;
 };
 
@@ -99,6 +98,8 @@ export type Routine = Synced & {
   from?: 'setup' | 'gympal' | 'ready' | 'friend';
   /** Which ready-made routine it was copied from. */
   readyId?: string;
+  /** Its card's place in CARD_COLORS. Missing until someone picks one (see colorOf). */
+  color?: number;
   /** Set on routines made by a suggested week. While it matches `updatedAt` nobody has changed the routine, so the next suggested week can replace it. */
   madeAt?: number;
   /** Put away: out of every list and the week, but can be brought back. `days` are the weekdays it was on. */

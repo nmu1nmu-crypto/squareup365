@@ -19,6 +19,20 @@ This is a review of published research by an AI assistant. No qualified trainer,
 | Cardio | 150 minutes of moderate or 75 of vigorous activity a week [13]. | Good | Chat mentions it. Plans don't add cardio by themselves. |
 | Protein | About 1.6 g per kg a day is enough for most people who lift [14]. | Fair: the likely range is 1.0 to 2.2. | Chat only |
 
+## Ready-made routines
+
+Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `src/data/routines.ts` to these rules.
+
+| Rule | Based on | How sure |
+| --- | --- | --- |
+| Done 2 or 3 times a week, with a day between | [1, 2], [NSCA](https://www.nsca.com/education/articles/kinetic-select/determination-of-resistance-training-frequency/) | Good |
+| Weekly sets for a muscle stay within 12, 18 and 22 for Beginner, Intermediate and Advanced. Core counts direct sets only, and cardio isn't counted | The limits plans already use | Our reading of [3] |
+| Beginner: easier exercises and no more than 3 sets of each | Same as plans for new people | Practical choice |
+| Big moves before small ones | [8]*, [10]* | Good for strength |
+| At least 2 minutes rest after heavy sets of 8 or fewer | [6]*, [7]*. [8]* says 3 to 5 for trained lifters | Mixed |
+| Up to 100 jump landings for Intermediate and 120 for Advanced, none for Beginner. Low hops such as skipping aren't counted | [Common teaching ranges](https://open-exam-prep.com/study-guides/nsca-cpt/mobility-bodyweight-performance/plyometrics), not official policy | Weak |
+| Timed intervals rest at least as long as they work | [FIU handout](https://push.fiu.edu/wp-content/uploads/2019/01/High_Intensity_Interval_Training___Efficient.3.pdf), [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/) | Fair |
+
 ## Known gaps
 
 - With no equipment, the back and biceps each have one direct exercise: the lying Y raise and the towel curl. Both are light, so pulling needs at least a band, a bar or a dumbbell to progress for long.

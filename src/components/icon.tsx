@@ -33,6 +33,8 @@ const PATHS = {
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6v.01M4.5 12v.01M4.5 18v.01',
   swap: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4',
   more: 'M5.5 12v.01M12 12v.01M18.5 12v.01',
+  explore: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  calendar: 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',
   grip: 'M5 9h14M5 15h14',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   repeat: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5',

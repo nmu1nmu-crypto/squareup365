@@ -1,6 +1,5 @@
 import { BODY_PARTS, getExercise } from '@/data/exercises';
 import { dose } from './format';
-import { REST_OPTIONS } from './options';
 import type { CustomExercise, PlanItem, Routine } from './types';
 
 /** What travels inside a shared link. No name, account or workout history. */
@@ -62,5 +61,5 @@ export function readShared(input: string): Shared | null {
     .slice(0, 30)
     .map(([exerciseId, sets, reps]) => ({ exerciseId, sets: whole(sets, 1, 10), reps: whole(reps, 1, getExercise(String(exerciseId))?.timed ? 7200 : 100) }));
   if (!items.length) return null;
-  return { title: text(p.t, 40) || 'Shared routine', restSeconds: REST_OPTIONS.find((o) => o.value === p.r)?.value ?? 90, items, custom };
+  return { title: text(p.t, 40) || 'Shared routine', restSeconds: typeof p.r === 'number' && p.r >= 10 && p.r <= 600 ? Math.round(p.r) : 90, items, custom };
 }

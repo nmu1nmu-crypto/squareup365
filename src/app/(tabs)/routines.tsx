@@ -1,21 +1,20 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { BodyMap } from '@/components/body-map';
+import { Icon } from '@/components/icon';
 import { NewRoutineSheet } from '@/components/new-routine-sheet';
 import { Sheet, SheetRow } from '@/components/sheet';
+import { CardText } from '@/components/routine-hero';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
-import { Button, Card, Chip, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
 import { archive, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
-import { BODY_PART_LABEL, BODY_PARTS } from '@/data/exercises';
-import { READY_ROUTINES } from '@/data/routines';
+import { CARD_COLORS, CARD_FAINT, CARD_INK, ON_CARD_PILL } from '@/lib/card-colors';
 import { plural } from '@/lib/format';
-import { useLayout, useNow } from '@/lib/hooks';
+import { useNow } from '@/lib/hooks';
 import { WEEKDAYS } from '@/lib/options';
-import { dayNames, infoOf, nameOf } from '@/lib/routine';
+import { colorOf, dayNames, infoOf, nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { partLevels } from '@/lib/trainer';
 import { listed, nextRoutine } from '@/lib/training';
 import type { Routine } from '@/lib/types';
 import { daysOf, nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
@@ -41,7 +40,7 @@ export default function Routines() {
   };
 
   return (
-    <Screen tab>
+    <Screen tab float={<ExploreButton />}>
       <Row>
         <T v="title" header style={{ flex: 1 }}>Routines</T>
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -54,17 +53,18 @@ export default function Routines() {
         <>
           <T v="heading" header>My routines</T>
           {mine.length ? (
-            <List routines={mine} week={week} pictures={!profile.hideRoutinePictures} onChoose={setChoice} />
+            <List routines={mine} week={week} onChoose={setChoice} />
           ) : (
             <Card>
               <T>You have no routines yet. Make your own, or start with a ready-made one.</T>
               <Button icon="plus" label="New routine" onPress={() => setMaking(true)} />
             </Card>
           )}
-          <Card style={{ paddingVertical: 6 }}>
-            <LinkRow icon="list" title="Ready-made routines" detail={`${READY_ROUTINES.length} to choose from`} onPress={() => router.push('/ready')} />
-            {archived > 0 && <LinkRow icon="archive" title="Archived" value={String(archived)} onPress={() => router.push('/archived')} />}
-          </Card>
+          {archived > 0 && (
+            <Card style={{ paddingVertical: 6 }}>
+              <LinkRow icon="archive" title="Archived" value={String(archived)} onPress={() => router.push('/archived')} />
+            </Card>
+          )}
         </>
       </Columns>
       <NewRoutineSheet open={making} onClose={() => setMaking(false)} />
@@ -73,10 +73,19 @@ export default function Routines() {
         <View>
           <SheetRow first icon="spark" title="Plan a new week for me" detail="From your goal, days, time and equipment" onPress={option(() => router.push('/plan'))} />
           <SheetRow icon="sort" title={byName ? 'Sort by day' : 'Sort by name'} onPress={option(() => useStore.getState().updateProfile({ routinesByName: !byName }))} />
-          <SheetRow icon="figure" title={profile.hideRoutinePictures ? 'Show muscle pictures' : 'Hide muscle pictures'} onPress={option(() => useStore.getState().updateProfile({ hideRoutinePictures: !profile.hideRoutinePictures }))} />
         </View>
       </Sheet>
     </Screen>
+  );
+}
+
+/** Always in reach above the menu, however long the list gets. */
+function ExploreButton() {
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push('/ready')} style={({ pressed }) => [styles.explore, { opacity: pressed ? 0.85 : 1 }]}>
+      <Icon name="explore" size={22} color={CARD_INK} />
+      <CardText size={16} strong>Explore routines</CardText>
+    </Pressable>
   );
 }
 
@@ -87,7 +96,6 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
   const routines = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
   const active = useStore((s) => s.active);
-  const { two, wide } = useLayout();
 
   const today = week.find((d) => d.today)!;
   const due = !!today.routine && !today.workout;
@@ -98,52 +106,42 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
 
   const { done, planned } = progressOf(week);
   const items = day?.items ?? routine?.items ?? [];
-  const levels = partLevels(items);
-  const parts = BODY_PARTS.filter((p) => levels[p]).sort((a, b) => levels[b]! - levels[a]!);
+  // A workout with no routine behind it keeps the app's own colour.
+  const from = active?.routineId ? (routines.find((r) => r.id === active.routineId) ?? { id: active.routineId, readyId: active.routineId }) : active ? null : routine;
+  const fill = from ? CARD_COLORS[colorOf(from)].fill : t.soft;
   const begin = () => {
     useStore.getState().startRoutine(routine!.id);
     router.navigate('/');
   };
   return (
-    <Card style={styles.next}>
-      <Row>
-        <T v="strong" tone="accent" style={{ fontSize: 13 }}>{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</T>
-        {/* Two narrow columns, as on an open foldable, have no room for these. */}
-        {!active && (!two || wide) && (
-          <View style={{ flexDirection: 'row', gap: 6, flexShrink: 1 }}>
-            {parts.slice(0, 2).map((p) => <Chip key={p} label={BODY_PART_LABEL[p]} />)}
-          </View>
-        )}
-      </Row>
-      <View style={{ gap: 2 }}>
-        <T v="title" header>{active ? active.title.trim() || 'Workout' : nameOf(routine!)}</T>
-        {!active && <T v="small">{infoOf(items, routine!.restSeconds)}</T>}
+    <View style={[styles.next, { backgroundColor: fill }]}>
+      <View style={{ gap: 3 }}>
+        <CardText size={14} strong>{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</CardText>
+        <T v="title" header style={{ color: CARD_INK }}>{active ? active.title.trim() || 'Workout' : nameOf(routine!)}</T>
+        {!active && <CardText>{infoOf(items, routine!.restSeconds)}</CardText>}
       </View>
       {planned > 0 && (
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? t.accent : t.line }]} />)}
+            {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? CARD_INK : CARD_FAINT }]} />)}
           </View>
           <Row>
-            <T v="small" tone="muted">{done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</T>
-            <T v="small" tone="accent">{done} of {planned} done</T>
+            <CardText size={13}>{done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</CardText>
+            <CardText size={13} strong>{done} of {planned} done</CardText>
           </Row>
         </View>
       )}
       {active ? (
-        <Button icon="play" label="Back to workout" onPress={() => router.navigate('/')} style={styles.start} />
+        <Button icon="play" label="Back to workout" color={CARD_INK} onColor={ON_CARD_PILL} onPress={() => router.navigate('/')} style={styles.start} />
       ) : (
         // One workout a day is enough to offer. Another can still be started from its own page.
-        !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} disabled={!items.length} onPress={begin} style={styles.start} />
+        !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} color={CARD_INK} onColor={ON_CARD_PILL} disabled={!items.length} onPress={begin} style={styles.start} />
       )}
-    </Card>
+    </View>
   );
 }
 
-function List({ routines, week, pictures, onChoose }: { routines: Routine[]; week: WeekDay[]; pictures: boolean; onChoose: (c: RoutineChoice) => void }) {
-  const t = useTheme();
-  const { two, wide } = useLayout();
-  const narrow = two && !wide;
+function List({ routines, week, onChoose }: { routines: Routine[]; week: WeekDay[]; onChoose: (c: RoutineChoice) => void }) {
   const profile = useStore((s) => s.profile)!;
   const when = (r: Routine) => {
     const days = daysOf(profile, r.id);
@@ -153,23 +151,20 @@ function List({ routines, week, pictures, onChoose }: { routines: Routine[]; wee
   };
   return (
     <SwipeList style={styles.list}>
-      {routines.map((r, i) => (
+      {routines.map((r) => (
         <SwipeRow
           key={r.id}
           actions={[
             { icon: 'archive', label: 'Archive', onPress: () => archive(r) },
             { icon: 'trash', label: 'Delete', danger: true, onPress: () => onChoose({ id: r.id, mode: 'delete' }) },
           ]}>
-          <View style={[styles.row, { borderColor: t.line, borderTopWidth: i ? 1 : 0 }]}>
+          <View style={[styles.row, { backgroundColor: CARD_COLORS[colorOf(r)].fill }]}>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
-              {pictures && <BodyMap levels={partLevels(r.items)} height={narrow ? 64 : 88} />}
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="heading">{nameOf(r)}</T>
-                <T v="small" tone="soft">{when(r)}</T>
-                <T v="small" tone="muted">{infoOf(r.items, r.restSeconds)}</T>
-              </View>
+              <CardText size={19} strong>{nameOf(r)}</CardText>
+              <CardText size={14}>{when(r)}</CardText>
+              <CardText size={14}>{infoOf(r.items, r.restSeconds)}</CardText>
             </Pressable>
-            <IconButton icon="more" label={`More for ${nameOf(r)}`} onPress={() => onChoose({ id: r.id, mode: 'menu' })} />
+            <IconButton onCard icon="more" label={`More for ${nameOf(r)}`} onPress={() => onChoose({ id: r.id, mode: 'menu' })} />
           </View>
         </SwipeRow>
       ))}
@@ -178,10 +173,11 @@ function List({ routines, week, pictures, onChoose }: { routines: Routine[]; wee
 }
 
 const styles = StyleSheet.create({
-  next: { backgroundColor: '#000', borderRadius: 26, padding: 18, gap: 14 },
+  next: { borderRadius: 30, padding: 20, gap: 14 },
+  explore: { width: '100%', maxWidth: 480, minHeight: 54, borderRadius: 27, paddingHorizontal: 18, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#F4F5F7', boxShadow: '0 6px 20px rgba(0,0,0,0.5)' },
   bar: { flex: 1, height: 6, borderRadius: 3 },
   start: { borderRadius: 26 },
-  list: { backgroundColor: '#000', borderRadius: 26, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 14, paddingLeft: 14, paddingRight: 12 },
-  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  list: { gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 26, paddingVertical: 14, paddingLeft: 18, paddingRight: 14 },
+  open: { flex: 1, gap: 2 },
 });

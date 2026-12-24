@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { getExercise } from '@/data/exercises';
-import { READY_ROUTINES } from '@/data/routines';
+import { CARD_INK, ON_CARD_PILL } from '@/lib/card-colors';
 import { dose } from '@/lib/format';
 import { WEEKDAYS } from '@/lib/options';
-import { changeItem, copyOf, EMPTY_TITLE, infoOf, nameOf, sourceOf } from '@/lib/routine';
+import { changeItem, EMPTY_TITLE, infoOf, nameOf, sourceOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { offerUndo } from '@/lib/undo';
@@ -20,7 +20,7 @@ import { Button, Segmented, T } from './ui';
 type Scope = 'once' | 'every';
 const dayName = (day: { today: boolean; weekday: number }) => (day.today ? 'today' : WEEKDAYS[day.weekday]);
 
-/** Picks the routine for a day: one of yours, a ready-made one, or rest. */
+/** Picks the routine for a day: one of yours or rest, with a way to Explore for more. */
 export function ChangeDaySheet({ day, onClose }: { day: WeekDay | null; onClose: () => void }) {
   // Kept while it fades out, so its words don't vanish. A new day starts with the usual choice again.
   const [last, setLast] = useState(day);
@@ -36,7 +36,6 @@ export function ChangeDaySheet({ day, onClose }: { day: WeekDay | null; onClose:
 function ChangeDay({ open, day, scope, setScope, onClose }: { open: boolean; day: WeekDay; scope: Scope; setScope: (s: Scope) => void; onClose: () => void }) {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines).filter(listed);
-  const ready = READY_ROUTINES.filter((r) => !routines.some((x) => x.readyId === r.id));
   const usual = profile.week?.days[day.weekday] ?? null;
   const current = scope === 'every' ? usual : (day.routine?.id ?? null);
   const pick = (id: string | null) => {
@@ -57,19 +56,13 @@ function ChangeDay({ open, day, scope, setScope, onClose }: { open: boolean; day
         </View>
       )}
       <SheetRow first icon="moon" on={current === null} title={day.today ? 'Rest today' : `Make ${WEEKDAYS[day.weekday]} a rest day`} onPress={() => pick(null)} />
-      {ready.length > 0 && (
-        <View>
-          <T v="strong">Ready-made</T>
-          <T v="small" tone="muted">Picking one also adds it to My routines.</T>
-          {ready.map((r, i) => <SheetRow key={r.id} first={i === 0} icon="plus" title={r.title} detail={infoOf(r.items, r.restSeconds)} onPress={() => pick(useStore.getState().createRoutine(copyOf(r)))} />)}
-        </View>
-      )}
+      <SheetRow first icon="explore" title="Explore ready-made routines" detail="Add one, then choose its days" onPress={() => { onClose(); router.push('/ready'); }} />
     </Sheet>
   );
 }
 
 /** Chooses the weekdays for a routine, and says which ones it would take over. */
-export function RoutineDays({ routine, onSaved, label = 'Save days' }: { routine: Routine; onSaved?: () => void; label?: string }) {
+export function RoutineDays({ routine, onSaved, label = 'Save days', onCard }: { routine: Routine; onSaved?: () => void; label?: string; onCard?: boolean }) {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const saved = daysOf(profile, routine.id);
@@ -82,9 +75,9 @@ export function RoutineDays({ routine, onSaved, label = 'Save days' }: { routine
   });
   return (
     <View style={{ gap: 12 }}>
-      <DayPicker value={days} max={7} onChange={setPicked} />
-      {replaced.length > 0 && <T v="small" tone="soft">Replaces {replaced.join(', ')}.</T>}
-      {(changed || !!onSaved) && <Button label={label} disabled={!changed} onPress={() => { useStore.getState().setRoutineDays(routine.id, days); setPicked(null); onSaved?.(); }} />}
+      <DayPicker value={days} max={7} onChange={setPicked} onCard={onCard} />
+      {replaced.length > 0 && <T v="small" tone="soft" style={onCard && { color: CARD_INK }}>Replaces {replaced.join(', ')}.</T>}
+      {(changed || !!onSaved) && <Button label={label} disabled={!changed} {...(onCard && { color: CARD_INK, onColor: ON_CARD_PILL })} onPress={() => { useStore.getState().setRoutineDays(routine.id, days); setPicked(null); onSaved?.(); }} />}
     </View>
   );
 }

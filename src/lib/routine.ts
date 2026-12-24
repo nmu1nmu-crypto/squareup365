@@ -1,5 +1,7 @@
 import type { IconName } from '@/components/icon';
-import type { ReadyRoutine } from '@/data/routines';
+import { getExercise } from '@/data/exercises';
+import { CATEGORIES, LEVELS, READY_ROUTINES, type ReadyRoutine } from '@/data/routines';
+import { CARD_COLORS } from './card-colors';
 import { plural } from './format';
 import { WEEKDAYS } from './options';
 import { TRAINER_NAME } from './trainer';
@@ -16,7 +18,7 @@ export function sourceOf(r: Pick<Routine, 'from'>): { icon: IconName; label: str
     case 'gympal':
       return { icon: 'spark', label: `Made by ${TRAINER_NAME}` };
     case 'ready':
-      return { icon: 'list', label: 'From ready-made' };
+      return { icon: 'explore', label: 'From Explore' };
     case 'friend':
       return { icon: 'share', label: 'From a friend' };
     default:
@@ -44,6 +46,37 @@ export const itemsOf = (w: Pick<Workout, 'exercises'>): PlanItem[] => w.exercise
 
 /** The things to save when a ready-made routine is copied. */
 export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, restSeconds: r.restSeconds, from: 'ready' as const, readyId: r.id });
+
+/** Colour shows the level on Explore. The two routines a category has at each level get one each. */
+export function readyColor(r: ReadyRoutine): number {
+  const pair = READY_ROUTINES.filter((x) => x.category === r.category && x.level === r.level);
+  return LEVELS.indexOf(r.level) * 2 + (pair.indexOf(r) % 2);
+}
+
+/** The colour someone picked, or the one it had on Explore, or one that stays the same for that routine. */
+export function colorOf(r: Pick<Routine, 'id' | 'color' | 'readyId'>): number {
+  if (r.color !== undefined && CARD_COLORS[r.color]) return r.color;
+  const ready = READY_ROUTINES.find((x) => x.id === r.readyId);
+  return ready ? readyColor(ready) : [...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % CARD_COLORS.length;
+}
+
+/** True when it can be done with nothing at all. */
+export const needsNothing = (r: Pick<ReadyRoutine, 'items'>): boolean => r.items.every((i) => !getExercise(i.exerciseId)?.needs.length && !getExercise(i.exerciseId)?.prop);
+
+const JUMPS = ['burpee', 'squat-jump', 'skater', 'box-jump', 'jump-rope', 'jumping-jack', 'high-knees'];
+
+/** How to do a ready-made routine well and safely. The reasons are in docs/training-evidence.md. */
+export function tipsFor(r: ReadyRoutine): string[] {
+  const category = CATEGORIES.find((c) => c.id === r.category)!;
+  return [
+    `Warm up for 5 minutes first. Rest ${r.restSeconds} seconds between sets.`,
+    r.category === 'cardio' ? 'Work hard, but keep every move tidy.' : 'Stop each set when you could still do 1 to 3 more.',
+    'Leave at least a day between sessions.',
+    ...(r.items.some((i) => JUMPS.includes(i.exerciseId)) ? ['This one has jumps. Land softly, and stop when your landings get heavy.'] : []),
+    ...('pair' in category ? [category.pair] : []),
+    ...(r.level === 'Beginner' ? [] : ['If you’re new to exercise or have a health condition, start with Beginner and check with your GP.']),
+  ];
+}
 
 /** Which of several copies of the same exercise a row is. */
 export const copyAt = (items: PlanItem[], index: number): number => items.slice(0, index).filter((i) => i.exerciseId === items[index].exerciseId).length;

@@ -108,7 +108,7 @@ type Actions = {
   deleteWorkout(id: string): void;
   /** Saves a new routine and returns its id. */
   createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'from' | 'readyId'>>): string;
-  updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): void;
+  updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'color'>>): void;
   deleteRoutine(id: string): void;
   /** Hides a routine from the lists and the week until it is restored. */
   archiveRoutine(id: string): void;
