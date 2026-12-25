@@ -45,6 +45,9 @@ export const EMPTY_TITLE = 'Workout';
 /** A workout's exercises, as a routine would list them. */
 export const itemsOf = (w: Pick<Workout, 'exercises'>): PlanItem[] => w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }));
 
+/** The ready-made routine that always comes with the back care advice. */
+export const BACK_CARE = 'mobility-back';
+
 /** The things to save when a ready-made routine is copied. */
 export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, restSeconds: r.restSeconds, from: 'ready' as const, readyId: r.id });
 
@@ -87,15 +90,15 @@ const GOAL_TIP: Record<Goal, string> = {
 export const restWords = (s: number): string => (s < 120 || s % 30 ? `${s} seconds` : `${Math.floor(s / 60)}${s % 60 ? ' and a half' : ''} minutes`);
 
 /** How to do a ready-made routine well and safely. The reasons are in docs/training-evidence.md. */
-export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'items' | 'level'>, week = false): string[] {
+export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'items' | 'level' | 'care'>, week = false): string[] {
   const category = CATEGORIES.find((c) => c.id === r.category)!;
   if (!r.goal)
     return [
       `Walk around for a few minutes first, or do it after training. Rest ${restWords(r.restSeconds)} between moves.`,
-      'Go slowly. You should feel a gentle pull, never pain, and no pinching at the front of your hip. Don’t bounce, and keep breathing.',
+      ...(r.care ? [r.care.feel] : []),
       'It’s gentle enough for most days, also next to your other workouts.',
       ...('pair' in category ? [category.pair] : []),
-      'If you have a hip, knee or back injury, or a hip replacement, check with a physiotherapist first.',
+      ...(r.care ? [r.care.ask] : []),
     ];
   return [
     `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${r.goal === 'hiit' ? 'rounds' : 'sets'}.`,

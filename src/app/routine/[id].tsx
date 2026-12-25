@@ -1,6 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { BackCareNote } from '@/components/back-care';
 import { Poster } from '@/components/demo';
 import { Dose } from '@/components/dose';
 import { DragList } from '@/components/drag-list';
@@ -14,7 +15,7 @@ import { leadOf } from '@/lib/lead';
 import { splice } from '@/lib/list';
 import { dose } from '@/lib/format';
 import { REST_OPTIONS } from '@/lib/options';
-import { copyAt, infoOf, nameOf, sessionOf, sourceOf } from '@/lib/routine';
+import { BACK_CARE, copyAt, infoOf, nameOf, sessionOf, sourceOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
@@ -110,6 +111,7 @@ function Editor({ routine }: { routine: Routine }) {
       }>
       <Columns lead>
         <>
+          {routine.readyId === BACK_CARE && <BackCareNote />}
           <T v="heading" header>Exercises</T>
           {!items.length && <Card><T>Add your first exercise, then set how many sets and reps you want. Weights are suggested for you when you start.</T></Card>}
           {items.length > 0 && (

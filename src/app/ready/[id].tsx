@@ -1,5 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { BackCareAdvice } from '@/components/back-care';
 import { ReadyItems, ReadyWords } from '@/components/ready-items';
 import { ReadyWeekPage } from '@/components/ready-week';
 import { RoutineHero, STAGE } from '@/components/routine-hero';
@@ -9,7 +10,7 @@ import { getExercise } from '@/data/exercises';
 import { READY_WEEKS } from '@/data/ready-weeks';
 import { READY_ROUTINES } from '@/data/routines';
 import { readyLead } from '@/lib/lead';
-import { copyOf, kitFor, tipsFor } from '@/lib/routine';
+import { BACK_CARE, copyOf, kitFor, tipsFor } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { Tint } from '@/lib/theme';
@@ -47,6 +48,7 @@ function ReadyRoutinePage({ id }: { id: string }) {
           <Button icon="play" label={active ? 'Workout in progress' : 'Start now'} disabled={!!active} style={{ flex: 1 }} onPress={() => { start({ title: r.title, items: r.items, restSeconds: r.restSeconds, routineId: r.id }); router.dismissTo('/'); }} />
         </Row>
       }>
+      {r.id === BACK_CARE && <BackCareAdvice />}
       <Columns>
         <Card style={{ gap: 6 }}>
           <T v="heading" header>Exercises</T>

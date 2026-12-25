@@ -54,13 +54,15 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 
 ## Mobility
 
-Added 25 December 2026. The Hip Mobility routine isn't strength or cardio training, so the rules above don't apply to it. `tests/ready-routines.test.ts` checks these instead.
+Added 25 December 2026. The Mobility routines on Explore aren't strength or cardio training, so the rules above don't apply to them. `tests/ready-routines.test.ts` checks these instead.
 
 | Rule | Based on | How sure |
 | --- | --- | --- |
 | Moving exercises first, then holds | Holds are easier once warm, and long holds just before lifting can take off a little strength | Common practice |
-| One hold of 30 seconds each | Usual advice is 10 to 30 seconds, 2 to 4 times. One round keeps it to about 20 minutes, so repeat it for more | Practical choice |
-| Which ten exercises, and their order | They cover bending, opening and turning the hip both ways. Not reviewed by a physiotherapist | Our judgement |
+| Full Body Stretch: 30 seconds, twice each, 3 days a week, covering all the main muscles | [ACSM advice, from Harvard Health](https://www.health.harvard.edu/staying-healthy/the-ideal-stretching-routine): 60 seconds in total per stretch, at least 2 to 3 times a week | Good |
+| Gentle Back Care: slow floor moves, one round, no sit-ups or loaded bending, and the back care advice at the top of its page | Pelvic tilts, knee hugs, knee rolls, child's pose and cat-cow are in [King's College Hospital's leaflet](https://www.kch.nhs.uk/wp-content/uploads/2023/01/pl-950.1-lower-back-pain.pdf); bridges are in [Cambridge University Hospitals'](https://www.cuh.nhs.uk/patient-information/back-mobility-exercises/). Bird dog and the exact counts are our choice, and lower than the leaflet's. Not reviewed by a physiotherapist | Fair |
+| Hip Mobility: one hold of 30 seconds each | Usual advice is 10 to 30 seconds, 2 to 4 times. One round keeps it to about 20 minutes, so repeat it for more | Practical choice |
+| Hip Mobility: which ten exercises, and their order | They cover bending, opening and turning the hip both ways. Not reviewed by a physiotherapist | Our judgement |
 
 ## What a session should aim for
 
