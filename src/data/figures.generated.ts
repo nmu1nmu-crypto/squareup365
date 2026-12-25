@@ -158,6 +158,10 @@ export const FIGURES: Record<string, Partial<Record<Body, [number, number, numbe
   'leg-swings': { male: [286, 6, 148, 392], female: [300, 8, 148, 390] },
   'open-book': { male: [14, 96, 690, 262], female: [14, 96, 672, 262] },
   'foam-roll-quads': { male: [12, 124, 690, 168], female: [12, 98, 690, 196] },
+  'arm-circles': { male: [154, 26, 416, 384], female: [156, 20, 416, 388] },
+  'shoulder-circles': { male: [318, 102, 56, 308], female: [314, 108, 56, 304] },
+  'wall-slide': { male: [310, 0, 102, 422], female: [310, 0, 106, 422] },
+  'thread-the-needle': { male: [52, 52, 642, 326], female: [52, 24, 642, 352] },
   'hip-flexor-stretch': { male: [68, 14, 586, 368], female: [68, 14, 586, 368] },
   'quad-stretch': { male: [252, 8, 266, 390], female: [252, 8, 266, 388] },
   'hamstring-stretch': { male: [8, 20, 706, 360], female: [8, 16, 706, 364] },
@@ -166,4 +170,6 @@ export const FIGURES: Record<string, Partial<Record<Body, [number, number, numbe
   'chest-stretch': { male: [240, 8, 222, 394], female: [240, 8, 222, 394] },
   'shoulder-stretch': { male: [272, 8, 214, 392], female: [272, 8, 214, 392] },
   'childs-pose': { male: [4, 50, 710, 298], female: [4, 36, 710, 312] },
+  'sleeper-stretch': { male: [18, 78, 684, 258], female: [18, 76, 684, 260] },
+  'puppy-pose': { male: [16, 88, 688, 204], female: [16, 78, 688, 214] },
 };

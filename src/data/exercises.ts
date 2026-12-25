@@ -4093,7 +4093,7 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Come back up',
     muscles: [
       { name: 'Mid back', part: 'back', effort: 'main' },
-      { name: 'Rear delts', part: 'shoulders', effort: 'strong' },
+      { name: 'Rear delts', part: 'shoulders', effort: 'main' },
     ],
     cues: [
       'Start on your hands and knees.',
@@ -4367,7 +4367,8 @@ export const EXERCISES: Exercise[] = [
     liftWord: 'Hold',
     muscles: [
       { name: 'Lats', part: 'back', effort: 'main' },
-      { name: 'Shoulders', part: 'shoulders', effort: 'strong' },
+      { name: 'Rear delts', part: 'shoulders', effort: 'strong' },
+      { name: 'Mid back', part: 'back', effort: 'light' },
     ],
     cues: [
       'Start on your hands and knees.',
