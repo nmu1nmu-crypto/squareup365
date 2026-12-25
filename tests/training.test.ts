@@ -170,6 +170,11 @@ describe('barbells, kettlebells and bands', () => {
   it('keeps a weight without any dumbbells, and ignores the dumbbell list', () => {
     expect(suggest(squat, 6, [], at({ gym: ['barbell', 'squat-rack'] })).kg).toBe(30);
     expect(suggest(swing, 10, [], at({ gym: ['kettlebells'] })).kg).toBe(12);
+    // A dumbbell row can use a kettlebell instead, but the dumbbells you own come first.
+    const row = getExercise('one-arm-row')!;
+    expect(suggest(row, 10, [], at({ gym: ['kettlebells', 'bench'] }, [4, 6])).kg).toBe(row.startKg);
+    expect(suggest(row, 10, [], at({ gym: ['dumbbells', 'kettlebells', 'bench'] }, [4, 6])).kg).toBe(6);
+    expect(suggest(row, 10, [], at({ gym: ['bench'] })).kg).toBe(0);
     expect(suggest(swing, 10, [], at({ gym: ['kettlebells', 'dumbbells'] }, [4, 6])).kg).toBe(12);
   });
   it('knows a sandbag, medicine ball or landmine is not a dumbbell', () => {

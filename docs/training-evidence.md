@@ -34,7 +34,7 @@ A weight used for sets of 6 is not used for sets of 15. The app looks for past s
 
 ## Ready-made routines
 
-Checked 24 December 2026, ski routines added 25 December. `tests/ready-routines.test.ts` holds the routines in `src/data/routines.ts` to these rules.
+Checked 24 December 2026. Ski routines and a second review of every card were added 25 December. `tests/ready-routines.test.ts` holds the routines in `src/data/routines.ts` to these rules.
 
 | Rule | Based on | How sure |
 | --- | --- | --- |
@@ -45,6 +45,12 @@ Checked 24 December 2026, ski routines added 25 December. `tests/ready-routines.
 | Each category gets steadily harder: more sets, harder moves or longer intervals. Strength is compared only with itself, because weight does the work there | The higher sets, loads and frequency that [8]* and the [NSCA table](https://www.nsca.com/contentassets/8323553f698a466a98220b21d9eb9a65/foundationsoffitnessprogramming_201508.pdf) give more trained people. The score in the test is our own | Practical choice |
 | Muscle definition: at least 8 lifts, 10 or more reps, every muscle but calves trained directly, and the page says body fat matters as much as muscle | ["Toning" is muscle growth plus less body fat](https://uwm.edu/urec/?p=21903), and high reps alone don't do it. The length is what people expect from these sessions, not a proven advantage | Good for the message, practical choice for the length |
 | Full body and Home workout routines train chest, back, quads and glutes every time | What Explore promises, and what the full body plans of [Hevy](https://www.hevyapp.com/workout-plans-for-every-fitness-level/) and the [Reddit fitness wiki](https://thefitness.wiki/routines/r-fitness-basic-beginner-routine/) cover each week | Good |
+| Full body, Home workout, Muscle definition and Lose weight cards with lifting have a direct glute or hamstring exercise and, with equipment, a real row or pulldown. Helping muscles don't count here | Squat, hinge, push and pull are [basic movement patterns](https://dxpprod.nsca.com/contentassets/3d09f06f0b4c4f6fbd8cc382ed1f3d4a/ptq-10.2.1-progressive-strategies-for-teaching-fundamental-resistance-training-movement-patterns.pdf) | Good |
+| Heavy lifts (8 reps or fewer, with weight) come with advice to do two sets of about 6 first, at 40% then 80% of the day's weight | [One study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7558980) found this best for bench press, and one set at 80% best for squats. One rule for both is simpler | Fair |
+| Lifting comes before cardio in the same session | [Better leg strength, same fitness](https://pubmed.ncbi.nlm.nih.gov/28783467/)* | Good |
+| No bench dips on ready-made cards | They take the shoulder to the end of its range, and [the authors](https://pmc.ncbi.nlm.nih.gov/articles/PMC9603242/) advise against regular use | Fair |
+| Cardio at one pace is labelled cardio, not HIIT | It has no intervals. It still sits under the HIIT goal in the filter | Practical choice |
+| Minutes use each exercise's own tempo, for both sides, and at least 40 seconds a set | Long and one-sided sets were shown as too short before | Practical choice |
 | Beginner: easier exercises and no more than 3 sets of each. Short cardio rounds can go up to 8 | Same as plans for new people | Practical choice |
 | Big moves before small ones | [8]*, [10]* | Good for strength |
 | At least 2 minutes rest after heavy sets of 8 or fewer | [6]*, [7]*. [8]* says 3 to 5 for trained lifters | Mixed |

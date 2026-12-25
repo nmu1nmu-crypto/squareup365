@@ -4,7 +4,7 @@ import { getExercise } from '@/data/exercises';
 import type { ReadyWeek } from '@/data/ready-weeks';
 import { LEVEL_FOR, type ReadyRoutine } from '@/data/routines';
 import { dose } from '@/lib/format';
-import { goalOf } from '@/lib/options';
+import { aimOf } from '@/lib/routine';
 import { useTheme } from '@/lib/theme';
 import type { PlanItem } from '@/lib/types';
 import { Figure } from './figure';
@@ -15,13 +15,13 @@ import { LinkRow, T } from './ui';
 export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWeek; facts: [string | number, string][]; kit: string[] }) {
   const t = useTheme();
   const care = 'care' in card ? card.care : undefined;
-  const goal = card.goal && goalOf(card.goal).label;
+  const aim = aimOf({ goal: card.goal, items: 'workouts' in card ? card.workouts.flatMap((w) => w.items) : card.items });
   return (
     <>
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           {card.level && <LevelBars level={card.level} color={t.ink} off={t.raised} />}
-          <T v="strong" tone="accent" style={{ flex: 1 }}>{card.level ?? 'All levels'}{goal ? `, ${goal === 'HIIT' ? goal : goal.toLowerCase()}` : ''}</T>
+          <T v="strong" tone="accent" style={{ flex: 1 }}>{card.level ?? 'All levels'}{aim ? `, ${aim}` : ''}</T>
         </View>
         <T v="title" header style={{ fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.8 }}>{card.title}</T>
         <T style={{ fontSize: 16, lineHeight: 23 }}>{card.note}</T>

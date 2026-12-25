@@ -10,7 +10,14 @@ const ORDER: ThemeName[] = ['green', 'gold', 'blue', 'ember', 'ice', 'forest'];
 const NAMED: Record<string, ThemeName> = { 'legs-ski-blue': 'blue', 'legs-ski-red': 'ember' };
 
 /** The rest are dealt out in Explore's order, so that posters side by side never match until a filter leaves some out. */
-const READY = new Map([...ON_EXPLORE.filter((r) => !NAMED[r.id]).map((r, i) => [r.id, ORDER[i % ORDER.length]] as const), ...Object.entries(NAMED)]);
+const READY = new Map<string, ThemeName>(Object.entries(NAMED));
+let dealt = 0;
+ON_EXPLORE.forEach((r, i) => {
+  if (NAMED[r.id]) return;
+  const beside = [ON_EXPLORE[i - 1], ON_EXPLORE[i + 1]].map((x) => x && READY.get(x.id));
+  while (beside.includes(ORDER[dealt % ORDER.length])) dealt++;
+  READY.set(r.id, ORDER[dealt++ % ORDER.length]);
+});
 
 /** The colour of something on Explore. */
 export const readyTint = (id: string): ThemeName | null => READY.get(id) ?? null;

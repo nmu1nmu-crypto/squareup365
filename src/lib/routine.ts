@@ -1,10 +1,10 @@
 import type { IconName } from '@/components/icon';
-import { kitLabel } from '@/data/equipment';
+import { kitLabel, type Kit } from '@/data/equipment';
 import { getExercise } from '@/data/exercises';
 import { READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
 import { CATEGORIES, type ReadyRoutine } from '@/data/routines';
 import { plural } from './format';
-import { WEEKDAYS } from './options';
+import { goalOf, WEEKDAYS } from './options';
 import { TRAINER_NAME } from './trainer';
 import { estimateMinutes } from './training';
 import type { Goal, PlanItem, Routine, Workout } from './types';
@@ -70,8 +70,10 @@ const CHAIR_WILL_DO = ['one-arm-row', 'shoulder-press', 'bench-dip', 'split-squa
 export function kitFor(items: PlanItem[]): string[] {
   const list = items.map((i) => getExercise(i.exerciseId)!);
   const chair = list.every((e) => CHAIR_WILL_DO.includes(e.id) || !e.needs.some((group) => group[0] === 'bench'));
-  // One item from each group is enough, so list the plainest one.
-  return [...new Set(list.flatMap((e) => e.needs.map((group) => group[0])))].map((k) => (k === 'bench' && chair ? 'Bench or sturdy chair' : kitLabel(k)));
+  // One item from each group is enough, so list the plainest one, unless something else here already needs another.
+  const sure = new Set(list.flatMap((e) => e.needs.filter((group) => group.length === 1).map((group) => group[0])));
+  const pick = (group: Kit[]) => (sure.has(group[0]) ? group[0] : (group.find((k) => sure.has(k)) ?? group[0]));
+  return [...new Set(list.flatMap((e) => e.needs.map(pick)))].map((k) => (k === 'bench' && chair ? 'Bench or sturdy chair' : kitLabel(k)));
 }
 
 /** True when it can be done with nothing at all. */
@@ -84,6 +86,21 @@ const GOAL_TIP: Record<Goal, string> = {
   muscle: 'Stop each set when you could still do 1 to 3 more.',
   endurance: 'Go lighter than usual, keep moving for every rep, and stop when your form slips.',
   hiit: 'Work hard, but keep every move tidy. If you can’t recover in the rest, take longer.',
+};
+
+/** Cardio at one pace, with or without lifting first. It sits under the HIIT goal, but has no intervals. */
+export function isSteady(r: Pick<ReadyRoutine, 'goal' | 'items'>): boolean {
+  const cardio = r.items.filter((i) => getExercise(i.exerciseId)?.timed === 'cardio');
+  return r.goal === 'hiit' && cardio.length > 0 && cardio.every((i) => i.sets === 1);
+}
+
+/** What a card on Explore is for, in one word to follow its level. */
+export const aimOf = (r: Pick<ReadyRoutine, 'goal' | 'items'>): string | null => (!r.goal ? null : isSteady(r) ? 'cardio' : r.goal === 'hiit' ? goalOf(r.goal).label : goalOf(r.goal).label.toLowerCase());
+
+/** Heavy enough to need lighter sets first. */
+const isHeavy = (i: PlanItem): boolean => {
+  const ex = getExercise(i.exerciseId);
+  return !!ex && ex.load !== 'bodyweight' && !ex.timed && !ex.steps && i.reps <= 8;
 };
 
 /** "90 seconds", "2 minutes", "2 and a half minutes" */
@@ -100,9 +117,13 @@ export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal
       ...('pair' in category ? [category.pair] : []),
       ...(r.care ? [r.care.ask] : []),
     ];
+  const steady = isSteady(r);
+  const lifts = r.items.some((i) => getExercise(i.exerciseId)?.timed !== 'cardio');
   return [
-    `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
-    GOAL_TIP[r.goal],
+    `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${steady && !lifts ? 'exercises' : steady ? 'sets' : r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
+    ...(r.items.some(isHeavy) ? ['Before each heavy lift, do two lighter sets of about 6: one at 40% of your weight for the day, then one at 80%.'] : []),
+    ...(steady && lifts ? ['Stop each set when you could still do 1 to 3 more.'] : []),
+    steady ? `${lifts ? 'On the machines, go' : 'Go'} at a pace where you can still talk in short sentences. Slow down if you can’t.` : GOAL_TIP[r.goal],
     week ? 'Upper and lower days take turns, so each part gets at least a day off. Keep them in this order.' : 'Leave at least a day between sessions.',
     ...(r.items.some((i) => JUMPS.includes(i.exerciseId)) ? ['This one has jumps. Land softly, and stop when your landings get heavy.'] : []),
     ...('pair' in category ? [category.pair] : []),

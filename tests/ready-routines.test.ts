@@ -1,7 +1,7 @@
 import { BODY_PARTS, getExercise } from '@/data/exercises';
 import { CATEGORIES as ALL_CATEGORIES, LEVELS, READY_ROUTINES as ALL_ROUTINES } from '@/data/routines';
 import { ON_EXPLORE } from '@/lib/explore';
-import { BACK_CARE, copyOf, needsNothing, tipsFor } from '@/lib/routine';
+import { aimOf, BACK_CARE, copyOf, isSteady, kitFor, needsNothing, tipsFor } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
 
@@ -63,6 +63,35 @@ test.each(READY_ROUTINES.map((r) => [r.title, r] as const))('%s follows the trai
 test.each(READY_ROUTINES.filter((r) => r.category === 'full' || r.category === 'home').map((r) => [r.title, r] as const))('%s trains every big muscle', (_, r) => {
   const sets = setsByPart(r.items);
   expect(BIG.filter((p) => !sets[p])).toEqual([]);
+});
+
+// Helping muscles count for half, so the check above can pass with no real pull or hip exercise.
+test.each(READY_ROUTINES.filter((r) => ['full', 'home', 'define', 'lose'].includes(r.category) && !isSteady({ ...r, items: r.items.slice(0, 1) })).map((r) => [r.title, r] as const))('%s has a row or pulldown, and an exercise for glutes or hamstrings', (_, r) => {
+  const lifts = r.items.map((i) => getExercise(i.exerciseId)!);
+  expect(lifts.some((e) => e.bodyPart === 'glutes')).toBe(true);
+  // Nothing but the floor leaves only a light raise for the back.
+  if (!needsNothing(r)) expect(lifts.some((e) => e.bodyPart === 'back' && !e.small)).toBe(true);
+});
+
+test('heavy lifts come with lighter sets first, and nothing else does', () => {
+  const lighter = (id: string) => tipsFor(READY_ROUTINES.find((r) => r.id === id)!).some((t) => t.includes('two lighter sets'));
+  expect(['full-bar', 'full-big4', 'legs-heavy', 'upper-heavy'].map(lighter)).toEqual([true, true, true, true]);
+  expect(['none-strong', 'home-start', 'hiit-twenty', 'cardio-easy'].map(lighter)).toEqual([false, false, false, false]);
+});
+
+test('cardio at one pace is called cardio, not HIIT', () => {
+  expect(READY_ROUTINES.filter(isSteady).map((r) => r.id).sort()).toEqual(['cardio-easy', 'cardio-machines', 'cardio-steady', 'cardio-three', 'lose-bike', 'lose-long']);
+  const aim = (id: string) => aimOf(READY_ROUTINES.find((r) => r.id === id)!);
+  expect(['cardio-easy', 'cardio-long', 'cardio-row', 'legs-heavy'].map(aim)).toEqual(['cardio', 'HIIT', 'HIIT', 'strength']);
+});
+
+test('one kettlebell and a chair are enough for Kettlebell Builder', () => {
+  expect(kitFor(READY_ROUTINES.find((r) => r.id === 'home-kettle')!.items).map((k) => k.toLowerCase()).join()).not.toContain('dumbbell');
+  expect(kitFor(READY_ROUTINES.find((r) => r.id === 'home-single')!.items).map((k) => k.toLowerCase()).join()).not.toContain('kettlebell');
+});
+
+test('long sets on each side take longer than the usual 40 seconds', () => {
+  expect(estimateMinutes([{ exerciseId: 'bodyweight-lunge', sets: 4, reps: 20 }], 60)).toBeGreaterThan(estimateMinutes([{ exerciseId: 'bodyweight-lunge', sets: 4, reps: 5 }], 60));
 });
 
 // "Longer sessions with higher reps, for every muscle."

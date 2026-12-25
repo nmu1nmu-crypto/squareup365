@@ -75,11 +75,18 @@ function setsFor(p: PlanInput): number {
   return DOSE[p.goal].sets + (level === 'new' ? -1 : level === 'experienced' && p.goal !== 'strength' ? 1 : 0);
 }
 
-/** Rough length in seconds: 40 for a set, or longer for a long timed one, plus the rest, plus a minute to set up each exercise. */
-function secondsOf(items: PlanItem[], rest: number): number {
+/** How long the work in one set takes, at the exercise's own tempo. Steps are quick, so they fit in the usual 40 seconds. */
+function workSeconds(ex: Exercise | undefined, reps: number): number {
+  if (!ex || ex.steps) return 0;
+  const { lower, pause, lift } = ex.tempo;
+  return reps * (ex.timed ? 1 : lower + pause + lift) * (ex.perSide ? 2 : 1);
+}
+
+/** Rough length in seconds: 40 for a set, or longer for long, slow or one-sided ones, plus the rest, plus time to set up each exercise: a minute, or `bare` seconds when it needs nothing. */
+function secondsOf(items: PlanItem[], rest: number, bare = 60): number {
   return items.reduce((t, i) => {
     const ex = getExercise(i.exerciseId);
-    return t + i.sets * (Math.max(40, ex?.timed ? i.reps * (ex.perSide ? 2 : 1) : 0) + rest) + 60;
+    return t + i.sets * (Math.max(40, workSeconds(ex, i.reps)) + rest) + (ex && !ex.custom && !ex.needs.length ? bare : 60);
   }, 0);
 }
 
@@ -281,9 +288,9 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
-/** Rough length of a session, to the nearest 5 minutes. */
+/** Rough length of a session, to the nearest 5 minutes. Planning leaves a little more room than this for moves on the floor. */
 export function estimateMinutes(items: PlanItem[], restSeconds = 80): number {
-  return Math.max(5, Math.round(secondsOf(items, restSeconds) / 300) * 5);
+  return Math.max(5, Math.round(secondsOf(items, restSeconds, 30) / 300) * 5);
 }
 
 // ---------------------------------------------------------------- history

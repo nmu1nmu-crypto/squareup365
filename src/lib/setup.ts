@@ -34,20 +34,24 @@ export const noEquipment = (ex: Exercise): boolean => ex.load === 'bodyweight' &
 /** Weights that come in their own sizes. */
 const NOT_DUMBBELLS: Kit[] = ['kettlebells', 'medicine-ball', 'sandbag', 'landmine'];
 
-/** True for lifts done with dumbbells, so the dumbbells you own decide the weight. */
+/** True for lifts done with dumbbells, so the dumbbells you own decide the weight. A few can use a kettlebell instead. */
 function withDumbbells(ex: Exercise): boolean {
-  return (ex.load === 'pair' || ex.load === 'single') && !ex.needs.flat().some((k) => NOT_DUMBBELLS.includes(k));
+  return (ex.load === 'pair' || ex.load === 'single') && (ex.needs.flat().includes('dumbbells') || !ex.needs.flat().some((k) => NOT_DUMBBELLS.includes(k)));
 }
+
+/** True when a kettlebell or the like stands in for the dumbbells you don't have. */
+const swapped = (ex: Exercise, kit: Kit[]): boolean => !kit.includes('dumbbells') && ex.needs.flat().some((k) => NOT_DUMBBELLS.includes(k) && kit.includes(k));
 
 /** True when this lift would be done without a weight here, such as split squats in a hotel room. */
 export function unloaded(ex: Exercise, s: Setup): boolean {
   if (ex.load === 'bodyweight') return true;
-  return !ex.custom && withDumbbells(ex) && !kitFor(s).includes('dumbbells');
+  const kit = kitFor(s);
+  return !ex.custom && withDumbbells(ex) && !kit.includes('dumbbells') && !swapped(ex, kit);
 }
 
 /** The dumbbells you can choose from, lightest first, or null when any weight will do. */
 export function weightsFor(ex: Exercise, s: Setup): number[] | null {
-  if (!withDumbbells(ex)) return null;
+  if (!withDumbbells(ex) || swapped(ex, kitFor(s))) return null;
   const list = s.dumbbells?.[s.place];
   return list?.length ? [...list].sort((a, b) => a - b) : null;
 }
