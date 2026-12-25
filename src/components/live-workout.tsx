@@ -142,8 +142,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           {exercise && (
             <>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                  <View style={[styles.thumb, (width < 380 || (two && !wide)) && { width: 76, height: 72 }]}><MovingPoster exercise={exercise} compact /></View>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={[styles.thumb, (width < 380 || (two && !wide)) && { width: 124 }]}><MovingPoster exercise={exercise} compact whole /></View>
                   <View style={{ flex: 1, gap: 3 }}>
                     <T v="heading">{exercise.name}</T>
                     <T v="small" tone="soft">{exercise.muscles.map((m) => m.name).join(' · ')}</T>
@@ -249,6 +249,7 @@ const styles = StyleSheet.create({
   hero: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#000', mixBlendMode: 'screen' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { flexGrow: 1, flexBasis: '30%', minHeight: 84, borderRadius: 18, borderWidth: 2, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 9, justifyContent: 'space-between' },
-  thumb: { width: 96, height: 84, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
+  // The shape of the clips, so someone lying down fits from head to feet.
+  thumb: { width: 148, aspectRatio: 720 / 428, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
   pick: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
 });
