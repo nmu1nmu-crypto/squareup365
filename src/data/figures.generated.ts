@@ -158,6 +158,9 @@ export const FIGURES: Record<string, Partial<Record<Body, [number, number, numbe
   'leg-swings': { male: [286, 6, 148, 392], female: [300, 8, 148, 390] },
   'open-book': { male: [14, 96, 690, 262], female: [14, 96, 672, 262] },
   'foam-roll-quads': { male: [12, 124, 690, 168], female: [12, 98, 690, 196] },
+  'hip-switch': { male: [54, 70, 610, 292], female: [54, 66, 610, 296] },
+  'adductor-rock-back': { male: [6, 12, 658, 374], female: [6, 12, 658, 376] },
+  'hip-circles': { male: [16, 46, 680, 356], female: [16, 22, 680, 380] },
   'hip-flexor-stretch': { male: [68, 14, 586, 368], female: [68, 14, 586, 368] },
   'quad-stretch': { male: [252, 8, 266, 390], female: [252, 8, 266, 388] },
   'hamstring-stretch': { male: [8, 20, 706, 360], female: [8, 16, 706, 364] },
@@ -166,4 +169,7 @@ export const FIGURES: Record<string, Partial<Record<Body, [number, number, numbe
   'chest-stretch': { male: [240, 8, 222, 394], female: [240, 8, 222, 394] },
   'shoulder-stretch': { male: [272, 8, 214, 392], female: [272, 8, 214, 392] },
   'childs-pose': { male: [4, 50, 710, 298], female: [4, 36, 710, 312] },
+  'deep-squat-hold': { male: [116, 16, 514, 374], female: [116, 14, 514, 376] },
+  'butterfly-stretch': { male: [12, 26, 690, 350], female: [12, 26, 690, 350] },
+  'pigeon-stretch': { male: [16, 44, 688, 322], female: [16, 42, 690, 324] },
 };
