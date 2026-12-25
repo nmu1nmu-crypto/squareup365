@@ -44,6 +44,8 @@ const PATHS = {
   sort: 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4',
   filter: 'M4 7h16M7 12h10M10 17h4',
   moon: 'M19 14a8 8 0 1 1-9-10a7 7 0 0 0 9 10',
+  phone: 'M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M11 18h2',
+  watch: 'M9 7h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M9 7l.6-4h4.8l.6 4M9 17l.6 4h4.8l.6-4',
   figure: 'M12 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M4 9h16M12 9v6M12 15l-4 6M12 15l4 6',
 };
 export type IconName = keyof typeof PATHS;

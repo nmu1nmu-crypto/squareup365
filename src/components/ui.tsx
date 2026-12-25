@@ -1,5 +1,5 @@
 import { useScrollToTop } from 'expo-router';
-import { Children, createContext, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { Children, createContext, use, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLayout, useMenuSpace } from '@/lib/hooks';
@@ -19,14 +19,23 @@ const VARIANTS = {
   label: { fontWeight: '600', fontSize: 12, lineHeight: 16 },
 } satisfies Record<string, TextStyle>;
 
+/** Points added to every text size on a page, for one that should read a little larger. */
+export const TextStep = createContext(0);
+
+function useType(v: keyof typeof VARIANTS, fontSize = VARIANTS[v].fontSize) {
+  const step = use(TextStep);
+  return { ...VARIANTS[v], fontSize: fontSize + step, lineHeight: VARIANTS[v].lineHeight + step };
+}
+
 type Tone = 'text' | 'body' | 'muted' | 'accent' | 'soft' | 'onAccent' | 'danger';
 
 export function T({ v = 'body', tone, style, children, header, ...rest }: PropsWithChildren<{ v?: keyof typeof VARIANTS; tone?: Tone; style?: StyleProp<TextStyle>; header?: boolean; numberOfLines?: number }>) {
   const t = useTheme();
   const key = tone ?? (v === 'body' || v === 'small' ? 'body' : 'text');
   const color = t[key === 'accent' ? 'ink' : key];
+  const type = useType(v);
   return (
-    <Text {...rest} accessibilityRole={header ? 'header' : undefined} style={[VARIANTS[v], { color }, style]}>
+    <Text {...rest} accessibilityRole={header ? 'header' : undefined} style={[type, { color }, style]}>
       {children}
     </Text>
   );
@@ -40,6 +49,7 @@ export function Card({ children, style, tinted }: PropsWithChildren<{ style?: St
 export function Button({ label, onPress, icon, kind = 'primary', disabled, style, color: fill, onColor }: { label: string; onPress: () => void; icon?: IconName; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; color?: string; onColor?: string }) {
   const t = useTheme();
   const color = kind === 'primary' ? (onColor ?? t.onAccent) : kind === 'danger' ? t.danger : t.text;
+  const type = useType('strong');
   return (
     <Pressable
       accessibilityRole="button"
@@ -48,7 +58,7 @@ export function Button({ label, onPress, icon, kind = 'primary', disabled, style
       onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: kind === 'primary' ? (fill ?? t.accent) : t.raised, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }, style]}>
       {icon && <Icon name={icon} size={18} color={color} />}
-      <Text style={[VARIANTS.strong, { color, textAlign: 'center' }]}>{label}</Text>
+      <Text style={[type, { color, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -85,13 +95,14 @@ export function Chip({ label }: { label: string }) {
 /** `tight` lets longer words take more room, for five options on a phone, and wraps when they don't fit. */
 export function Segmented<V extends string | number>({ options, value, onChange, label, tight }: { options: { value: V; label: string }[]; value: V; onChange: (v: V) => void; label: string; tight?: boolean }) {
   const t = useTheme();
+  const type = useType('strong', tight ? 13 : 14);
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segmented, { backgroundColor: t.card, borderColor: t.line }, tight && { gap: 0, flexWrap: 'wrap' }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => onChange(o.value)} style={[styles.segment, tight && { flexBasis: 'auto', flexShrink: 0, paddingHorizontal: 4 }, on && { backgroundColor: t.accent }]}>
-            <Text style={[VARIANTS.strong, { fontSize: tight ? 13 : 14, color: on ? t.onAccent : t.body }]}>{o.label}</Text>
+            <Text style={[type, { color: on ? t.onAccent : t.body }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -118,7 +129,8 @@ export function Picks<V extends string | number>({ options, chosen, onToggle, la
 
 export function Switchy({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   const t = useTheme();
-  return <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.raised }} thumbColor={value ? t.onAccent : t.body} {...(Platform.OS === 'web' && { activeThumbColor: t.onAccent })} />;
+  // On Apple devices a switch sits at the top of its row unless told otherwise.
+  return <Switch style={{ alignSelf: 'center' }} accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.raised }} thumbColor={value ? t.onAccent : t.body} {...(Platform.OS === 'web' && { activeThumbColor: t.onAccent })} />;
 }
 
 /** A number with minus and plus buttons. */

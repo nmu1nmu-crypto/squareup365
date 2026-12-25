@@ -3,22 +3,18 @@ import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { Children, useCallback, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { DashRing } from '@/components/charts';
 import { DeleteAccount } from '@/components/delete-account';
 import { HealthMore } from '@/components/health-more';
 import { Icon } from '@/components/icon';
 import { Swatches } from '@/components/swatches';
-import { Button, Card, Columns, Confirm, LinkRow, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
+import { Button, Card, Columns, Confirm, LinkRow, Row, Screen, Segmented, Switchy, T, TextStep } from '@/components/ui';
 import { BODY_LAYERS } from '@/data/body.generated';
 import { EXERCISES } from '@/data/exercises';
 import { everythingJson, workoutsCsv } from '@/lib/export';
 import { loadOwner, loadSent, useFeedback } from '@/lib/feedback';
-import { plural, shortDate } from '@/lib/format';
 import { signOut, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
-import { useLayout } from '@/lib/hooks';
 import { EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
-import { goalProgress } from '@/lib/progress';
 import { changeRestAlerts, useRestAlertsOn } from '@/lib/rest-alert';
 import { DEFAULT_REST, experienceOf } from '@/lib/setup';
 import { shareFile } from '@/lib/share-file';
@@ -27,8 +23,9 @@ import { supabase } from '@/lib/supabase';
 import { emailSupport, SUPPORT_EMAIL } from '@/lib/support';
 import { THEMES, useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
-import { daysTrainedInYear, finished, listed, weekStreak } from '@/lib/training';
+import { finished, listed } from '@/lib/training';
 import type { Body } from '@/lib/types';
+import { TOUR_TITLE } from '@/lib/tour';
 import { usesApple, useUser } from '@/lib/user';
 import { dateKey } from '@/lib/week';
 
@@ -52,94 +49,118 @@ export default function ProfileTab() {
   const theme = THEMES[profile.theme];
 
   return (
-    <Screen tab>
-      <T v="title" header>Profile</T>
-      <Columns>
-        <>
-          <Group title="Account">
-            <You />
-            {supabase && <Account />}
-          </Group>
-          <Group title="Preferences">
-            <Lines>
-              {choice('Units', profile.unit, UNITS, (unit) => updateProfile({ unit }))}
-              {choice('Rest between sets', profile.restSeconds ?? DEFAULT_REST, REST_OPTIONS, (restSeconds) => updateProfile({ restSeconds }))}
-              <Opens title="App colour" now={theme.label} dot={theme.accent} {...opener('App colour')}>
-                <Swatches value={profile.theme} onChange={(name) => updateProfile({ theme: name })} />
-              </Opens>
-              <Opens title="Body in demos" now={BODIES.find((b) => b.value === profile.body)!.label} {...opener('Body in demos')}>
-                <View accessibilityRole="radiogroup" accessibilityLabel="Body in demos" style={{ flexDirection: 'row', gap: 12 }}>
-                  {BODIES.map((b) => <Figure key={b.value} {...b} on={profile.body === b.value} onPress={() => updateProfile({ body: b.value })} />)}
-                </View>
-              </Opens>
-              <Row style={styles.line}>
-                <T v="strong" style={{ flex: 1 }}>Daily line on Today</T>
-                <Switchy label="Daily line on Today" value={!profile.hideQuotes} onChange={(on) => updateProfile({ hideQuotes: !on })} />
-              </Row>
-            </Lines>
-          </Group>
-          <Group title="Exercises">
-            <Lines>
-              <LinkRow title="All exercises" value={`${EXERCISES.length + own}`} onPress={() => router.navigate('/exercises')} />
-              <LinkRow title="Make your own exercise" onPress={() => router.push('/custom-exercise')} />
-            </Lines>
-          </Group>
-        </>
-        <>
-          <Group title={TRAINER_NAME} note={`${TRAINER_NAME} uses these to suggest exercises and weights, and to plan a new week.`}>
-            <Lines>
-              {choice('Goal', profile.goal, GOALS, (goal) => updateProfile({ goal }))}
-              {choice('Lifting experience', experienceOf(profile), EXPERIENCE, (experience) => updateProfile({ experience }))}
-              {choice('Where you train', profile.place, PLACES, (place) => updateProfile({ place }))}
-              <LinkRow title="Your equipment" onPress={() => router.push('/equipment')} />
-              <LinkRow title={`Ask ${TRAINER_NAME}`} onPress={() => router.push('/trainer')} />
-            </Lines>
-          </Group>
-          <Group title="Routines">
-            <Lines>
-              <LinkRow title="My routines" value={`${routines}`} onPress={() => router.navigate('/routines')} />
-              <LinkRow title="Plan a new week" onPress={() => router.push('/plan')} />
-              <LinkRow title="Add a shared routine" onPress={() => router.push('/shared')} />
-            </Lines>
-          </Group>
-          {alerts !== null && (
-            <Group title="Notifications" note="Tells you when rest is over, even with your phone locked.">
+    <TextStep value={1}>
+      <Screen tab>
+        <T v="title" header>Profile</T>
+        <Columns>
+          <>
+            <Tours />
+            {supabase && (
+              <Group title="Account">
+                <Account />
+              </Group>
+            )}
+            <Group title="Preferences">
               <Lines>
-                <LinkRow title="Rest timer alerts" value={alerts ? 'On' : 'Off'} onPress={() => void changeRestAlerts()} />
+                {choice('Units', profile.unit, UNITS, (unit) => updateProfile({ unit }))}
+                {choice('Rest between sets', profile.restSeconds ?? DEFAULT_REST, REST_OPTIONS, (restSeconds) => updateProfile({ restSeconds }))}
+                <Opens title="App colour" now={theme.label} dot={theme.accent} {...opener('App colour')}>
+                  <Swatches value={profile.theme} onChange={(name) => updateProfile({ theme: name })} />
+                </Opens>
+                <Opens title="Body in demos" now={BODIES.find((b) => b.value === profile.body)!.label} {...opener('Body in demos')}>
+                  <View accessibilityRole="radiogroup" accessibilityLabel="Body in demos" style={{ flexDirection: 'row', gap: 12 }}>
+                    {BODIES.map((b) => <Figure key={b.value} {...b} on={profile.body === b.value} onPress={() => updateProfile({ body: b.value })} />)}
+                  </View>
+                </Opens>
+                <Row style={styles.line}>
+                  <T v="strong" style={{ flex: 1 }}>Daily line on Today</T>
+                  <Switchy label="Daily line on Today" value={!profile.hideQuotes} onChange={(on) => updateProfile({ hideQuotes: !on })} />
+                </Row>
               </Lines>
             </Group>
-          )}
-          <Group title="Manage data">
-            <Lines>
-              {supabase && <LinkRow title="Backup" value={user && backup ? 'On' : 'Off'} onPress={() => router.push('/account')} />}
-              <Opens title="Export data" {...opener('Export data')}>
-                <ExportData />
-              </Opens>
-              <LinkRow title="Erase data on this device" onPress={() => router.push('/account')} />
-            </Lines>
-          </Group>
-          {healthAvailable() && (
-            <Group title="Connected">
-              <HealthMore text="We can now save how hard a workout felt and show the distance of a run on your watch, as well as heart rate, calories, body measures and sleep." />
+            <Group title="Exercises">
               <Lines>
-                <Health />
+                <LinkRow title="All exercises" value={`${EXERCISES.length + own}`} onPress={() => router.navigate('/exercises')} />
+                <LinkRow title="Make your own exercise" onPress={() => router.push('/custom-exercise')} />
               </Lines>
             </Group>
-          )}
-          {supabase && <Feedback />}
-          <Group title="About">
-            <Lines>
-              <LinkRow title="Contact support" detail={noMail ? `No email app is set up. Write to ${SUPPORT_EMAIL}.` : SUPPORT_EMAIL} onPress={() => void emailSupport().then((opened) => setNoMail(!opened))} />
-              <LinkRow title="Privacy and terms" onPress={() => router.push('/legal')} />
-              <Row style={styles.line}>
-                <T v="strong">Version</T>
-                <T v="small" tone="muted">{Constants.expoConfig?.version}</T>
-              </Row>
-            </Lines>
-          </Group>
-        </>
-      </Columns>
-    </Screen>
+          </>
+          <>
+            <Group title={TRAINER_NAME} note={`${TRAINER_NAME} uses these to suggest exercises and weights, and to plan a new week.`}>
+              <Lines>
+                {choice('Goal', profile.goal, GOALS, (goal) => updateProfile({ goal }))}
+                {choice('Lifting experience', experienceOf(profile), EXPERIENCE, (experience) => updateProfile({ experience }))}
+                {choice('Where you train', profile.place, PLACES, (place) => updateProfile({ place }))}
+                <LinkRow title="Your equipment" onPress={() => router.push('/equipment')} />
+                <LinkRow title={`Ask ${TRAINER_NAME}`} onPress={() => router.push('/trainer')} />
+              </Lines>
+            </Group>
+            <Group title="Routines">
+              <Lines>
+                <LinkRow title="My routines" value={`${routines}`} onPress={() => router.navigate('/routines')} />
+                <LinkRow title="Plan a new week" onPress={() => router.push('/plan')} />
+                <LinkRow title="Add a shared routine" onPress={() => router.push('/shared')} />
+              </Lines>
+            </Group>
+            {alerts !== null && (
+              <Group title="Notifications" note="Tells you when rest is over, even with your phone locked.">
+                <Lines>
+                  <LinkRow title="Rest timer alerts" value={alerts ? 'On' : 'Off'} onPress={() => void changeRestAlerts()} />
+                </Lines>
+              </Group>
+            )}
+            <Group title="Manage data">
+              <Lines>
+                {supabase && <LinkRow title="Backup" value={user && backup ? 'On' : 'Off'} onPress={() => router.push('/account')} />}
+                <Opens title="Export data" {...opener('Export data')}>
+                  <ExportData />
+                </Opens>
+                <LinkRow title="Erase data on this device" onPress={() => router.push('/account')} />
+              </Lines>
+            </Group>
+            {healthAvailable() && (
+              <Group title="Connected">
+                <HealthMore text="We can now save how hard a workout felt and show the distance of a run on your watch, as well as heart rate, calories, body measures and sleep." />
+                <Lines>
+                  <Health />
+                </Lines>
+              </Group>
+            )}
+            {supabase && <Feedback />}
+            <Group title="About">
+              <Lines>
+                <LinkRow title="Contact support" detail={noMail ? `No email app is set up. Write to ${SUPPORT_EMAIL}.` : SUPPORT_EMAIL} onPress={() => void emailSupport().then((opened) => setNoMail(!opened))} />
+                <LinkRow title="Privacy and terms" onPress={() => router.push('/legal')} />
+                <Row style={styles.line}>
+                  <T v="strong">Version</T>
+                  <T v="small" tone="muted">{Constants.expoConfig?.version}</T>
+                </Row>
+              </Lines>
+            </Group>
+          </>
+        </Columns>
+      </Screen>
+    </TextStep>
+  );
+}
+
+/** The guided tours. There is no watch app yet, so its box says so and can't be tapped. */
+function Tours() {
+  const t = useTheme();
+  return (
+    <Group title="Guided tours">
+      <View style={styles.tours}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/tour')} style={({ pressed }) => [styles.tour, { backgroundColor: t.tint, borderColor: t.outline, opacity: pressed ? 0.7 : 1 }]}>
+          <Icon name="phone" size={26} color={t.accent} />
+          <T v="strong">{TOUR_TITLE}</T>
+        </Pressable>
+        <View accessible accessibilityRole="button" accessibilityState={{ disabled: true }} aria-disabled style={[styles.tour, { borderColor: t.line }]}>
+          <Icon name="watch" size={26} color={t.muted} />
+          <T v="strong" tone="muted">How to use the Apple Watch app</T>
+          <T v="small" tone="muted">Coming later</T>
+        </View>
+      </View>
+    </Group>
   );
 }
 
@@ -147,9 +168,9 @@ export default function ProfileTab() {
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <View style={styles.group}>
-      <T v="heading" header style={styles.inset}>{title}</T>
+      <T v="heading" header>{title}</T>
       {children}
-      {note && <T v="small" tone="muted" style={styles.inset}>{note}</T>}
+      {note && <T v="small" tone="muted">{note}</T>}
     </View>
   );
 }
@@ -175,9 +196,9 @@ function Feedback() {
   return (
     <Group title="Feedback">
       <Lines>
-        <LinkRow icon="chat" title="Send feedback" detail="Ask for an exercise or equipment, or tell us about the app" onPress={() => router.push('/feedback')} />
-        <LinkRow icon="list" title="What you’ve sent" value={sent ? `${sent}` : undefined} onPress={() => router.push('/feedback/sent')} />
-        {owner && <LinkRow icon="user" title="Everyone’s feedback" onPress={() => router.push('/feedback/all')} />}
+        <LinkRow title="Send feedback" detail="Ask for an exercise or equipment, or tell us about the app" onPress={() => router.push('/feedback')} />
+        <LinkRow title="What you’ve sent" value={sent ? `${sent}` : undefined} onPress={() => router.push('/feedback/sent')} />
+        {owner && <LinkRow title="Everyone’s feedback" onPress={() => router.push('/feedback/all')} />}
       </Lines>
     </Group>
   );
@@ -211,8 +232,10 @@ function Choice<V extends string | number>({ title, value, options, onChange, ..
 
 function ExportData() {
   const [status, setStatus] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const save = async (kind: 'csv' | 'json') => {
     setStatus(null);
+    setSaving(true);
     const s = useStore.getState();
     const name = `squareUpGym-${kind === 'csv' ? 'workouts' : 'everything'}-${dateKey(Date.now())}.${kind}`;
     try {
@@ -220,56 +243,18 @@ function ExportData() {
       else await shareFile(name, everythingJson(s), 'application/json');
     } catch {
       setStatus('Couldn’t make the file. Try again.');
+    } finally {
+      setSaving(false);
     }
   };
   const any = useStore((s) => finished(s.workouts).length > 0);
   return (
     <View style={{ gap: 10 }}>
       <T v="small">The spreadsheet has every set you’ve logged. The full copy also has your routines, own exercises, measures and settings. Readings from Apple Health are left out.</T>
-      <Button kind="quiet" icon="share" label="Workouts as a spreadsheet" disabled={!any} onPress={() => void save('csv')} />
-      <Button kind="quiet" icon="share" label="Full copy" onPress={() => void save('json')} />
+      <Button kind="quiet" icon="share" label="Workouts as a spreadsheet" disabled={!any || saving} onPress={() => void save('csv')} />
+      <Button kind="quiet" icon="share" label="Full copy" disabled={saving} onPress={() => void save('json')} />
       {status && <T v="small" tone="soft">{status}</T>}
     </View>
-  );
-}
-
-function You() {
-  const t = useTheme();
-  const profile = useStore((s) => s.profile)!;
-  const workouts = useStore((s) => s.workouts);
-  const synced = useStore((s) => s.lastSyncedAt);
-  const user = useUser();
-  const backup = useStore((s) => s.backup);
-  const { two, wide } = useLayout();
-  const week = goalProgress(workouts, profile)[0];
-  const days = daysTrainedInYear(workouts);
-  const streak = weekStreak(workouts);
-  const numbers = [[days, days === 1 ? 'day this year' : 'days this year'], [streak, 'week streak']] as const;
-  const when = new Date(synced).toDateString() === new Date().toDateString() ? 'today' : shortDate(synced);
-  return (
-    <Card>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/account')} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, opacity: pressed ? 0.7 : 1 })}>
-        {/* No room for it in two narrow columns, as on an open foldable. */}
-        {(!two || wide) && (
-          <DashRing size={84} fraction={week.done / week.target} dashes={16} stroke={5} round color={t.accent} track={t.raised}>
-            <Icon name="user" size={34} color={t.text} />
-          </DashRing>
-        )}
-        <View style={{ flex: 1, gap: 2 }}>
-          <T v="heading">{user && backup ? 'You’re backed up' : 'On this device only'}</T>
-          <T v="small">{user ? (!backup ? 'You’re signed in, but backup is off.' : synced ? `Last backup ${when}.` : 'Backup is on.') : supabase ? 'Sign in to back up your workouts.' : 'Everything is saved here.'}</T>
-        </View>
-        <Icon name="chevron" size={18} color={t.muted} />
-      </Pressable>
-      <View style={[styles.numbers, { borderColor: t.line }]}>
-        {numbers.map(([n, label], i) => (
-          <View key={i} accessible accessibilityLabel={i === 1 ? `${plural(n, 'week')} in a row` : `${n} ${label}`} style={{ flex: 1, alignItems: 'center' }}>
-            <T v="number" style={{ fontWeight: '600', fontSize: 26, lineHeight: 31, color: t.data[i] }}>{n}</T>
-            <T v="small" style={{ fontSize: 12, lineHeight: 16, textAlign: 'center' }}>{label}</T>
-          </View>
-        ))}
-      </View>
-    </Card>
   );
 }
 
@@ -303,7 +288,7 @@ function Account() {
         <Action title="Log out" onPress={() => setAsking('out')} />
         {user && <Action title="Delete account" danger onPress={() => setAsking('delete')} />}
       </Lines>
-      {status && <T v="small" tone="soft" style={styles.inset}>{status}</T>}
+      {status && <T v="small" tone="soft">{status}</T>}
       <Confirm
         open={asking === 'out'}
         onClose={() => setAsking(null)}
@@ -335,7 +320,7 @@ function Figure({ value, label, on, onPress }: { value: Body; label: string; on:
         <Image source={BODY_LAYERS[value].base} contentFit="fill" style={styles.photo} accessible={false} />
       </View>
       <View style={[styles.name, { backgroundColor: on ? t.accent : t.card }]}>
-        <T v="strong" tone={on ? 'onAccent' : 'text'} style={{ fontSize: 14 }}>{label}</T>
+        <T v="strong" tone={on ? 'onAccent' : 'text'} style={{ fontSize: 15 }}>{label}</T>
       </View>
     </Pressable>
   );
@@ -366,10 +351,10 @@ function Health() {
 
 const styles = StyleSheet.create({
   group: { gap: 10, marginBottom: 12 },
-  inset: { paddingHorizontal: 6 },
+  tours: { flexDirection: 'row', gap: 12 },
+  tour: { flex: 1, minHeight: 124, borderRadius: 24, borderWidth: 1, padding: 16, gap: 8 },
   dot: { width: 14, height: 14, borderRadius: 7 },
   line: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  numbers: { flexDirection: 'row', borderTopWidth: 1, paddingTop: 14, marginTop: 4 },
   figure: { flex: 1, height: 152, borderRadius: 20, borderWidth: 2, overflow: 'hidden', backgroundColor: '#000' },
   front: { alignSelf: 'center', marginTop: 8, width: 112, height: 144, overflow: 'hidden' },
   photo: { width: 225, height: 240 },

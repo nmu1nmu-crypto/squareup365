@@ -11,6 +11,7 @@ import { useSaveAhead } from '@/lib/offline-media';
 import { useRestAlert } from '@/lib/rest-alert';
 import { useAutoSync } from '@/lib/sync';
 import { useTheme } from '@/lib/theme';
+import { TOUR_TITLE } from '@/lib/tour';
 import { TRAINER_NAME } from '@/lib/trainer';
 
 void SplashScreen.preventAutoHideAsync();
@@ -69,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="feedback/sent" options={{ title: 'What you’ve sent' }} />
           <Stack.Screen name="feedback/all" options={{ title: 'Everyone’s feedback' }} />
           <Stack.Screen name="feedback/request" options={{ title: '' }} />
+          <Stack.Screen name="tour" options={{ title: TOUR_TITLE }} />
           <Stack.Screen name="premium" options={{ title: 'Premium', presentation: 'modal' }} />
           <Stack.Screen name="add-exercise" options={{ title: 'Add exercise', presentation: 'modal' }} />
         </Stack.Protected>
