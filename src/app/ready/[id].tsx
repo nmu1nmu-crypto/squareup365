@@ -1,26 +1,28 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Poster } from '@/components/demo';
+import { ReadyItems } from '@/components/ready-items';
+import { ReadyWeekPage } from '@/components/ready-week';
 import { CardText, HeroFact, LevelPill, RoutineHero } from '@/components/routine-hero';
-import { Button, Card, Columns, LinkRow, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Columns, Row, Screen, T } from '@/components/ui';
 import { RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
-import { kitLabel } from '@/data/equipment';
 import { getExercise } from '@/data/exercises';
+import { READY_WEEKS } from '@/data/ready-weeks';
 import { LEVEL_FOR, READY_ROUTINES } from '@/data/routines';
 import { CARD_COLORS } from '@/lib/card-colors';
-import { dose } from '@/lib/format';
 import { goalOf } from '@/lib/options';
-import { copyOf, readyColor, tipsFor } from '@/lib/routine';
+import { copyOf, kitFor, readyColor, tipsFor } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { estimateMinutes, listed } from '@/lib/training';
 
-/** Exercises where a sturdy chair does the job of a bench. */
-const CHAIR_WILL_DO = ['one-arm-row', 'shoulder-press', 'bench-dip', 'split-squat', 'step-up'];
-
-export default function ReadyRoutineScreen() {
+export default function ReadyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const week = READY_WEEKS.find((w) => w.id === id);
+  return week ? <ReadyWeekPage week={week} /> : <ReadyRoutinePage id={id} />;
+}
+
+function ReadyRoutinePage({ id }: { id: string }) {
   const profile = useStore((s) => s.profile)!;
   const active = useStore((s) => s.active);
   const { start, createRoutine } = useStore.getState();
@@ -30,11 +32,8 @@ export default function ReadyRoutineScreen() {
   if (!r) return <Redirect href="/ready" />;
 
   const goal = goalOf(r.goal);
-  const exercises = r.items.map((i) => ({ ...i, ex: getExercise(i.exerciseId)! }));
-  const chair = exercises.every((e) => CHAIR_WILL_DO.includes(e.exerciseId) || !e.ex.needs.some((group) => group[0] === 'bench'));
-  // One item from each group is enough, so list the plainest one.
-  const kit = [...new Set(exercises.flatMap((e) => e.ex.needs.map((group) => group[0])))].map((k) => (k === 'bench' && chair ? 'Bench or sturdy chair' : kitLabel(k)));
-  const missing = exercises.filter((e) => !fits(e.ex, profile));
+  const kit = kitFor(r.items);
+  const missing = r.items.map((i) => getExercise(i.exerciseId)!).filter((ex) => !fits(ex, profile));
 
   return (
     <Screen
@@ -63,15 +62,8 @@ export default function ReadyRoutineScreen() {
       <Columns>
         <Card style={{ gap: 6 }}>
           <T v="heading" header>Exercises</T>
-          {exercises.map((e) => (
-            <View key={e.exerciseId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={styles.thumb}><Poster exercise={e.ex} compact /></View>
-              <View style={{ flex: 1 }}>
-                <LinkRow title={e.ex.name} detail={`${dose(e.ex, e.sets, e.reps)}${e.ex.perSide ? ' a side' : ''}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })} />
-              </View>
-            </View>
-          ))}
-          {missing.length > 0 && <T v="small" tone="soft">Your equipment here doesn’t cover {missing.map((m) => m.ex.name.toLowerCase()).join(', ')}. Add this to yours to swap {missing.length === 1 ? 'it' : 'them'}.</T>}
+          <ReadyItems items={r.items} />
+          {missing.length > 0 && <T v="small" tone="soft">Your equipment here doesn’t cover {missing.map((m) => m.name.toLowerCase()).join(', ')}. Add this to yours to swap {missing.length === 1 ? 'it' : 'them'}.</T>}
         </Card>
         <Card>
           <T v="heading" header>How to do it</T>
@@ -86,5 +78,4 @@ export default function ReadyRoutineScreen() {
 
 const styles = StyleSheet.create({
   level: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  thumb: { width: 84, height: 56, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' },
 });

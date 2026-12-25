@@ -65,6 +65,22 @@ Added 24 December 2026. Working targets for one whole-body session. Trainer bodi
 | Lose weight | 4 to 6 lifts, then cardio | 2 to 4 | 10 to 15 | 45 to 90 seconds |
 | Muscle definition | 8 to 10 | 2 to 4 | 10 to 20 | 45 to 75 seconds |
 
+Days a week for all training together: 2 to 3 for Beginner, 3 to 4 for Intermediate and 4 or more for Advanced ([8]*, [NSCA](https://www.nsca.com/education/articles/kinetic-select/determination-of-resistance-training-frequency/)). Weekly sets for a muscle: about 10 for growth [2]. Intermediate and Advanced definition routines gave chest and quads only 6 to 8 sets when done twice a week, so they are now done three times. So are three of the Lose weight ones.
+
+## Four-day weeks
+
+Added 25 December 2026. `src/data/ready-weeks.ts` holds cards with 2 or 4 different workouts, and `tests/ready-weeks.test.ts` checks them.
+
+| Rule | Based on | How sure |
+| --- | --- | --- |
+| Intermediate and Advanced only | New people do well on 2 or 3 days, the others on 3 to 4 or more [8]*, NSCA | Good |
+| Upper and lower body take turns, Monday, Tuesday, Thursday and Friday | The NSCA's own example of a four-day split | Good |
+| Splitting is for time and variety, not better results | With the same weekly sets, splits and full body did equally well in [14 studies](https://pubmed.ncbi.nlm.nih.gov/38595233/) | Good |
+| At least 10 sets a week for chest, back, quads and glutes, and within the 18 and 22 limits above. A set counts half for muscles that only help | [2], [3] | Good for 10, our reading for the limits |
+| No more than 11 counted sets for a muscle in one session | Growth levels off around there in [one analysis](https://www.eurekalert.org/news-releases/1086804) | Fair |
+| 5 to 6 exercises for strength, 6 to 7 for muscle and weight loss, 8 for definition | The table above | Our judgement |
+| Lose weight days end with 15 to 20 minutes of cardio | 150 minutes a week is the aim, so walks fill the rest | Fair |
+
 ## Known gaps
 
 - With no equipment, the back and biceps each have one direct exercise: the lying Y raise and the towel curl. Both are light, so pulling needs at least a band, a bar or a dumbbell to progress for long.

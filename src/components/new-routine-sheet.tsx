@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
+import { READY_WEEKS } from '@/data/ready-weeks';
 import { READY_ROUTINES } from '@/data/routines';
 import { useStore } from '@/lib/store';
 import { TRAINER_NAME } from '@/lib/trainer';
@@ -13,7 +14,7 @@ export function NewRoutineSheet({ open, onClose }: { open: boolean; onClose: () 
     router.push(href());
   };
   const ways: { icon: IconName; title: string; detail: string; onPress: () => void }[] = [
-    { icon: 'explore', title: 'Explore', detail: `${READY_ROUTINES.length} ready-made routines, by level.`, onPress: go(() => '/ready') },
+    { icon: 'explore', title: 'Explore', detail: `${READY_ROUTINES.length + READY_WEEKS.length} ready-made routines, by level.`, onPress: go(() => '/ready') },
     { icon: 'edit', title: 'Start from scratch', detail: 'Pick every exercise, set and rep yourself.', onPress: go(() => ({ pathname: '/routine/[id]', params: { id: useStore.getState().createRoutine() } })) },
     { icon: 'spark', title: 'Pick for me', detail: `${TRAINER_NAME} makes a full-body workout from your goal and equipment.`, onPress: go(() => ({ pathname: '/trainer', params: { way: 'pick' } })) },
     { icon: 'figure', title: 'Choose muscles', detail: 'Tap what to train, then set your time and energy.', onPress: go(() => ({ pathname: '/trainer', params: { way: 'muscles' } })) },

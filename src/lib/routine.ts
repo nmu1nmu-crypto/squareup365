@@ -1,5 +1,7 @@
 import type { IconName } from '@/components/icon';
+import { kitLabel } from '@/data/equipment';
 import { getExercise } from '@/data/exercises';
+import { READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
 import { CATEGORIES, LEVELS, READY_ROUTINES, type ReadyRoutine } from '@/data/routines';
 import { CARD_COLORS } from './card-colors';
 import { plural } from './format';
@@ -53,11 +55,41 @@ export function readyColor(r: ReadyRoutine): number {
   return LEVELS.indexOf(r.level) * 2 + (pair.indexOf(r) % 2);
 }
 
+/** The id kept with a copy of one of a week's workouts. */
+export const weekCopyId = (w: ReadyWeek, workout: number): string => `${w.id}:${workout}`;
+
+/** The four-day week a copy came from, if it came from one. */
+export const weekOfCopy = (readyId: string | undefined): ReadyWeek | undefined => READY_WEEKS.find((w) => readyId?.startsWith(`${w.id}:`));
+
+/** The things to save when a four-day week is copied: one routine for each of its workouts. */
+export const copiesOf = (w: ReadyWeek) => w.workouts.map((x, i) => ({ title: `${w.title}: ${x.title}`, items: x.items, restSeconds: w.restSeconds, from: 'ready' as const, readyId: weekCopyId(w, i) }));
+
+/** Which workout falls on which of the chosen days: they take turns. */
+export const turnsOf = (w: ReadyWeek, days: number[]): { day: number; workout: number }[] => days.map((day, i) => ({ day, workout: i % w.workouts.length }));
+
+/** Weeks come after the single routines of their level, and carry on taking turns with its two colours. */
+export function weekColor(w: ReadyWeek): number {
+  const same = (x: Pick<ReadyWeek, 'category' | 'level'>) => x.category === w.category && x.level === w.level;
+  return LEVELS.indexOf(w.level) * 2 + ((READY_ROUTINES.filter(same).length + READY_WEEKS.filter(same).indexOf(w)) % 2);
+}
+
 /** The colour someone picked, or the one it had on Explore, or one that stays the same for that routine. */
 export function colorOf(r: Pick<Routine, 'id' | 'color' | 'readyId'>): number {
   if (r.color !== undefined && CARD_COLORS[r.color]) return r.color;
   const ready = READY_ROUTINES.find((x) => x.id === r.readyId);
-  return ready ? readyColor(ready) : [...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % CARD_COLORS.length;
+  const week = weekOfCopy(r.readyId);
+  return ready ? readyColor(ready) : week ? weekColor(week) : [...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % CARD_COLORS.length;
+}
+
+/** Exercises where a sturdy chair does the job of a bench. */
+const CHAIR_WILL_DO = ['one-arm-row', 'shoulder-press', 'bench-dip', 'split-squat', 'step-up'];
+
+/** What these exercises need, in words. */
+export function kitFor(items: PlanItem[]): string[] {
+  const list = items.map((i) => getExercise(i.exerciseId)!);
+  const chair = list.every((e) => CHAIR_WILL_DO.includes(e.id) || !e.needs.some((group) => group[0] === 'bench'));
+  // One item from each group is enough, so list the plainest one.
+  return [...new Set(list.flatMap((e) => e.needs.map((group) => group[0])))].map((k) => (k === 'bench' && chair ? 'Bench or sturdy chair' : kitLabel(k)));
 }
 
 /** True when it can be done with nothing at all. */
@@ -76,12 +108,12 @@ const GOAL_TIP: Record<Goal, string> = {
 export const restWords = (s: number): string => (s < 120 || s % 30 ? `${s} seconds` : `${Math.floor(s / 60)}${s % 60 ? ' and a half' : ''} minutes`);
 
 /** How to do a ready-made routine well and safely. The reasons are in docs/training-evidence.md. */
-export function tipsFor(r: ReadyRoutine): string[] {
+export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'items' | 'level'>, week = false): string[] {
   const category = CATEGORIES.find((c) => c.id === r.category)!;
   return [
     `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
     GOAL_TIP[r.goal],
-    'Leave at least a day between sessions.',
+    week ? 'Upper and lower days take turns, so each part gets at least a day off. Keep them in this order.' : 'Leave at least a day between sessions.',
     ...(r.items.some((i) => JUMPS.includes(i.exerciseId)) ? ['This one has jumps. Land softly, and stop when your landings get heavy.'] : []),
     ...('pair' in category ? [category.pair] : []),
     ...(r.level === 'Beginner' ? [] : ['If you’re new to exercise or have a health condition, start with Beginner and check with your GP.']),

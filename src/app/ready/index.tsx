@@ -6,12 +6,13 @@ import { Icon } from '@/components/icon';
 import { CardText, LevelPill } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { Button, Card, Screen, T } from '@/components/ui';
+import { DAYS_A_WEEK, READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
 import { CATEGORIES, LEVELS, READY_ROUTINES, type Level, type ReadyRoutine } from '@/data/routines';
 import { CARD_COLORS } from '@/lib/card-colors';
 import { useLayout } from '@/lib/hooks';
 import { plural } from '@/lib/format';
 import { GOALS, goalOf } from '@/lib/options';
-import { needsNothing, readyColor } from '@/lib/routine';
+import { needsNothing, readyColor, weekColor, weekOfCopy } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
@@ -36,8 +37,10 @@ export default function Explore() {
     setBare(false);
     setGoal(null);
   };
-  const shown = READY_ROUTINES.filter((r) => (!level || r.level === level) && (!bare || needsNothing(r)) && (!goal || r.goal === goal));
-  const mine = new Set(routines.filter(listed).map((r) => r.readyId));
+  const fits = (r: { level: Level; goal: Goal }) => (!level || r.level === level) && (!goal || r.goal === goal);
+  const shown = READY_ROUTINES.filter((r) => fits(r) && (!bare || needsNothing(r)));
+  const weeks = READY_WEEKS.filter((w) => fits(w) && (!bare || w.workouts.every(needsNothing)));
+  const mine = new Set(routines.filter(listed).map((r) => weekOfCopy(r.readyId)?.id ?? r.readyId));
   return (
     <Screen>
       <FilterBar
@@ -52,7 +55,7 @@ export default function Explore() {
       {goal && shown.length > 0 && (
         <View style={styles.count}>
           <View style={{ flex: 1, gap: 2 }}>
-            <T v="strong">{plural(shown.length, 'routine')}</T>
+            <T v="strong">{plural(shown.length + weeks.length, 'routine')}</T>
             <T v="small">{goalOf(goal).detail}</T>
           </View>
           <Button kind="quiet" label="Clear" onPress={() => setGoal(null)} style={{ minHeight: 44, paddingHorizontal: 16 }} />
@@ -79,7 +82,8 @@ export default function Explore() {
         <Icon name="spark" size={32} color={t.onAccent} />
       </Pressable>}
       {CATEGORIES.map((c) => {
-        const cards = shown.filter((r) => r.category === c.id);
+        // Each level's four-day weeks follow its single routines.
+        const cards = LEVELS.flatMap((l) => [...shown, ...weeks].filter((r) => r.category === c.id && r.level === l));
         return (
           cards.length > 0 && (
             <View key={c.id} style={{ marginTop: 10, gap: 12 }}>
@@ -88,7 +92,7 @@ export default function Explore() {
                 <T v="small" tone="muted">{c.note}</T>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -edge, flexGrow: 0 }} contentContainerStyle={{ gap: 12, paddingHorizontal: edge }}>
-                {cards.map((r) => <ReadyCard key={r.id} routine={r} mine={mine.has(r.id)} />)}
+                {cards.map((r) => <ReadyCard key={r.id} card={r} mine={mine.has(r.id)} />)}
               </ScrollView>
             </View>
           )
@@ -104,19 +108,21 @@ export default function Explore() {
   );
 }
 
-function ReadyCard({ routine: r, mine }: { routine: ReadyRoutine; mine: boolean }) {
-  const minutes = estimateMinutes(r.items, r.restSeconds);
+function ReadyCard({ card: r, mine }: { card: ReadyRoutine | ReadyWeek; mine: boolean }) {
+  const week = 'workouts' in r ? r : null;
+  const minutes = Math.max(...('workouts' in r ? r.workouts : [r]).map((x) => estimateMinutes(x.items, r.restSeconds)));
+  const often = week ? `${DAYS_A_WEEK} days a week` : `${(r as ReadyRoutine).timesPerWeek} times a week`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${r.title}, ${r.level}, ${goalOf(r.goal).label}, ${minutes} minutes, ${r.timesPerWeek} times a week${mine ? ', in your routines' : ''}`}
+      accessibilityLabel={`${r.title}, ${r.level}, ${goalOf(r.goal).label}, ${minutes} minutes, ${often}${week ? `, ${week.workouts.length} different workouts` : ''}${mine ? ', in your routines' : ''}`}
       onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })}
-      style={({ pressed }) => [styles.card, { backgroundColor: CARD_COLORS[readyColor(r)].fill, opacity: pressed ? 0.8 : 1 }]}>
+      style={({ pressed }) => [styles.card, { backgroundColor: CARD_COLORS['workouts' in r ? weekColor(r) : readyColor(r)].fill, opacity: pressed ? 0.8 : 1 }]}>
       <LevelPill label={r.level} icon={mine ? 'check' : undefined} />
       <CardText size={19} strong>{r.title}</CardText>
       <View style={{ flex: 1 }} />
       <CardText size={13} strong>{goalOf(r.goal).label}</CardText>
-      <CardText size={13}>{`${minutes} min\n${r.timesPerWeek} times a week`}</CardText>
+      <CardText size={13}>{`${week ? `${week.workouts.length} workouts\nUp to ` : ''}${minutes} min\n${often}`}</CardText>
     </Pressable>
   );
 }

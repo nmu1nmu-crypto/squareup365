@@ -129,6 +129,11 @@ export function setRoutineDays(p: Profile, routineId: string, days: number[], no
   return withWeek(p, { days: weekOf(p).days.map((id, i) => (days.includes(i) ? routineId : id === routineId ? null : id)) }, now);
 }
 
+/** Makes these the whole week, one routine on each of their days. Other routines stay in the list, but without a day. */
+export function setWeek(p: Profile, days: { day: number; routineId: string }[], now = Date.now()): Profile {
+  return withWeek(p, { days: Array.from({ length: 7 }, (_, i) => days.find((d) => d.day === i)?.routineId ?? null), once: {} }, now);
+}
+
 /** Takes a routine out of the week, for when it is deleted or archived. */
 export function dropRoutine(p: Profile, routineId: string, now = Date.now()): Profile {
   const w = weekOf(p);

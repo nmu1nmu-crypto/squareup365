@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getExercise, setCustomExercises } from '@/data/exercises';
+import type { ReadyWeek } from '@/data/ready-weeks';
 import type { HealthMeasure } from './health';
 import { toExercise } from './library';
 import { splice } from './list';
@@ -10,9 +11,9 @@ import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
 import { makeSets, newId, startSets, startWorkout, suggest, targetReps, type Session } from './training';
-import { sessionOf } from './routine';
+import { copiesOf, sessionOf, turnsOf } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
-import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, restore, setRoutineDays, settle, thisWeek, untouched } from './week';
+import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, restore, setRoutineDays, settle, setWeek, thisWeek, untouched } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
 export type TimerStyle = 'ring' | 'digits' | 'squares';
@@ -110,6 +111,8 @@ type Actions = {
   deleteWorkout(id: string): void;
   /** Saves a new routine and returns its id. */
   createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'from' | 'readyId'>>): string;
+  /** Saves each workout of a four-day week as a routine. With `days`, they become the person's week. */
+  addWeek(w: ReadyWeek, days: number[] | null): void;
   updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'color'>>): void;
   deleteRoutine(id: string): void;
   /** Hides a routine from the lists and the week until it is restored. */
@@ -295,6 +298,13 @@ export const useStore = create<State & Actions>()(
           set((s) => ({ routines: [routine, ...s.routines] }));
           return routine.id;
         },
+        addWeek: (w, days) =>
+          set((s) => {
+            const now = Date.now();
+            const made = copiesOf(w).map((c): Routine => ({ id: newId(), ...c, updatedAt: now }));
+            const profile = days && s.profile ? setWeek(s.profile, turnsOf(w, days).map((d) => ({ day: d.day, routineId: made[d.workout].id })), now) : s.profile;
+            return { routines: [...made, ...s.routines], profile };
+          }),
         updateRoutine: (id, change) => set((s) => ({ routines: patch<Routine>(s.routines, id, change) })),
         deleteRoutine: (id) => set((s) => ({ routines: patch(s.routines, id, { deletedAt: Date.now() }), profile: s.profile && dropRoutine(s.profile, id) })),
         archiveRoutine: (id) => set((s) => (s.profile ? archive({ profile: s.profile, routines: s.routines }, id) : s)),
