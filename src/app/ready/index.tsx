@@ -6,8 +6,9 @@ import { Icon } from '@/components/icon';
 import { LevelBars, STAGE } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { Button, Card, RoundButton, Row, Screen, Switchy, T } from '@/components/ui';
-import { DAYS_A_WEEK, READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
-import { CATEGORIES, LEVELS, READY_ROUTINES, type Category, type Level, type ReadyRoutine } from '@/data/routines';
+import { DAYS_A_WEEK } from '@/data/ready-weeks';
+import { CATEGORIES, LEVELS, type Category, type Level } from '@/data/routines';
+import { ON_EXPLORE, type ReadyCard } from '@/lib/explore';
 import { useLayout } from '@/lib/hooks';
 import { readyLead } from '@/lib/lead';
 import { GOALS, goalOf } from '@/lib/options';
@@ -19,9 +20,6 @@ import { TRAINER_NAME } from '@/lib/trainer';
 import { estimateMinutes, listed } from '@/lib/training';
 import type { Goal } from '@/lib/types';
 
-type ReadyCard = ReadyRoutine | ReadyWeek;
-/** By category, then level. Each level's four-day weeks follow its single routines. */
-const ALL: ReadyCard[] = CATEGORIES.flatMap((c) => LEVELS.flatMap((l) => [...READY_ROUTINES, ...READY_WEEKS].filter((r) => r.category === c.id && r.level === l)));
 const KINDS: { id: Category | null; title: string }[] = [...CATEGORIES, { id: null, title: 'Everything' }];
 const bareOf = (r: ReadyCard) => ('workouts' in r ? r.workouts.every(needsNothing) : needsNothing(r));
 const GAP = 12;
@@ -45,7 +43,7 @@ export default function Explore() {
     setGoal(null);
     setBare(false);
   };
-  const fitting = ALL.filter((r) => (!level || r.level === level) && (!goal || r.goal === goal) && (!bare || bareOf(r)));
+  const fitting = ON_EXPLORE.filter((r) => (!level || r.level === level) && (!goal || r.goal === goal) && (!bare || bareOf(r)));
   const of = (id: Category | null) => fitting.filter((r) => !id || r.category === id);
   const cards = of(kind);
   const mine = new Set(routines.filter(listed).map((r) => weekOfCopy(r.readyId)?.id ?? r.readyId));
@@ -84,7 +82,15 @@ export default function Explore() {
           horizontal
           data={[...cards, null]}
           keyExtractor={(r) => r?.id ?? 'ask'}
-          renderItem={({ item: r }) => (r ? <Tint.Provider value={readyTint(r.id)}><Poster card={r} width={across} stage={stage} onStage={setStage} mine={mine.has(r.id)} /></Tint.Provider> : <Ask width={across} />)}
+          renderItem={({ item: r }) =>
+            r ? (
+              <Tint.Provider value={readyTint(r.id)}>
+                <Poster card={r} width={across} stage={stage} onStage={setStage} mine={mine.has(r.id)} />
+              </Tint.Provider>
+            ) : (
+              <Ask width={across} />
+            )
+          }
           snapToInterval={across + GAP}
           decelerationRate="fast"
           disableIntervalMomentum
@@ -137,7 +143,7 @@ export default function Explore() {
   );
 }
 
-/** The figure on black, over a block of the app's own colour with the name and the numbers. */
+/** The figure on black, over a block of the routine's own colour with the name and the numbers. */
 function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; width: number; stage: number; onStage: (height: number) => void; mine: boolean }) {
   const t = useTheme();
   const week = 'workouts' in r ? r : null;

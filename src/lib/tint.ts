@@ -1,16 +1,19 @@
-import { READY_WEEKS } from '@/data/ready-weeks';
-import { CATEGORIES, LEVELS, READY_ROUTINES } from '@/data/routines';
+import { ON_EXPLORE } from './explore';
+import { weekOfCopy } from './routine';
 import type { ThemeName } from './theme';
 import type { Routine } from './types';
 
+/** Next to each other these are easy to tell apart. */
 const ORDER: ThemeName[] = ['green', 'gold', 'blue', 'ember', 'ice', 'forest'];
 
-/** In the order Explore shows them, so that neighbours never match. */
-const READY: Record<string, ThemeName> = {};
-CATEGORIES.flatMap((c) => LEVELS.flatMap((l) => [...READY_ROUTINES, ...READY_WEEKS].filter((r) => r.category === c.id && r.level === l))).forEach((r, i) => {
-  READY[r.id] = ORDER[i % ORDER.length];
-});
+/** Dealt out in Explore's order, so that posters side by side never match until a filter leaves some out. */
+const READY = new Map(ON_EXPLORE.map((r, i) => [r.id, ORDER[i % ORDER.length]]));
 
-export const readyTint = (id: string): ThemeName => READY[id];
-/** A copy keeps its colour from Explore. */
-export const tintOf = (r: Pick<Routine, 'id' | 'readyId'>): ThemeName => (r.readyId && READY[r.readyId]) || ORDER[[...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % ORDER.length];
+/** The colour of something on Explore. */
+export const readyTint = (id: string): ThemeName | null => READY.get(id) ?? null;
+
+/** The colour of one of your routines. A copy keeps the one it had on Explore. */
+export function tintOf(r: Pick<Routine, 'id' | 'readyId'>): ThemeName {
+  const ready = r.readyId && readyTint(weekOfCopy(r.readyId)?.id ?? r.readyId);
+  return ready || ORDER[[...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % ORDER.length];
+}

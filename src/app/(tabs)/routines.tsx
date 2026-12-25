@@ -15,7 +15,7 @@ import { WEEKDAYS } from '@/lib/options';
 import { dayNames, infoOf, itemsOf, nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { THEMES, Tint, useTheme } from '@/lib/theme';
-import { tintOf } from '@/lib/tint';
+import { readyTint, tintOf } from '@/lib/tint';
 import { listed, nextRoutine } from '@/lib/training';
 import type { Routine } from '@/lib/types';
 import { daysOf, nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
@@ -93,6 +93,7 @@ function ExploreButton() {
 
 /** The workout to do next, with a button to start it. */
 function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
+  const app = useTheme();
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
@@ -105,8 +106,10 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
   const routine = day?.routine ?? nextRoutine(routines, workouts);
   if (!active && !routine) return null;
 
-  const tint = tintOf(routine ?? { id: '' });
-  const t = THEMES[tint];
+  // Started from Explore, a workout has that routine's colour. One made up on the spot has the app's.
+  const own = routines.find((r) => r.id === active?.routineId);
+  const tint = active ? (own ? tintOf(own) : readyTint(active.routineId ?? '')) : tintOf(routine!);
+  const t = tint ? THEMES[tint] : app;
   const { done, planned } = progressOf(week);
   const items = day?.items ?? routine?.items ?? [];
   // While a workout is on, the picture is of what is being done.
@@ -116,33 +119,35 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
     router.navigate('/');
   };
   return (
-    <Tint.Provider value={tint}><View style={[styles.next, { backgroundColor: t.accent }]}>
-      <View style={{ flexDirection: 'row', gap: 14 }}>
-        <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
-          <T v="strong" tone="onAccent">{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</T>
-          <T v="title" header tone="onAccent" style={styles.name}>{active ? active.title.trim() || 'Workout' : nameOf(routine!)}</T>
-          {!active && <T tone="onAccent">{infoOf(items, routine!.restSeconds)}</T>}
-        </View>
-        {lead && <View style={styles.stage}><Figure exerciseId={lead} width={128} height={138} /></View>}
-      </View>
-      {planned > 0 && (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? t.onAccent : `${t.onAccent}47` }]} />)}
+    <Tint.Provider value={tint}>
+      <View style={[styles.next, { backgroundColor: t.accent }]}>
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
+            <T v="strong" tone="onAccent">{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</T>
+            <T v="title" header tone="onAccent" style={styles.name}>{active ? active.title.trim() || 'Workout' : nameOf(routine!)}</T>
+            {!active && <T tone="onAccent">{infoOf(items, routine!.restSeconds)}</T>}
           </View>
-          <Row>
-            <T v="small" tone="onAccent">{done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</T>
-            <T v="label" tone="onAccent" style={{ fontSize: 13 }}>{done} of {planned} done</T>
-          </Row>
+          {lead && <View style={styles.stage}><Figure exerciseId={lead} width={128} height={138} /></View>}
         </View>
-      )}
-      {active ? (
-        <Button icon="play" label="Back to workout" color={t.bg} onColor={t.text} onPress={() => router.navigate('/')} style={styles.start} />
-      ) : (
-        // One workout a day is enough to offer. Another can still be started from its own page.
-        !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} color={t.bg} onColor={t.text} disabled={!items.length} onPress={begin} style={styles.start} />
-      )}
-    </View></Tint.Provider>
+        {planned > 0 && (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? t.onAccent : `${t.onAccent}47` }]} />)}
+            </View>
+            <Row>
+              <T v="small" tone="onAccent">{done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</T>
+              <T v="label" tone="onAccent" style={{ fontSize: 13 }}>{done} of {planned} done</T>
+            </Row>
+          </View>
+        )}
+        {active ? (
+          <Button icon="play" label="Back to workout" color={t.bg} onColor={t.text} onPress={() => router.navigate('/')} style={styles.start} />
+        ) : (
+          // One workout a day is enough to offer. Another can still be started from its own page.
+          !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} color={t.bg} onColor={t.text} disabled={!items.length} onPress={begin} style={styles.start} />
+        )}
+      </View>
+    </Tint.Provider>
   );
 }
 

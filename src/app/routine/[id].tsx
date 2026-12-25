@@ -18,16 +18,27 @@ import { copyAt, infoOf, nameOf, sessionOf, sourceOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
-import { useTheme } from '@/lib/theme';
+import { Tint, useTheme } from '@/lib/theme';
+import { tintOf } from '@/lib/tint';
 import { listed } from '@/lib/training';
-import type { PlanItem } from '@/lib/types';
+import type { PlanItem, Routine } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 
 /** Editor for one of your routines. Every change saves straight away. */
 export default function RoutineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const t = useTheme();
   const routine = useStore((s) => s.routines.find((r) => r.id === id && listed(r)));
+  if (!routine) return <Redirect href="/routines" />;
+  return (
+    <Tint.Provider value={tintOf(routine)}>
+      <Editor routine={routine} />
+    </Tint.Provider>
+  );
+}
+
+function Editor({ routine }: { routine: Routine }) {
+  const t = useTheme();
+  const { id, items } = routine;
   const profile = useStore((s) => s.profile)!;
   const custom = useStore((s) => s.customExercises);
   const active = useStore((s) => s.active);
@@ -37,9 +48,7 @@ export default function RoutineScreen() {
   const [changing, setChanging] = useState(false);
   const [at, setAt] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
-  if (!routine) return <Redirect href="/routines" />;
 
-  const { items } = routine;
   const save = (next: PlanItem[]) => updateRoutine(id, { items: next });
   const change = (index: number, c: Partial<PlanItem>) => save(items.map((x, i) => (i === index ? { ...x, ...c } : x)));
   const move = (from: number, to: number) => save(splice(splice(items, from, 1), to, 0, items[from]));
