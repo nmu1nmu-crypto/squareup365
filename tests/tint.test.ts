@@ -14,6 +14,10 @@ test('everything on Explore has a colour, never the same as the one beside it', 
   expect(readyTint('gone')).toBeNull();
 });
 
+test('the blue run is blue and the red run is red', () => {
+  expect([readyTint('legs-ski-blue'), readyTint('legs-ski-red')]).toEqual(['blue', 'ember']);
+});
+
 test('a copy keeps its colour from Explore, also for each workout of a week', () => {
   expect(tintOf({ id: 'x', readyId: 'dumbbell-full' })).toBe(readyTint('dumbbell-full'));
   for (const w of READY_WEEKS) for (const c of copiesOf(w)) expect(tintOf({ id: 'x', readyId: c.readyId })).toBe(readyTint(w.id));
