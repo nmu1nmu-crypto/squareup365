@@ -14,13 +14,13 @@ import { LinkRow, T } from './ui';
 /** What something on Explore is, under its figure. */
 export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWeek; facts: [string | number, string][]; kit: string[] }) {
   const t = useTheme();
-  const goal = goalOf(card.goal);
+  const goal = card.goal && goalOf(card.goal).label;
   return (
     <>
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <LevelBars level={card.level} color={t.ink} off={t.raised} />
-          <T v="strong" tone="accent" style={{ flex: 1 }}>{card.level}, {goal.label === 'HIIT' ? goal.label : goal.label.toLowerCase()}</T>
+          <T v="strong" tone="accent" style={{ flex: 1 }}>{card.level}{goal ? `, ${goal === 'HIIT' ? goal : goal.toLowerCase()}` : ''}</T>
         </View>
         <T v="title" header style={{ fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.8 }}>{card.title}</T>
         <T style={{ fontSize: 16, lineHeight: 23 }}>{card.note}</T>

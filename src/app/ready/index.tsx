@@ -155,14 +155,14 @@ function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; wid
   const week = 'workouts' in r ? r : null;
   const minutes = Math.max(...('workouts' in r ? r.workouts : [r]).map((x) => estimateMinutes(x.items, r.restSeconds)));
   const days = 'workouts' in r ? DAYS_A_WEEK : r.timesPerWeek;
-  const goal = goalOf(r.goal).label;
+  const goal = r.goal && goalOf(r.goal).label;
   const facts: [number, string][] = [[minutes, week ? 'minutes or less' : 'minutes'], [days, 'days a week'], ...(week ? [[week.workouts.length, 'workouts'] as [number, string]] : [])];
   // Every poster is the same height, so the first one to be measured speaks for all of them.
   const height = Math.min(stage || width * 0.8, width * 0.95);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${r.title}, ${r.level}, ${goal}, ${facts.map((f) => f.join(' ')).join(', ')}${mine ? ', in your routines' : ''}`}
+      accessibilityLabel={`${r.title}, ${r.level}, ${goal ? `${goal}, ` : ''}${facts.map((f) => f.join(' ')).join(', ')}${mine ? ', in your routines' : ''}`}
       onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })}
       style={({ pressed }) => [styles.poster, { width, backgroundColor: t.accent, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
       <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h !== stage) onStage(h); }} style={styles.stage}>
@@ -177,7 +177,7 @@ function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; wid
       <View style={styles.words}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <LevelBars level={r.level} color={t.onAccent} off={`${t.onAccent}47`} />
-          <T v="strong" tone="onAccent">{r.level}, {r.goal === 'hiit' ? goal : goal.toLowerCase()}</T>
+          <T v="strong" tone="onAccent">{r.level}{goal ? `, ${r.goal === 'hiit' ? goal : goal.toLowerCase()}` : ''}</T>
         </View>
         {/* Room for two lines, so the numbers line up from poster to poster. */}
         <View style={{ minHeight: 88 }}><T tone="onAccent" numberOfLines={3} style={[styles.name, r.title.length > 18 && { fontSize: 32, lineHeight: 38 }]}>{r.title}</T></View>

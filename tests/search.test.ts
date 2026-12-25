@@ -42,6 +42,9 @@ describe('exercise search', () => {
     ['smith bench', 'Smith machine bench press'],
     ['lunges without weights', 'Bodyweight lunge'],
     ['reverse hyperextension', 'Reverse hyper'],
+    ['pigeon pose', 'Pigeon stretch'],
+    ['90 90', '90/90 hip switch'],
+    ['hip mobility', '90/90 hip switch'],
   ])('puts the right one first for "%s"', (q, first) => {
     expect(names(q)[0]).toBe(first);
   });

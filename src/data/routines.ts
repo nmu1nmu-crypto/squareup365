@@ -19,10 +19,11 @@ export const CATEGORIES = [
   { id: 'upper', title: 'Upper body', note: 'Chest, back, shoulders and arms.', pair: 'This covers your upper body. Train your legs on other days.' },
   { id: 'core', title: 'Core', note: 'Brace, twist and hold.', pair: 'This is only core. Do it as well as full body training, not instead of it.' },
   { id: 'back', title: 'Back strength', note: 'Rows and pulls for a stronger back.', pair: 'This is mostly back. Train your legs and chest on other days.' },
+  { id: 'mobility', title: 'Mobility', note: 'Slow moves and stretches to loosen up.', pair: 'This is for moving more easily. It doesn’t replace strength training.' },
 ] as const satisfies { id: string; title: string; note: string; pair?: string }[];
 export type Category = (typeof CATEGORIES)[number]['id'];
 
-export type ReadyRoutine = { id: string; category: Category; goal: Goal; level: Level; title: string; note: string; timesPerWeek: 2 | 3; restSeconds: number; items: PlanItem[] };
+export type ReadyRoutine = { id: string; category: Category; /** Mobility has none: it isn’t training for any of the four. */ goal: Goal | null; level: Level; title: string; note: string; timesPerWeek: 2 | 3; restSeconds: number; items: PlanItem[] };
 
 export const items = (...list: [string, number, number][]): PlanItem[] => list.map(([exerciseId, sets, reps]) => ({ exerciseId, sets, reps }));
 
@@ -126,4 +127,5 @@ export const READY_ROUTINES: ReadyRoutine[] = [
   { id: 'back-bells', category: 'back', goal: 'muscle', level: 'Intermediate', title: 'Dumbbell Back', note: 'Two dumbbells and a sloping bench.', timesPerWeek: 2, restSeconds: 75, items: items(['chest-supported-row', 3, 10], ['romanian-deadlift', 3, 10], ['chest-supported-fly', 3, 12], ['dumbbell-shrug', 3, 12], ['hammer-curl', 3, 12]) },
   { id: 'back-pull', category: 'back', goal: 'strength', level: 'Advanced', title: 'Heavy Pulls', note: 'Deadlifts, then rows. The heaviest routine here, so leave two days before repeating it.', timesPerWeek: 2, restSeconds: 150, items: items(['deadlift', 3, 5], ['t-bar-row', 3, 8], ['pull-up', 3, 6], ['hyperextension', 2, 12], ['dumbbell-shrug', 2, 12]) },
   { id: 'back-pullups', category: 'back', goal: 'muscle', level: 'Advanced', title: 'Pull-up Day', note: 'Bodyweight pulls first, heavy rows after.', timesPerWeek: 2, restSeconds: 120, items: items(['pull-up', 4, 6], ['bent-over-row', 3, 8], ['t-bar-row', 3, 10], ['barbell-curl', 3, 10]) },
+  { id: 'mobility-hips', category: 'mobility', goal: null, level: 'Beginner', title: 'Hip Mobility', note: 'Ten moves for stiff hips. Moving ones first, then holds.', timesPerWeek: 3, restSeconds: 15, items: items(['leg-swings', 1, 10], ['hip-circles', 1, 6], ['adductor-rock-back', 1, 8], ['worlds-greatest', 1, 5], ['hip-switch', 1, 6], ['deep-squat-hold', 1, 30], ['hip-flexor-stretch', 1, 30], ['butterfly-stretch', 1, 30], ['figure-four', 1, 30], ['pigeon-stretch', 1, 30]) },
 ];

@@ -89,6 +89,14 @@ export const restWords = (s: number): string => (s < 120 || s % 30 ? `${s} secon
 /** How to do a ready-made routine well and safely. The reasons are in docs/training-evidence.md. */
 export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'items' | 'level'>, week = false): string[] {
   const category = CATEGORIES.find((c) => c.id === r.category)!;
+  if (!r.goal)
+    return [
+      `Walk around for a few minutes first, or do it after training. Rest ${restWords(r.restSeconds)} between moves.`,
+      'Go slowly. You should feel a gentle pull, never pain, and no pinching at the front of your hip. Don’t bounce, and keep breathing.',
+      'It’s gentle enough for most days, also next to your other workouts.',
+      ...('pair' in category ? [category.pair] : []),
+      'If you have a hip, knee or back injury, or a hip replacement, check with a physiotherapist first.',
+    ];
   return [
     `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
     GOAL_TIP[r.goal],

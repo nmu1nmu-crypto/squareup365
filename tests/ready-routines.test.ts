@@ -1,9 +1,12 @@
 import { BODY_PARTS, getExercise } from '@/data/exercises';
-import { CATEGORIES, LEVELS, READY_ROUTINES } from '@/data/routines';
+import { CATEGORIES as ALL_CATEGORIES, LEVELS, READY_ROUTINES as ALL_ROUTINES } from '@/data/routines';
 import { copyOf, needsNothing, tipsFor } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
 
+// Mobility isn't training for a goal, so it has rules of its own at the end.
+const CATEGORIES = ALL_CATEGORIES.filter((c) => c.id !== 'mobility');
+const READY_ROUTINES = ALL_ROUTINES.filter((r) => r.category !== 'mobility');
 const WEEKLY = { Beginner: 12, Intermediate: 18, Advanced: 22 };
 const LANDINGS = { Beginner: 0, Intermediate: 100, Advanced: 120 };
 
@@ -134,4 +137,19 @@ test('a copy keeps its name and its link to Explore', () => {
   // It is a copy, so a new name or new exercises on Explore never change it.
   s().updateRoutine(id, { title: 'An older name' });
   expect(s().routines.find((r) => r.id === id)).toMatchObject({ title: 'An older name', readyId: ready.id });
+});
+
+test('mobility has no goal, only stretches, and moves before it holds', () => {
+  const list = ALL_ROUTINES.filter((r) => r.category === 'mobility');
+  expect(list.map((r) => r.id)).toEqual(['mobility-hips']);
+  expect(ALL_ROUTINES.filter((r) => !r.goal)).toEqual(list);
+  expect(new Set(ALL_ROUTINES.map((r) => r.id)).size).toBe(ALL_ROUTINES.length);
+  for (const r of list) {
+    const all = r.items.map((i) => getExercise(i.exerciseId)!);
+    expect(all.every((e) => e.stretch && e.level === 'Beginner')).toBe(true);
+    const kinds = all.map((e) => e.stretch);
+    expect(kinds).toEqual([...kinds].sort((a, b) => (a === b ? 0 : a === 'before' ? -1 : 1)));
+    for (const i of r.items) expect(i.reps).toBe(getExercise(i.exerciseId)!.target);
+    expect(tipsFor(r).some((t) => t.includes('never pain'))).toBe(true);
+  }
 });

@@ -76,7 +76,7 @@ describe('back care', () => {
   it('is never put into a plan or a GymPal session for you, and neither are cardio and stretches', () => {
     const manual = new Set(EXERCISES.filter((e) => e.manual).map((e) => e.id));
     for (const e of EXERCISES.filter((x) => x.timed === 'cardio' || x.stretch)) expect(manual).toContain(e.id);
-    expect(manual.size).toBe(38);
+    expect(manual.size).toBe(44);
     for (const { place, kit } of PRESETS)
       for (const daysPerWeek of [2, 3, 4, 5] as const)
         for (const s of buildPlan({ goal: 'endurance', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);
@@ -93,9 +93,9 @@ describe('back care', () => {
 describe('stretch and mobility', () => {
   const stretches = EXERCISES.filter((e) => e.stretch);
   it('has moving ones for before training and timed holds for after', () => {
-    expect(stretches).toHaveLength(12);
+    expect(stretches).toHaveLength(18);
     for (const e of stretches.filter((x) => x.stretch === 'after')) expect(e).toMatchObject({ timed: 'hold', target: 30, needs: [] });
-    expect(stretches.filter((e) => e.stretch === 'before').map((e) => e.id).sort()).toEqual(['foam-roll-quads', 'leg-swings', 'open-book', 'worlds-greatest']);
+    expect(stretches.filter((e) => e.stretch === 'before').map((e) => e.id).sort()).toEqual(['adductor-rock-back', 'foam-roll-quads', 'hip-circles', 'hip-switch', 'leg-swings', 'open-book', 'worlds-greatest']);
   });
   it('never pushes for more, sets records or counts as training the muscle', () => {
     const past = [log('2026-12-22T10:00', 'calf-stretch', 30, [set(60)]), log('2026-12-21T10:00', 'calf-stretch', 30, [set(30)])];

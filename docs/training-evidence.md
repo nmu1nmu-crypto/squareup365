@@ -52,6 +52,16 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 | The goal on each routine matches its sets: 8 reps or fewer with 2 minutes of rest for Strength, 15 or more reps or short rests for Endurance, intervals or cardio for HIIT | The four goals, above | Practical choice |
 | Timed intervals rest at least as long as they work, up to 3 minutes | [FIU handout](https://push.fiu.edu/wp-content/uploads/2019/01/High_Intensity_Interval_Training___Efficient.3.pdf), [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/) | Fair |
 
+## Mobility
+
+Added 25 December 2026. The Hip Mobility routine isn't strength or cardio training, so the rules above don't apply to it. `tests/ready-routines.test.ts` checks these instead.
+
+| Rule | Based on | How sure |
+| --- | --- | --- |
+| Moving exercises first, then holds | Holds are easier once warm, and long holds just before lifting can take off a little strength | Common practice |
+| One hold of 30 seconds each | Usual advice is 10 to 30 seconds, 2 to 4 times. One round keeps it to about 20 minutes, so repeat it for more | Practical choice |
+| Which ten exercises, and their order | They cover bending, opening and turning the hip both ways. Not reviewed by a physiotherapist | Our judgement |
+
 ## What a session should aim for
 
 Added 24 December 2026. Working targets for one whole-body session. Trainer bodies give sets, reps and rest, but say little about how many exercises to do. The [ACSM and AHA advice](https://worksafe.public-health.uiowa.edu/pubs/bulletin/Physical-Activity-Healthy-Adults-%20ACSM%20-AHA.pdf) for general health is 8 to 10 exercises, and a [2021 review](https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772) puts the least at 3: legs, a pull and a push. So the exercise counts are our judgement, and weekly sets matter more.
