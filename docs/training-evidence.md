@@ -54,13 +54,14 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 
 ## Mobility
 
-Added 25 December 2026. The Hip Mobility routine isn't strength or cardio training, so the rules above don't apply to it. `tests/ready-routines.test.ts` checks these instead.
+Added 25 December 2026. The Hip Mobility and Shoulder Mobility routines aren't strength or cardio training, so the rules above don't apply to them. `tests/ready-routines.test.ts` checks these instead.
 
 | Rule | Based on | How sure |
 | --- | --- | --- |
 | Moving exercises first, then holds | Holds are easier once warm, and long holds just before lifting can take off a little strength | Common practice |
 | One hold of 30 seconds each | Usual advice is 10 to 30 seconds, 2 to 4 times. One round keeps it to about 20 minutes, so repeat it for more | Practical choice |
-| Which ten exercises, and their order | They cover bending, opening and turning the hip both ways. Not reviewed by a physiotherapist | Our judgement |
+| Which ten hip exercises, and their order | They cover bending, opening and turning the hip both ways. Not reviewed by a physiotherapist | Our judgement |
+| Which ten shoulder exercises, and their order | They cover reaching overhead, full circles, turning the arm inwards, and the upper back and chest. Not reviewed by a physiotherapist | Our judgement |
 
 ## What a session should aim for
 

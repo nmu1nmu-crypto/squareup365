@@ -141,7 +141,7 @@ test('a copy keeps its name and its link to Explore', () => {
 
 test('mobility has no goal, only stretches, and moves before it holds', () => {
   const list = ALL_ROUTINES.filter((r) => r.category === 'mobility');
-  expect(list.map((r) => r.id)).toEqual(['mobility-hips']);
+  expect(list.map((r) => r.id)).toEqual(['mobility-hips', 'mobility-shoulders']);
   expect(ALL_ROUTINES.filter((r) => !r.goal)).toEqual(list);
   expect(new Set(ALL_ROUTINES.map((r) => r.id)).size).toBe(ALL_ROUTINES.length);
   for (const r of list) {
@@ -151,5 +151,6 @@ test('mobility has no goal, only stretches, and moves before it holds', () => {
     expect(kinds).toEqual([...kinds].sort((a, b) => (a === b ? 0 : a === 'before' ? -1 : 1)));
     for (const i of r.items) expect(i.reps).toBe(getExercise(i.exerciseId)!.target);
     expect(tipsFor(r).some((t) => t.includes('never pain'))).toBe(true);
+    expect(tipsFor(r).at(-1)).toContain(r.joint);
   }
 });

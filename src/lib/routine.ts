@@ -86,16 +86,22 @@ const GOAL_TIP: Record<Goal, string> = {
 /** "90 seconds", "2 minutes", "2 and a half minutes" */
 export const restWords = (s: number): string => (s < 120 || s % 30 ? `${s} seconds` : `${Math.floor(s / 60)}${s % 60 ? ' and a half' : ''} minutes`);
 
+const JOINT_CARE = {
+  hip: 'If you have a hip, knee or back injury, or a hip replacement, check with a physiotherapist first.',
+  shoulder: 'If you have a shoulder or neck injury, or your shoulder has ever been dislocated or operated on, check with a physiotherapist first.',
+  any: 'If you have an injury, check with a physiotherapist first.',
+};
+
 /** How to do a ready-made routine well and safely. The reasons are in docs/training-evidence.md. */
-export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'items' | 'level'>, week = false): string[] {
+export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'joint' | 'items' | 'level'>, week = false): string[] {
   const category = CATEGORIES.find((c) => c.id === r.category)!;
   if (!r.goal)
     return [
       `Walk around for a few minutes first, or do it after training. Rest ${restWords(r.restSeconds)} between moves.`,
-      'Go slowly. You should feel a gentle pull, never pain, and no pinching at the front of your hip. Don’t bounce, and keep breathing.',
+      `Go slowly. You should feel a gentle pull, never pain${r.joint ? `, and no pinching in your ${r.joint}` : ''}. Don’t bounce, and keep breathing.`,
       'It’s gentle enough for most days, also next to your other workouts.',
       ...('pair' in category ? [category.pair] : []),
-      'If you have a hip, knee or back injury, or a hip replacement, check with a physiotherapist first.',
+      JOINT_CARE[r.joint ?? 'any'],
     ];
   return [
     `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
