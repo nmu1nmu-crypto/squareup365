@@ -3,5 +3,5 @@ import { CATEGORIES, LEVELS, READY_ROUTINES, type ReadyRoutine } from '@/data/ro
 
 export type ReadyCard = ReadyRoutine | ReadyWeek;
 
-/** Everything on Explore, by category, then level. Each level's four-day weeks follow its single routines. */
-export const ON_EXPLORE: ReadyCard[] = CATEGORIES.flatMap((c) => LEVELS.flatMap((l) => [...READY_ROUTINES, ...READY_WEEKS].filter((r) => r.category === c.id && r.level === l)));
+/** Everything on Explore, by category, then level, with what suits all levels last. Each level's four-day weeks follow its single routines. */
+export const ON_EXPLORE: ReadyCard[] = CATEGORIES.flatMap((c) => [...LEVELS, null].flatMap((l) => [...READY_ROUTINES, ...READY_WEEKS].filter((r) => r.category === c.id && r.level === l)));

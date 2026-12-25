@@ -61,9 +61,12 @@ Added 25 December 2026. The Mobility routines on Explore aren't strength or card
 | Moving exercises first, then holds | Holds are easier once warm, and long holds just before lifting can take off a little strength | Common practice |
 | Full Body Stretch: 30 seconds, twice each, 3 days a week, covering all the main muscles | [ACSM advice, from Harvard Health](https://www.health.harvard.edu/staying-healthy/the-ideal-stretching-routine): 60 seconds in total per stretch, at least 2 to 3 times a week | Good |
 | Gentle Back Care: slow floor moves, one round, no sit-ups or loaded bending, and the back care advice at the top of its page | Pelvic tilts, knee hugs, knee rolls, child's pose and cat-cow are in [King's College Hospital's leaflet](https://www.kch.nhs.uk/wp-content/uploads/2023/01/pl-950.1-lower-back-pain.pdf); bridges are in [Cambridge University Hospitals'](https://www.cuh.nhs.uk/patient-information/back-mobility-exercises/). Bird dog and the exact counts are our choice, and lower than the leaflet's. Not reviewed by a physiotherapist | Fair |
-| Hip and Shoulder Mobility: one hold of 30 seconds each | Usual advice is 10 to 30 seconds, 2 to 4 times. One round keeps it to about 20 minutes, so repeat it for more | Practical choice |
+| Hip, Shoulder and Ankle Mobility: one hold of 30 seconds each | Usual advice is 10 to 30 seconds, 2 to 4 times. One round keeps it to about 20 minutes, so repeat it for more | Practical choice |
 | Hip Mobility: which ten exercises, and their order | They cover bending, opening and turning the hip both ways. Not reviewed by a physiotherapist | Our judgement |
 | Shoulder Mobility: which ten exercises, and their order | They cover reaching overhead, full circles, turning the arm inwards, and the upper back and chest. Not reviewed by a physiotherapist | Our judgement |
+| Full Body Warm-up: moving exercises only, about 10 minutes, just before training | Same reason as the first row. Which six is our choice: raise the heart rate, then arms, hips, back and squat | Common practice |
+| Upper Back and Posture: which six exercises | They turn and extend the upper back and open the chest. It eases stiffness and never promises to fix posture. Not reviewed by a physiotherapist | Our judgement |
+| Ankle Mobility: which five exercises | They bend the ankle with the knee straight and bent, since different calf muscles limit each. Not reviewed by a physiotherapist | Our judgement |
 
 ## What a session should aim for
 

@@ -20,7 +20,6 @@ import { TRAINER_NAME } from '@/lib/trainer';
 import { estimateMinutes, listed } from '@/lib/training';
 import type { Goal } from '@/lib/types';
 
-const KINDS: { id: Category | null; title: string }[] = [...CATEGORIES, { id: null, title: 'Everything' }];
 const bareOf = (r: ReadyCard) => ('workouts' in r ? r.workouts.every(needsNothing) : needsNothing(r));
 const GAP = 12;
 
@@ -30,7 +29,7 @@ export default function Explore() {
   const { two, width } = useLayout();
   const edge = two ? 28 : 20;
   const routines = useStore((s) => s.routines);
-  const [kind, setKind] = useState<Category | null>('full');
+  const [kind, setKind] = useState<Category>('full');
   const [level, setLevel] = useState<Level | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [bare, setBare] = useState(false);
@@ -43,9 +42,13 @@ export default function Explore() {
     setGoal(null);
     setBare(false);
   };
-  const fitting = ON_EXPLORE.filter((r) => (!level || r.level === level) && (!goal || r.goal === goal) && (!bare || bareOf(r)));
-  const of = (id: Category | null) => fitting.filter((r) => !id || r.category === id);
+  const fitting = ON_EXPLORE.filter((r) => (!level || !r.level || r.level === level) && (!goal || r.goal === goal) && (!bare || bareOf(r)));
+  const of = (id: Category) => fitting.filter((r) => r.category === id);
   const cards = of(kind);
+  /** The kind with the most that fit, for when this one has none. Mobility has no goal and fits any level, so it only comes up when nothing else does. */
+  const other = cards.length ? undefined : [...CATEGORIES].filter((c) => of(c.id).length).sort((a, b) => Number(a.id === 'mobility') - Number(b.id === 'mobility') || of(b.id).length - of(a.id).length)[0];
+  // Nothing to choose from when every card in this kind suits everyone.
+  const allLevels = !ON_EXPLORE.some((r) => r.level && r.category === kind);
   const mine = new Set(routines.filter(listed).map((r) => weekOfCopy(r.readyId)?.id ?? r.readyId));
   const filters = [goal && goalOf(goal).label, bare && 'No equipment'].filter(Boolean).join(', ');
   const across = two ? 340 : Math.min(380, width - edge * 2 - 16);
@@ -60,19 +63,19 @@ export default function Explore() {
       </View>
       <View style={{ gap: 2 }}>
         <Row>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${KINDS.find((k) => k.id === kind)!.title}, ${cards.length} to choose from. Change the kind of workout`} onPress={() => setSheet('kind')} style={({ pressed }) => [styles.kind, { opacity: pressed ? 0.7 : 1 }]}>
-            <T v="title" style={[styles.big, { flexShrink: 1 }]}>{KINDS.find((k) => k.id === kind)!.title}</T>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${CATEGORIES.find((k) => k.id === kind)!.title}, ${cards.length} to choose from. Change the kind of workout`} onPress={() => setSheet('kind')} style={({ pressed }) => [styles.kind, { opacity: pressed ? 0.7 : 1 }]}>
+            <T v="title" style={[styles.big, { flexShrink: 1 }]}>{CATEGORIES.find((k) => k.id === kind)!.title}</T>
             <Icon name="down" size={26} color={t.ink} />
           </Pressable>
           <RoundButton icon="filter" label={filters ? `Goal and equipment: ${filters}` : 'Goal and equipment'} primary={!!filters} onPress={() => setSheet('filter')} />
         </Row>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Level" style={styles.levels}>
+        {allLevels ? <View style={styles.level}><T tone="muted">For all levels</T></View> : <View accessibilityRole="radiogroup" accessibilityLabel="Level" style={styles.levels}>
           {[null, ...LEVELS].map((l) => (
             <Pressable key={l ?? 'all'} accessibilityRole="radio" accessibilityState={{ checked: level === l }} aria-checked={level === l} hitSlop={{ left: 8, right: 8 }} onPress={() => setLevel(l)} style={styles.level}>
               <T v="strong" tone={level === l ? 'accent' : 'muted'}>{l ?? 'All'}</T>
             </Pressable>
           ))}
-        </View>
+        </View>}
         {!!filters && (
           <Row>
             <T tone="soft" style={{ flex: 1 }}>{filters}</T>
@@ -115,7 +118,7 @@ export default function Explore() {
               <Button label="Show Muscle instead" onPress={() => setGoal('muscle')} />
             </>
           ) : (
-            fitting.length > 0 && <Button label={`See ${fitting.length} in other kinds`} onPress={() => setKind(null)} />
+            other && <Button label={`See ${of(other.id).length} in ${other.title}`} onPress={() => setKind(other.id)} />
           )}
           <Button kind="quiet" label="Clear filters" onPress={clear} />
         </Card>
@@ -123,7 +126,7 @@ export default function Explore() {
 
       <Sheet open={sheet === 'kind'} onClose={close} title="What do you want to do?">
         <View>
-          {KINDS.map((k, i) => {
+          {CATEGORIES.map((k, i) => {
             const n = of(k.id).length;
             const on = k.id === kind;
             return (
@@ -162,7 +165,7 @@ function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; wid
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${r.title}, ${r.level}, ${goal ? `${goal}, ` : ''}${facts.map((f) => f.join(' ')).join(', ')}${mine ? ', in your routines' : ''}`}
+      accessibilityLabel={`${r.title}, ${r.level ?? 'All levels'}, ${goal ? `${goal}, ` : ''}${facts.map((f) => f.join(' ')).join(', ')}${mine ? ', in your routines' : ''}`}
       onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })}
       style={({ pressed }) => [styles.poster, { width, backgroundColor: t.accent, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
       <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h !== stage) onStage(h); }} style={styles.stage}>
@@ -176,8 +179,8 @@ function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; wid
       </View>
       <View style={styles.words}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <LevelBars level={r.level} color={t.onAccent} off={`${t.onAccent}47`} />
-          <T v="strong" tone="onAccent">{r.level}{goal ? `, ${r.goal === 'hiit' ? goal : goal.toLowerCase()}` : ''}</T>
+          {r.level && <LevelBars level={r.level} color={t.onAccent} off={`${t.onAccent}47`} />}
+          <T v="strong" tone="onAccent">{r.level ?? 'All levels'}{goal ? `, ${r.goal === 'hiit' ? goal : goal.toLowerCase()}` : ''}</T>
         </View>
         {/* Room for two lines, so the numbers line up from poster to poster. */}
         <View style={{ minHeight: 88 }}><T tone="onAccent" numberOfLines={3} style={[styles.name, r.title.length > 18 && { fontSize: 32, lineHeight: 38 }]}>{r.title}</T></View>

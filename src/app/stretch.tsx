@@ -8,13 +8,15 @@ import { infoOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 
 const WARM_UP = EXERCISES.filter((e) => e.stretch === 'before');
-/** Kept out of the short all-over stretch below, which already covers the hips and shoulders. */
+/** Kept out of the short all-over stretch below, which already covers the hips, shoulders and calves. */
 const MORE = [
   { title: 'More for your hips', ids: ['deep-squat-hold', 'butterfly-stretch', 'pigeon-stretch'] },
   { title: 'More for your shoulders', ids: ['sleeper-stretch', 'puppy-pose'] },
+  { title: 'More for your ankles', ids: ['bent-knee-calf-stretch'] },
 ].map((m) => ({ title: m.title, list: EXERCISES.filter((e) => m.ids.includes(e.id)) }));
 const HOLDS = EXERCISES.filter((e) => e.stretch === 'after' && !MORE.some((m) => m.list.includes(e)));
-const STIFF = READY_ROUTINES.filter((r) => r.joint);
+const STIFF = READY_ROUTINES.filter((r) => r.joint || r.id === 'mobility-upper-back');
+const WARM_UP_ROUTINE = READY_ROUTINES.find((r) => r.id === 'mobility-warm-up')!;
 
 /** Warm-up moves and stretches. Plans never include them, so people do them from here or add them to a workout or routine. */
 export default function Stretch() {
@@ -37,12 +39,13 @@ export default function Stretch() {
             <T>You should feel a gentle pull, never pain. Don’t bounce, and keep breathing. If you have an injury, check with a physiotherapist first.</T>
           </Card>
           <Card style={{ gap: 6 }}>
-            <T v="heading" header>Stiff hips or shoulders?</T>
+            <T v="heading" header>Feeling stiff?</T>
             {STIFF.map((r) => <LinkRow key={r.id} icon="figure" title={r.title} detail={infoOf(r.items, r.restSeconds)} onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })} />)}
           </Card>
           <Card style={{ gap: 6 }}>
             <T v="heading" header>Before training</T>
             <T v="small" tone="muted">Open one to add it to your current workout. You can also put them in your own routines.</T>
+            <LinkRow icon="figure" title={WARM_UP_ROUTINE.title} detail={infoOf(WARM_UP_ROUTINE.items, WARM_UP_ROUTINE.restSeconds)} onPress={() => router.push({ pathname: '/ready/[id]', params: { id: WARM_UP_ROUTINE.id } })} />
             {WARM_UP.map((e) => <ExerciseRow key={e.id} exercise={e} sets={1} />)}
           </Card>
         </>

@@ -120,7 +120,7 @@ ${shot('history', 'History with this week’s workouts as a chart and December a
 <section class="split">
 <h2>Made for the gym floor and the living room</h2>
 <dl class="facts">
-<div><dt>172 exercises</dt><dd>Each one has a clip, form cues and a map of the muscles it works.</dd></div>
+<div><dt>175 exercises</dt><dd>Each one has a clip, form cues and a map of the muscles it works.</dd></div>
 <div><dt>Your equipment</dt><dd>Tell it what you have, down to which dumbbells, and it suggests exercises to match.</dd></div>
 <div><dt>Works without signal</dt><dd>Log a workout offline. Clips for your own routines are saved ahead of time.</dd></div>
 <div><dt>Private by default</dt><dd>No adverts and no tracking. Backup is your choice.</dd></div>

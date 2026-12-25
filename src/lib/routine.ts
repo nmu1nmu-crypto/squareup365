@@ -94,7 +94,7 @@ export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal
   const category = CATEGORIES.find((c) => c.id === r.category)!;
   if (!r.goal)
     return [
-      `Walk around for a few minutes first, or do it after training. Rest ${restWords(r.restSeconds)} between moves.`,
+      `${r.care?.when ?? 'Walk around for a few minutes first, or do it after training.'} Rest ${restWords(r.restSeconds)} between moves.`,
       ...(r.care ? [r.care.feel] : []),
       'It’s gentle enough for most days, also next to your other workouts.',
       ...('pair' in category ? [category.pair] : []),

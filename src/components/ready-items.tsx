@@ -20,8 +20,8 @@ export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWee
     <>
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <LevelBars level={card.level} color={t.ink} off={t.raised} />
-          <T v="strong" tone="accent" style={{ flex: 1 }}>{card.level}{goal ? `, ${goal === 'HIIT' ? goal : goal.toLowerCase()}` : ''}</T>
+          {card.level && <LevelBars level={card.level} color={t.ink} off={t.raised} />}
+          <T v="strong" tone="accent" style={{ flex: 1 }}>{card.level ?? 'All levels'}{goal ? `, ${goal === 'HIIT' ? goal : goal.toLowerCase()}` : ''}</T>
         </View>
         <T v="title" header style={{ fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.8 }}>{card.title}</T>
         <T style={{ fontSize: 16, lineHeight: 23 }}>{card.note}</T>
@@ -29,7 +29,7 @@ export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWee
       <Facts facts={facts} />
       <View style={{ gap: 4 }}>
         <T><T v="strong">You need: </T>{care?.need ?? (kit.length ? kit.join(', ') : 'nothing but some floor')}</T>
-        <T><T v="strong">Best for: </T>{care?.best ?? LEVEL_FOR[card.level].toLowerCase()}</T>
+        <T><T v="strong">Best for: </T>{care?.best ?? (card.level ? LEVEL_FOR[card.level].toLowerCase() : 'everyone')}</T>
       </View>
     </>
   );

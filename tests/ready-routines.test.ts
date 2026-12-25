@@ -1,12 +1,13 @@
 import { BODY_PARTS, getExercise } from '@/data/exercises';
 import { CATEGORIES as ALL_CATEGORIES, LEVELS, READY_ROUTINES as ALL_ROUTINES } from '@/data/routines';
+import { ON_EXPLORE } from '@/lib/explore';
 import { BACK_CARE, copyOf, needsNothing, tipsFor } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
 
 // Mobility isn't training for a goal, so it has rules of its own at the end.
 const CATEGORIES = ALL_CATEGORIES.filter((c) => c.id !== 'mobility');
-const READY_ROUTINES = ALL_ROUTINES.filter((r) => r.category !== 'mobility');
+const READY_ROUTINES = ALL_ROUTINES.flatMap((r) => (r.level ? [{ ...r, level: r.level }] : []));
 const WEEKLY = { Beginner: 12, Intermediate: 18, Advanced: 22 };
 const LANDINGS = { Beginner: 0, Intermediate: 100, Advanced: 120 };
 
@@ -143,9 +144,11 @@ describe('mobility', () => {
   const list = ALL_ROUTINES.filter((r) => r.category === 'mobility');
   const exercises = (id: string) => list.find((r) => r.id === id)!.items.map((i) => getExercise(i.exerciseId)!);
 
-  test('has back care, stretching, hips and shoulders, all gentle and without a goal', () => {
-    expect(list.map((r) => r.id)).toEqual(['mobility-back', 'mobility-stretch', 'mobility-hips', 'mobility-shoulders']);
+  test('has seven routines, all gentle, for all levels and without a goal', () => {
+    expect(list.map((r) => r.id)).toEqual(['mobility-warm-up', 'mobility-back', 'mobility-stretch', 'mobility-hips', 'mobility-shoulders', 'mobility-upper-back', 'mobility-ankles']);
     expect(ALL_ROUTINES.filter((r) => !r.goal)).toEqual(list);
+    expect(ALL_ROUTINES.filter((r) => !r.level)).toEqual(list);
+    expect(ON_EXPLORE.filter((r) => r.category === 'mobility')).toEqual(list);
     expect(new Set(ALL_ROUTINES.map((r) => r.id)).size).toBe(ALL_ROUTINES.length);
     for (const r of list) {
       expect(new Set(r.items.map((i) => i.exerciseId)).size).toBe(r.items.length);
@@ -156,11 +159,16 @@ describe('mobility', () => {
   });
 
   test('moves before it holds', () => {
-    for (const id of ['mobility-stretch', 'mobility-hips', 'mobility-shoulders']) {
+    for (const id of ['mobility-stretch', 'mobility-hips', 'mobility-shoulders', 'mobility-ankles']) {
       const kinds = exercises(id).map((e) => e.stretch);
       expect(kinds.every(Boolean)).toBe(true);
       expect(kinds).toEqual([...kinds].sort((a, b) => (a === b ? 0 : a === 'before' ? -1 : 1)));
     }
+  });
+
+  test('the warm-up has no holds and says to do it before training', () => {
+    expect(exercises('mobility-warm-up').every((e) => e.stretch !== 'after' && e.timed !== 'hold')).toBe(true);
+    expect(tipsFor(list.find((r) => r.id === 'mobility-warm-up')!)[0]).toContain('just before you train');
   });
 
   test('stretches everything for a minute in all', () => {
