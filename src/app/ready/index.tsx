@@ -183,7 +183,7 @@ function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; wid
           <T v="strong" tone="onAccent">{r.level ?? 'All levels'}{goal ? `, ${r.goal === 'hiit' ? goal : goal.toLowerCase()}` : ''}</T>
         </View>
         {/* Room for two lines, so the numbers line up from poster to poster. */}
-        <View style={{ minHeight: 88 }}><T tone="onAccent" numberOfLines={3} style={[styles.name, r.title.length > 18 && { fontSize: 32, lineHeight: 38 }]}>{r.title}</T></View>
+        <View style={{ minHeight: 88 }}><T tone="onAccent" numberOfLines={3} style={[styles.name, r.title.length > 18 && { fontSize: 32, lineHeight: 38 }]}>{r.title.replace('-', '\u2011')}</T></View>
         <View style={{ flexDirection: 'row', gap: 20 }}>
           {facts.map(([n, label]) => (
             <View key={label}>
