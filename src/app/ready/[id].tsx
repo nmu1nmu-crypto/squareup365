@@ -1,17 +1,15 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { ReadyItems } from '@/components/ready-items';
+import { ReadyItems, ReadyWords } from '@/components/ready-items';
 import { ReadyWeekPage } from '@/components/ready-week';
-import { CardText, HeroFact, LevelPill, RoutineHero } from '@/components/routine-hero';
+import { RoutineHero, STAGE } from '@/components/routine-hero';
 import { Button, Card, Columns, Row, Screen, T } from '@/components/ui';
 import { RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { READY_WEEKS } from '@/data/ready-weeks';
-import { LEVEL_FOR, READY_ROUTINES } from '@/data/routines';
-import { CARD_COLORS } from '@/lib/card-colors';
-import { goalOf } from '@/lib/options';
-import { copyOf, kitFor, readyColor, tipsFor } from '@/lib/routine';
+import { READY_ROUTINES } from '@/data/routines';
+import { readyLead } from '@/lib/lead';
+import { copyOf, kitFor, tipsFor } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { estimateMinutes, listed } from '@/lib/training';
@@ -31,26 +29,14 @@ function ReadyRoutinePage({ id }: { id: string }) {
   const r = READY_ROUTINES.find((x) => x.id === id);
   if (!r) return <Redirect href="/ready" />;
 
-  const goal = goalOf(r.goal);
   const kit = kitFor(r.items);
   const missing = r.items.map((i) => getExercise(i.exerciseId)!).filter((ex) => !fits(ex, profile));
 
   return (
     <Screen
-      hero={{ color: CARD_COLORS[readyColor(r)].fill, content: (
-        <RoutineHero color={readyColor(r)} fallback="/ready">
-          <CardText size={32} strong>{r.title}</CardText>
-          <View style={styles.level}>
-            <LevelPill label={r.level} />
-            <CardText size={14}>{LEVEL_FOR[r.level]}</CardText>
-          </View>
-          <CardText size={16}>{r.note}</CardText>
-          <View style={{ gap: 8 }}>
-            <HeroFact icon={goal.icon}>{goal.label}: {goal.aim.toLowerCase()}</HeroFact>
-            <HeroFact icon="workout">About {estimateMinutes(r.items, r.restSeconds)} minutes</HeroFact>
-            <HeroFact icon="calendar">{r.timesPerWeek} times a week</HeroFact>
-            <HeroFact icon="exercises">{kit.length ? kit.join(', ') : 'No equipment'}</HeroFact>
-          </View>
+      hero={{ color: STAGE, content: (
+        <RoutineHero exerciseId={readyLead(r.id)} height={300} fallback="/ready">
+          <ReadyWords card={r} facts={[[estimateMinutes(r.items, r.restSeconds), 'minutes'], [r.timesPerWeek, 'days a week'], [r.restSeconds, 'seconds rest']]} kit={kit} />
         </RoutineHero>
       ) }}
       footer={
@@ -75,7 +61,3 @@ function ReadyRoutinePage({ id }: { id: string }) {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  level: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-});

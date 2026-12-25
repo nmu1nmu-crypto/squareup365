@@ -1,59 +1,73 @@
-import { router, useIsFocused } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CARD_COLORS, CARD_INK, CARD_PILL, ON_CARD_PILL } from '@/lib/card-colors';
+import { LEVELS, type Level } from '@/data/routines';
 import { useLayout } from '@/lib/hooks';
-import { Icon, type IconName } from './icon';
+import { useTheme } from '@/lib/theme';
+import { Figure } from './figure';
 import { IconButton, T } from './ui';
 
-/** The coloured top of a routine's page, out to the edges, with its own back button. `actions` sit across from it. */
-export function RoutineHero({ color, actions, fallback, children }: PropsWithChildren<{ color: number; actions?: ReactNode; fallback: '/ready' | '/routines' }>) {
-  const { two } = useLayout();
-  // Only while this page is in front, because pages opened on top of it are dark.
-  const focused = useIsFocused();
+/** Behind every figure, so its picture has no edges. */
+export const STAGE = '#000000';
+
+/**
+ * The top of a routine's page: its figure on black, out to the edges, with its own back button. `actions` sit across
+ * from it. On wide windows the words go beside the figure.
+ */
+export function RoutineHero({ exerciseId, height, actions, fallback, children }: PropsWithChildren<{ exerciseId?: string; height: number; actions?: ReactNode; fallback: '/ready' | '/routines' }>) {
+  const t = useTheme();
+  const { two, width } = useLayout();
+  const across = two ? Math.min(width, 1240) / 2 : width;
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.hero, { backgroundColor: CARD_COLORS[color].fill }]}>
-      {focused && <StatusBar style="dark" />}
-      <View style={[styles.inner, { paddingHorizontal: two ? 28 : 20 }]}>
-        <View style={styles.bar}>
-          {/* A page opened from a link has nothing behind it. */}
-          <IconButton onCard icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))} />
-          <View style={{ flexDirection: 'row', gap: 10 }}>{actions}</View>
+    <View style={{ backgroundColor: STAGE }}>
+      <SafeAreaView edges={['top', 'left', 'right']}>
+        <View style={styles.inner}>
+          <View style={[styles.bar, { paddingHorizontal: two ? 28 : 20 }]}>
+            {/* A page opened from a link has nothing behind it. */}
+            <IconButton round icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace(fallback))} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>{actions}</View>
+          </View>
+          <View style={two && { flexDirection: 'row', alignItems: 'center' }}>
+            {/* Starts level with the back button on phones, unless there are more buttons in the way. */}
+            {exerciseId && <View style={!two && { marginTop: actions ? 0 : -26 }} pointerEvents="none"><Figure exerciseId={exerciseId} width={across} height={height} /></View>}
+            <View style={[styles.words, { backgroundColor: two ? STAGE : t.bg, paddingHorizontal: two ? 28 : 20 }, two && { flex: 1 }]}>{children}</View>
+          </View>
         </View>
-        {children}
-      </View>
-    </SafeAreaView>
-  );
-}
-
-/** Words on a coloured card. */
-export function CardText({ children, size = 15, strong, lines }: PropsWithChildren<{ size?: number; strong?: boolean; lines?: number }>) {
-  return <T numberOfLines={lines} style={{ color: CARD_INK, fontSize: size, lineHeight: Math.round(size * 1.35), fontWeight: strong ? '600' : '500' }}>{children}</T>;
-}
-
-export function LevelPill({ label, icon }: { label: string; icon?: IconName }) {
-  return (
-    <View style={styles.pill}>
-      {icon && <Icon name={icon} size={13} color={ON_CARD_PILL} />}
-      <T v="label" style={{ color: ON_CARD_PILL }}>{label}</T>
+      </SafeAreaView>
     </View>
   );
 }
 
-export function HeroFact({ icon, children }: PropsWithChildren<{ icon: IconName }>) {
+/** One to three bars. Always next to the level's name. */
+export function LevelBars({ level, color, off }: { level: Level; color: string; off: string }) {
+  const n = LEVELS.indexOf(level);
   return (
-    <View style={{ flexDirection: 'row', gap: 10 }}>
-      <Icon name={icon} size={21} color={CARD_INK} />
-      <View style={{ flex: 1 }}><CardText strong>{children}</CardText></View>
+    <View aria-hidden style={styles.bars}>
+      {[6, 10, 14].map((height, i) => <View key={height} style={{ width: 4, height, borderRadius: 2, backgroundColor: i <= n ? color : off }} />)}
+    </View>
+  );
+}
+
+/** Two or three numbers in a row, each with what it counts under it. */
+export function Facts({ facts }: { facts: [value: string | number, label: string][] }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.facts, { borderColor: t.line }]}>
+      {facts.map(([value, label], i) => (
+        <View key={label} accessible accessibilityLabel={`${value} ${label}`} style={{ flex: i ? 1 : 1.1 }}>
+          <T v="title" style={{ fontSize: 26, lineHeight: 32, fontVariant: ['tabular-nums'] }}>{value}</T>
+          <T v="small" tone="muted">{label}</T>
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
-  inner: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 10, paddingBottom: 24, gap: 14 },
-  bar: { flexDirection: 'row', justifyContent: 'space-between' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, backgroundColor: CARD_PILL },
+  inner: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 10 },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', zIndex: 1 },
+  words: { paddingTop: 20, gap: 14 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 14 },
+  facts: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1 },
 });

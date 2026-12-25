@@ -2,8 +2,7 @@ import type { IconName } from '@/components/icon';
 import { kitLabel } from '@/data/equipment';
 import { getExercise } from '@/data/exercises';
 import { READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
-import { CATEGORIES, LEVELS, READY_ROUTINES, type ReadyRoutine } from '@/data/routines';
-import { CARD_COLORS } from './card-colors';
+import { CATEGORIES, type ReadyRoutine } from '@/data/routines';
 import { plural } from './format';
 import { WEEKDAYS } from './options';
 import { TRAINER_NAME } from './trainer';
@@ -49,12 +48,6 @@ export const itemsOf = (w: Pick<Workout, 'exercises'>): PlanItem[] => w.exercise
 /** The things to save when a ready-made routine is copied. */
 export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, restSeconds: r.restSeconds, from: 'ready' as const, readyId: r.id });
 
-/** Colour shows the level on Explore. Routines next to each other at the same level take turns with its two colours. */
-export function readyColor(r: ReadyRoutine): number {
-  const pair = READY_ROUTINES.filter((x) => x.category === r.category && x.level === r.level);
-  return LEVELS.indexOf(r.level) * 2 + (pair.indexOf(r) % 2);
-}
-
 /** The id kept with a copy of one of a week's workouts. */
 export const weekCopyId = (w: ReadyWeek, workout: number): string => `${w.id}:${workout}`;
 
@@ -66,20 +59,6 @@ export const copiesOf = (w: ReadyWeek) => w.workouts.map((x, i) => ({ title: `${
 
 /** Which workout falls on which of the chosen days: they take turns. */
 export const turnsOf = (w: ReadyWeek, days: number[]): { day: number; workout: number }[] => days.map((day, i) => ({ day, workout: i % w.workouts.length }));
-
-/** Weeks come after the single routines of their level, and carry on taking turns with its two colours. */
-export function weekColor(w: ReadyWeek): number {
-  const same = (x: Pick<ReadyWeek, 'category' | 'level'>) => x.category === w.category && x.level === w.level;
-  return LEVELS.indexOf(w.level) * 2 + ((READY_ROUTINES.filter(same).length + READY_WEEKS.filter(same).indexOf(w)) % 2);
-}
-
-/** The colour someone picked, or the one it had on Explore, or one that stays the same for that routine. */
-export function colorOf(r: Pick<Routine, 'id' | 'color' | 'readyId'>): number {
-  if (r.color !== undefined && CARD_COLORS[r.color]) return r.color;
-  const ready = READY_ROUTINES.find((x) => x.id === r.readyId);
-  const week = weekOfCopy(r.readyId);
-  return ready ? readyColor(ready) : week ? weekColor(week) : [...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % CARD_COLORS.length;
-}
 
 /** Exercises where a sturdy chair does the job of a bench. */
 const CHAIR_WILL_DO = ['one-arm-row', 'shoulder-press', 'bench-dip', 'split-squat', 'step-up'];

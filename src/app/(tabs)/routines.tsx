@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Figure } from '@/components/figure';
 import { Icon } from '@/components/icon';
 import { NewRoutineSheet } from '@/components/new-routine-sheet';
 import { Sheet, SheetRow } from '@/components/sheet';
-import { CardText } from '@/components/routine-hero';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
 import { archive, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
-import { CARD_COLORS, CARD_FAINT, CARD_INK, ON_CARD_PILL } from '@/lib/card-colors';
 import { plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
+import { leadOf } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
-import { colorOf, dayNames, infoOf, nameOf } from '@/lib/routine';
+import { dayNames, infoOf, itemsOf, nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { listed, nextRoutine } from '@/lib/training';
@@ -81,10 +81,11 @@ export default function Routines() {
 
 /** Always in reach above the menu, however long the list gets. */
 function ExploreButton() {
+  const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.push('/ready')} style={({ pressed }) => [styles.explore, { opacity: pressed ? 0.85 : 1 }]}>
-      <Icon name="explore" size={22} color={CARD_INK} />
-      <CardText size={16} strong>Explore routines</CardText>
+    <Pressable accessibilityRole="button" onPress={() => router.push('/ready')} style={({ pressed }) => [styles.explore, { backgroundColor: t.text, opacity: pressed ? 0.85 : 1 }]}>
+      <Icon name="explore" size={22} color={t.bg} />
+      <T v="strong" style={{ fontSize: 16, color: t.bg }}>Explore routines</T>
     </Pressable>
   );
 }
@@ -106,42 +107,45 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
 
   const { done, planned } = progressOf(week);
   const items = day?.items ?? routine?.items ?? [];
-  // A workout with no routine behind it keeps the app's own colour.
-  const from = active?.routineId ? (routines.find((r) => r.id === active.routineId) ?? { id: active.routineId, readyId: active.routineId }) : active ? null : routine;
-  const fill = from ? CARD_COLORS[colorOf(from)].fill : t.soft;
+  // While a workout is on, the picture is of what is being done.
+  const lead = active ? leadOf({ items: itemsOf(active) }) : leadOf({ items, readyId: routine!.readyId });
   const begin = () => {
     useStore.getState().startRoutine(routine!.id);
     router.navigate('/');
   };
   return (
-    <View style={[styles.next, { backgroundColor: fill }]}>
-      <View style={{ gap: 3 }}>
-        <CardText size={14} strong>{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</CardText>
-        <T v="title" header style={{ color: CARD_INK }}>{active ? active.title.trim() || 'Workout' : nameOf(routine!)}</T>
-        {!active && <CardText>{infoOf(items, routine!.restSeconds)}</CardText>}
+    <View style={[styles.next, { backgroundColor: t.accent }]}>
+      <View style={{ flexDirection: 'row', gap: 14 }}>
+        <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
+          <T v="strong" tone="onAccent">{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</T>
+          <T v="title" header tone="onAccent" style={styles.name}>{active ? active.title.trim() || 'Workout' : nameOf(routine!)}</T>
+          {!active && <T tone="onAccent">{infoOf(items, routine!.restSeconds)}</T>}
+        </View>
+        {lead && <View style={styles.stage}><Figure exerciseId={lead} width={128} height={138} /></View>}
       </View>
       {planned > 0 && (
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? CARD_INK : CARD_FAINT }]} />)}
+            {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? t.onAccent : `${t.onAccent}47` }]} />)}
           </View>
           <Row>
-            <CardText size={13}>{done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</CardText>
-            <CardText size={13} strong>{done} of {planned} done</CardText>
+            <T v="small" tone="onAccent">{done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</T>
+            <T v="label" tone="onAccent" style={{ fontSize: 13 }}>{done} of {planned} done</T>
           </Row>
         </View>
       )}
       {active ? (
-        <Button icon="play" label="Back to workout" color={CARD_INK} onColor={ON_CARD_PILL} onPress={() => router.navigate('/')} style={styles.start} />
+        <Button icon="play" label="Back to workout" color={t.bg} onColor={t.text} onPress={() => router.navigate('/')} style={styles.start} />
       ) : (
         // One workout a day is enough to offer. Another can still be started from its own page.
-        !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} color={CARD_INK} onColor={ON_CARD_PILL} disabled={!items.length} onPress={begin} style={styles.start} />
+        !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} color={t.bg} onColor={t.text} disabled={!items.length} onPress={begin} style={styles.start} />
       )}
     </View>
   );
 }
 
 function List({ routines, week, onChoose }: { routines: Routine[]; week: WeekDay[]; onChoose: (c: RoutineChoice) => void }) {
+  const t = useTheme();
   const profile = useStore((s) => s.profile)!;
   const when = (r: Routine) => {
     const days = daysOf(profile, r.id);
@@ -158,13 +162,18 @@ function List({ routines, week, onChoose }: { routines: Routine[]; week: WeekDay
             { icon: 'archive', label: 'Archive', onPress: () => archive(r) },
             { icon: 'trash', label: 'Delete', danger: true, onPress: () => onChoose({ id: r.id, mode: 'delete' }) },
           ]}>
-          <View style={[styles.row, { backgroundColor: CARD_COLORS[colorOf(r)].fill }]}>
+          <View style={[styles.row, { backgroundColor: t.card, borderColor: t.line }]}>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
-              <CardText size={19} strong>{nameOf(r)}</CardText>
-              <CardText size={14}>{when(r)}</CardText>
-              <CardText size={14}>{infoOf(r.items, r.restSeconds)}</CardText>
+              <View style={[styles.thumb, { backgroundColor: t.inset }]}>
+                {leadOf(r) ? <Figure exerciseId={leadOf(r)!} width={84} height={84} /> : <Icon name="figure" size={30} color={t.muted} />}
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T v="strong" style={{ fontSize: 18, lineHeight: 23 }}>{nameOf(r)}</T>
+                <T tone="soft" style={{ fontSize: 14, lineHeight: 20 }}>{when(r)}</T>
+                <T tone="muted" style={{ fontSize: 14, lineHeight: 20 }}>{infoOf(r.items, r.restSeconds)}</T>
+              </View>
             </Pressable>
-            <IconButton onCard icon="more" label={`More for ${nameOf(r)}`} onPress={() => onChoose({ id: r.id, mode: 'menu' })} />
+            <IconButton round icon="more" label={`More for ${nameOf(r)}`} onPress={() => onChoose({ id: r.id, mode: 'menu' })} />
           </View>
         </SwipeRow>
       ))}
@@ -174,10 +183,13 @@ function List({ routines, week, onChoose }: { routines: Routine[]; week: WeekDay
 
 const styles = StyleSheet.create({
   next: { borderRadius: 30, padding: 20, gap: 14 },
-  explore: { width: '100%', maxWidth: 480, minHeight: 54, borderRadius: 27, paddingHorizontal: 18, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#F4F5F7', boxShadow: '0 6px 20px rgba(0,0,0,0.5)' },
+  explore: { width: '100%', maxWidth: 480, minHeight: 54, borderRadius: 27, paddingHorizontal: 18, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, boxShadow: '0 6px 20px rgba(0,0,0,0.5)' },
   bar: { flex: 1, height: 6, borderRadius: 3 },
   start: { borderRadius: 26 },
   list: { gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 26, paddingVertical: 14, paddingLeft: 18, paddingRight: 14 },
-  open: { flex: 1, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 26, borderWidth: 1, padding: 8, paddingRight: 12 },
+  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  thumb: { width: 84, height: 84, borderRadius: 19, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  stage: { alignSelf: 'center', borderRadius: 22, overflow: 'hidden' },
+  name: { fontSize: 28, lineHeight: 31, fontWeight: '800', letterSpacing: -0.8 },
 });

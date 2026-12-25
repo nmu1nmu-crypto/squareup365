@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { getExercise } from '@/data/exercises';
 import { DAYS_A_WEEK, USUAL_DAYS, type ReadyWeek } from '@/data/ready-weeks';
-import { LEVEL_FOR } from '@/data/routines';
-import { CARD_COLORS } from '@/lib/card-colors';
-import { goalOf, WEEKDAYS } from '@/lib/options';
-import { dayNames, infoOf, kitFor, nameOf, tipsFor, turnsOf, weekColor, weekCopyId, weekOfCopy } from '@/lib/routine';
+import { readyLead } from '@/lib/lead';
+import { WEEKDAYS } from '@/lib/options';
+import { dayNames, infoOf, kitFor, nameOf, tipsFor, turnsOf, weekCopyId, weekOfCopy } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -14,8 +13,8 @@ import { estimateMinutes, listed } from '@/lib/training';
 import { weekRoutines } from '@/lib/week';
 import { DayPicker } from './choices';
 import { Icon } from './icon';
-import { ReadyItems } from './ready-items';
-import { CardText, HeroFact, LevelPill, RoutineHero } from './routine-hero';
+import { ReadyItems, ReadyWords } from './ready-items';
+import { RoutineHero, STAGE } from './routine-hero';
 import { Sheet } from './sheet';
 import { Button, Card, Columns, Screen, T } from './ui';
 
@@ -28,7 +27,6 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
   const [shut, setShut] = useState<number[]>(w.workouts.map((_, i) => i).slice(1));
   const [adding, setAdding] = useState(false);
 
-  const goal = goalOf(w.goal);
   const all = w.workouts.flatMap((x) => x.items);
   const minutes = w.workouts.map((x) => estimateMinutes(x.items, w.restSeconds));
   const [least, most] = [Math.min(...minutes), Math.max(...minutes)];
@@ -37,20 +35,9 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
 
   return (
     <Screen
-      hero={{ color: CARD_COLORS[weekColor(w)].fill, content: (
-        <RoutineHero color={weekColor(w)} fallback="/ready">
-          <CardText size={32} strong>{w.title}</CardText>
-          <View style={styles.level}>
-            <LevelPill label={w.level} />
-            <CardText size={14}>{LEVEL_FOR[w.level]}</CardText>
-          </View>
-          <CardText size={16}>{w.note}</CardText>
-          <View style={{ gap: 8 }}>
-            <HeroFact icon={goal.icon}>{goal.label}: {goal.aim.toLowerCase()}</HeroFact>
-            <HeroFact icon="calendar">{DAYS_A_WEEK} days a week, {w.workouts.length} different workouts</HeroFact>
-            <HeroFact icon="workout">About {least === most ? most : `${least} to ${most}`} minutes each</HeroFact>
-            <HeroFact icon="exercises">{kitFor(all).join(', ') || 'No equipment'}</HeroFact>
-          </View>
+      hero={{ color: STAGE, content: (
+        <RoutineHero exerciseId={readyLead(w.id)} height={300} fallback="/ready">
+          <ReadyWords card={w} facts={[[least === most ? most : `${least}–${most}`, 'minutes'], [DAYS_A_WEEK, 'days a week'], [w.workouts.length, 'workouts']]} kit={kitFor(all)} />
         </RoutineHero>
       ) }}
       footer={mine ? <Button label="Open my routines" onPress={() => router.navigate('/routines')} /> : <Button icon="plus" label="Add this week" onPress={() => setAdding(true)} />}>
@@ -116,6 +103,5 @@ function AddWeekSheet({ week: w, open, onClose }: { week: ReadyWeek; open: boole
 }
 
 const styles = StyleSheet.create({
-  level: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
 });

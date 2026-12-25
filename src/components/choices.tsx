@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CARD_FAINT, CARD_INK, ON_CARD_PILL } from '@/lib/card-colors';
 import { MINUTES, WEEKDAYS } from '@/lib/options';
 import { useTheme } from '@/lib/theme';
 import type { Profile } from '@/lib/types';
@@ -28,8 +27,8 @@ export function Choice({ on, onPress, title, detail, art, top, note }: { on: boo
 export type Days = Profile['daysPerWeek'];
 export const isPlannable = (days: number[]): boolean => days.length >= 2 && days.length <= 5;
 
-/** Tap the days you can train. Suggested weeks take up to five, because the plans stop there. `onCard` suits a coloured routine card. */
-export function DayPicker({ value, onChange, max = 5, onCard }: { value: number[]; onChange: (days: number[]) => void; max?: number; onCard?: boolean }) {
+/** Tap the days you can train. Suggested weeks take up to five, because the plans stop there. */
+export function DayPicker({ value, onChange, max = 5 }: { value: number[]; onChange: (days: number[]) => void; max?: number }) {
   const t = useTheme();
   return (
     <View accessibilityLabel="Days of the week" style={{ flexDirection: 'row', gap: 6 }}>
@@ -45,8 +44,8 @@ export function DayPicker({ value, onChange, max = 5, onCard }: { value: number[
             aria-checked={on}
             disabled={full}
             onPress={() => onChange(on ? value.filter((x) => x !== i) : [...value, i].sort((a, b) => a - b))}
-            style={[styles.day, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line, opacity: full ? 0.4 : 1 }, onCard && { backgroundColor: on ? CARD_INK : CARD_FAINT, borderWidth: 0, borderRadius: 26 }]}>
-            <T v="strong" tone={on ? 'onAccent' : 'body'} style={onCard && { color: on ? ON_CARD_PILL : CARD_INK }}>{d[0]}</T>
+            style={[styles.day, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line, opacity: full ? 0.4 : 1 }]}>
+            <T v="strong" tone={on ? 'onAccent' : 'body'}>{d[0]}</T>
           </Pressable>
         );
       })}

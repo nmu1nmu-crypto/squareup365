@@ -1,7 +1,7 @@
 import { BODY_PARTS, getExercise } from '@/data/exercises';
 import { DAYS_A_WEEK, READY_WEEKS, USUAL_DAYS } from '@/data/ready-weeks';
 import { READY_ROUTINES } from '@/data/routines';
-import { colorOf, copiesOf, readyColor, turnsOf, weekColor, weekOfCopy } from '@/lib/routine';
+import { copiesOf, turnsOf, weekOfCopy } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { estimateMinutes, setsByPart } from '@/lib/training';
 
@@ -71,19 +71,10 @@ test('adding a week makes one routine for each workout and puts them on the chos
   expect(s().profile!.daysPerWeek).toBe(DAYS_A_WEEK);
   // The old one keeps its place in the list.
   expect(s().routines.find((r) => r.id === old)!.deletedAt).toBeFalsy();
-  expect(copies.map(colorOf)).toEqual([weekColor(two), weekColor(two)]);
 
   const four = READY_WEEKS.find((w) => w.workouts.length === 4)!;
   const before = s().profile!.week!.days;
   s().addWeek(four, null);
   expect(s().routines.filter((r) => weekOfCopy(r.readyId) === four)).toHaveLength(4);
   expect(s().profile!.week!.days).toEqual(before);
-});
-
-test('a week never has the same colour as the card before it', () => {
-  for (const w of READY_WEEKS) {
-    const same = <T extends { category: string; level: string }>(list: T[]) => list.filter((r) => r.category === w.category && r.level === w.level);
-    const row = [...same(READY_ROUTINES).map(readyColor), ...same(READY_WEEKS).map(weekColor)];
-    row.slice(1).forEach((c, i) => expect(c).not.toBe(row[i]));
-  }
 });

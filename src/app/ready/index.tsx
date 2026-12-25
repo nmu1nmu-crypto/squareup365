@@ -1,134 +1,209 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { FilterBar } from '@/components/filter-bar';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Figure } from '@/components/figure';
 import { Icon } from '@/components/icon';
-import { CardText, LevelPill } from '@/components/routine-hero';
+import { LevelBars, STAGE } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
-import { Button, Card, Screen, T } from '@/components/ui';
+import { Button, Card, RoundButton, Row, Screen, Switchy, T } from '@/components/ui';
 import { DAYS_A_WEEK, READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
-import { CATEGORIES, LEVELS, READY_ROUTINES, type Level, type ReadyRoutine } from '@/data/routines';
-import { CARD_COLORS } from '@/lib/card-colors';
+import { CATEGORIES, LEVELS, READY_ROUTINES, type Category, type Level, type ReadyRoutine } from '@/data/routines';
 import { useLayout } from '@/lib/hooks';
-import { plural } from '@/lib/format';
+import { readyLead } from '@/lib/lead';
 import { GOALS, goalOf } from '@/lib/options';
-import { needsNothing, readyColor, weekColor, weekOfCopy } from '@/lib/routine';
+import { needsNothing, weekOfCopy } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { estimateMinutes, listed } from '@/lib/training';
 import type { Goal } from '@/lib/types';
 
-/** Ready-made routines by category, in colours that show the level. */
+type ReadyCard = ReadyRoutine | ReadyWeek;
+/** By category, then level. Each level's four-day weeks follow its single routines. */
+const ALL: ReadyCard[] = CATEGORIES.flatMap((c) => LEVELS.flatMap((l) => [...READY_ROUTINES, ...READY_WEEKS].filter((r) => r.category === c.id && r.level === l)));
+const KINDS: { id: Category | null; title: string }[] = [...CATEGORIES, { id: null, title: 'Everything' }];
+const bareOf = (r: ReadyCard) => ('workouts' in r ? r.workouts.every(needsNothing) : needsNothing(r));
+const GAP = 12;
+
+/** Ready-made routines, one big poster at a time. The name at the top changes the kind of workout. */
 export default function Explore() {
   const t = useTheme();
-  const edge = useLayout().two ? 28 : 20;
+  const { two, width } = useLayout();
+  const edge = two ? 28 : 20;
   const routines = useStore((s) => s.routines);
+  const [kind, setKind] = useState<Category | null>('full');
   const [level, setLevel] = useState<Level | null>(null);
-  const [bare, setBare] = useState(false);
   const [goal, setGoal] = useState<Goal | null>(null);
-  const [asking, setAsking] = useState(false);
-  const pick = (g: Goal | null) => {
-    setGoal(g);
-    setAsking(false);
-  };
+  const [bare, setBare] = useState(false);
+  const [sheet, setSheet] = useState<'kind' | 'filter' | null>(null);
+  const [stage, setStage] = useState(0);
+
+  const close = () => setSheet(null);
   const clear = () => {
     setLevel(null);
-    setBare(false);
     setGoal(null);
+    setBare(false);
   };
-  const fits = (r: { level: Level; goal: Goal }) => (!level || r.level === level) && (!goal || r.goal === goal);
-  const shown = READY_ROUTINES.filter((r) => fits(r) && (!bare || needsNothing(r)));
-  const weeks = READY_WEEKS.filter((w) => fits(w) && (!bare || w.workouts.every(needsNothing)));
+  const fitting = ALL.filter((r) => (!level || r.level === level) && (!goal || r.goal === goal) && (!bare || bareOf(r)));
+  const of = (id: Category | null) => fitting.filter((r) => !id || r.category === id);
+  const cards = of(kind);
   const mine = new Set(routines.filter(listed).map((r) => weekOfCopy(r.readyId)?.id ?? r.readyId));
+  const filters = [goal && goalOf(goal).label, bare && 'No equipment'].filter(Boolean).join(', ');
+  const across = two ? 340 : Math.min(380, width - edge * 2 - 16);
+
   return (
-    <Screen>
-      <FilterBar
-        label="Goal, level and equipment"
-        filters={[
-          { key: 'goal', label: goal ? goalOf(goal).label : 'Goal', on: !!goal, menu: true, onPress: () => setAsking(true) },
-          { key: 'all', label: 'All', on: !level && !bare && !goal, onPress: clear },
-          ...LEVELS.map((l) => ({ key: l, label: l, on: level === l, onPress: () => setLevel(level === l ? null : l) })),
-          { key: 'bare', label: 'No equipment', on: bare, onPress: () => setBare(!bare) },
-        ]}
-      />
-      {goal && shown.length > 0 && (
-        <View style={styles.count}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T v="strong">{plural(shown.length + weeks.length, 'routine')}</T>
-            <T v="small">{goalOf(goal).detail}</T>
-          </View>
-          <Button kind="quiet" label="Clear" onPress={() => setGoal(null)} style={{ minHeight: 44, paddingHorizontal: 16 }} />
+    <Screen fill>
+      <View style={{ gap: 2 }}>
+        <Row>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${KINDS.find((k) => k.id === kind)!.title}, ${cards.length} to choose from. Change the kind of workout`} onPress={() => setSheet('kind')} style={({ pressed }) => [styles.kind, { opacity: pressed ? 0.7 : 1 }]}>
+            <T v="title" style={[styles.big, { flexShrink: 1 }]}>{KINDS.find((k) => k.id === kind)!.title}</T>
+            <Icon name="down" size={26} color={t.ink} />
+          </Pressable>
+          <RoundButton icon="filter" label={filters ? `Goal and equipment: ${filters}` : 'Goal and equipment'} primary={!!filters} onPress={() => setSheet('filter')} />
+        </Row>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Level" style={styles.levels}>
+          {[null, ...LEVELS].map((l) => (
+            <Pressable key={l ?? 'all'} accessibilityRole="radio" accessibilityState={{ checked: level === l }} aria-checked={level === l} hitSlop={{ left: 8, right: 8 }} onPress={() => setLevel(l)} style={styles.level}>
+              <T v="strong" tone={level === l ? 'accent' : 'muted'}>{l ?? 'All'}</T>
+            </Pressable>
+          ))}
         </View>
-      )}
-      {!shown.length && (
+        {!!filters && (
+          <Row>
+            <T tone="soft" style={{ flex: 1 }}>{filters}</T>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear goal and equipment" onPress={() => { setGoal(null); setBare(false); }} style={styles.level}><T v="strong">Clear</T></Pressable>
+          </Row>
+        )}
+      </View>
+
+      {cards.length ? (
+        // A new list starts from its first poster again.
+        <FlatList
+          key={[kind, level, goal, bare].join()}
+          horizontal
+          data={[...cards, null]}
+          keyExtractor={(r) => r?.id ?? 'ask'}
+          renderItem={({ item: r }) => (r ? <Poster card={r} width={across} stage={stage} onStage={setStage} mine={mine.has(r.id)} /> : <Ask width={across} />)}
+          snapToInterval={across + GAP}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          initialNumToRender={2}
+          windowSize={5}
+          showsHorizontalScrollIndicator={false}
+          style={[styles.deck, { marginHorizontal: -edge }]}
+          contentContainerStyle={{ gap: GAP, paddingHorizontal: edge }}
+        />
+      ) : (
         <Card>
-          <T v="heading" header>Nothing fits all of those</T>
+          <T v="heading" header>Nothing fits all of that here</T>
           {goal === 'strength' && bare ? (
             <>
               <T>Getting stronger needs something heavy to lift. Without equipment, building muscle is the closest.</T>
               <Button label="Show Muscle instead" onPress={() => setGoal('muscle')} />
             </>
           ) : (
-            <Button label="Clear filters" onPress={clear} />
+            fitting.length > 0 && <Button label={`See ${fitting.length} in other kinds`} onPress={() => setKind(null)} />
           )}
+          <Button kind="quiet" label="Clear filters" onPress={clear} />
         </Card>
       )}
-      {!goal && <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/trainer', params: { way: 'say' } })} style={({ pressed }) => [styles.ask, { backgroundColor: t.accent, opacity: pressed ? 0.85 : 1 }]}>
-        <View style={{ flex: 1, gap: 3 }}>
-          <T v="heading" tone="onAccent">Can’t find one that fits?</T>
-          <T tone="onAccent" style={{ fontSize: 14, lineHeight: 20 }}>Tell {TRAINER_NAME} your time, equipment and the muscles you want to train.</T>
-        </View>
-        <Icon name="spark" size={32} color={t.onAccent} />
-      </Pressable>}
-      {CATEGORIES.map((c) => {
-        // Each level's four-day weeks follow its single routines.
-        const cards = LEVELS.flatMap((l) => [...shown, ...weeks].filter((r) => r.category === c.id && r.level === l));
-        return (
-          cards.length > 0 && (
-            <View key={c.id} style={{ marginTop: 10, gap: 12 }}>
-              <View style={{ gap: 2 }}>
-                <T v="heading" header>{c.title}</T>
-                <T v="small" tone="muted">{c.note}</T>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -edge, flexGrow: 0 }} contentContainerStyle={{ gap: 12, paddingHorizontal: edge }}>
-                {cards.map((r) => <ReadyCard key={r.id} card={r} mine={mine.has(r.id)} />)}
-              </ScrollView>
-            </View>
-          )
-        );
-      })}
-      <Sheet open={asking} onClose={() => setAsking(false)} title="What’s your goal?">
+
+      <Sheet open={sheet === 'kind'} onClose={close} title="What do you want to do?">
         <View>
-          {GOALS.map((g, i) => <SheetRow key={g.value} first={i === 0} icon={g.icon} title={`${g.label}: ${g.aim.toLowerCase()}`} detail={g.detail} on={goal === g.value} onPress={() => pick(g.value)} />)}
+          {KINDS.map((k, i) => {
+            const n = of(k.id).length;
+            const on = k.id === kind;
+            return (
+              <Pressable key={k.title} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${k.title}, ${n}`} onPress={() => { setKind(k.id); close(); }} style={({ pressed }) => [styles.row, { borderColor: t.line, borderTopWidth: i ? 1 : 0, opacity: pressed ? 0.7 : 1 }]}>
+                <T v="strong" tone={on ? 'accent' : n ? 'text' : 'muted'} style={{ flex: 1, fontSize: 18, lineHeight: 24 }}>{k.title}</T>
+                <T tone="muted" style={{ fontVariant: ['tabular-nums'] }}>{n}</T>
+              </Pressable>
+            );
+          })}
         </View>
-        <Button kind="quiet" label="Any goal" onPress={() => pick(null)} />
+      </Sheet>
+      <Sheet open={sheet === 'filter'} onClose={close} title="Goal and equipment">
+        <Row style={{ minHeight: 48 }}>
+          <T v="strong" style={{ flex: 1, fontSize: 16 }}>No equipment</T>
+          <Switchy label="No equipment" value={bare} onChange={setBare} />
+        </Row>
+        <View>
+          {GOALS.map((g) => <SheetRow key={g.value} icon={g.icon} title={`${g.label}: ${g.aim.toLowerCase()}`} detail={g.detail} on={goal === g.value} onPress={() => setGoal(goal === g.value ? null : g.value)} />)}
+        </View>
+        <Button label={cards.length ? `Show ${cards.length}` : 'Done'} onPress={close} />
       </Sheet>
     </Screen>
   );
 }
 
-function ReadyCard({ card: r, mine }: { card: ReadyRoutine | ReadyWeek; mine: boolean }) {
+/** The figure on black, over a block of the app's own colour with the name and the numbers. */
+function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; width: number; stage: number; onStage: (height: number) => void; mine: boolean }) {
+  const t = useTheme();
   const week = 'workouts' in r ? r : null;
   const minutes = Math.max(...('workouts' in r ? r.workouts : [r]).map((x) => estimateMinutes(x.items, r.restSeconds)));
-  const often = week ? `${DAYS_A_WEEK} days a week` : `${(r as ReadyRoutine).timesPerWeek} times a week`;
+  const days = 'workouts' in r ? DAYS_A_WEEK : r.timesPerWeek;
+  const goal = goalOf(r.goal).label;
+  const facts: [number, string][] = [[minutes, week ? 'minutes or less' : 'minutes'], [days, 'days a week'], ...(week ? [[week.workouts.length, 'workouts'] as [number, string]] : [])];
+  // Every poster is the same height, so the first one to be measured speaks for all of them.
+  const height = Math.min(stage || width * 0.8, width * 0.95);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${r.title}, ${r.level}, ${goalOf(r.goal).label}, ${minutes} minutes, ${often}${week ? `, ${week.workouts.length} different workouts` : ''}${mine ? ', in your routines' : ''}`}
+      accessibilityLabel={`${r.title}, ${r.level}, ${goal}, ${facts.map((f) => f.join(' ')).join(', ')}${mine ? ', in your routines' : ''}`}
       onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })}
-      style={({ pressed }) => [styles.card, { backgroundColor: CARD_COLORS['workouts' in r ? weekColor(r) : readyColor(r)].fill, opacity: pressed ? 0.8 : 1 }]}>
-      <LevelPill label={r.level} icon={mine ? 'check' : undefined} />
-      <CardText size={19} strong>{r.title}</CardText>
-      <View style={{ flex: 1 }} />
-      <CardText size={13} strong>{goalOf(r.goal).label}</CardText>
-      <CardText size={13}>{`${week ? `${week.workouts.length} workouts\nUp to ` : ''}${minutes} min\n${often}`}</CardText>
+      style={({ pressed }) => [styles.poster, { width, backgroundColor: t.accent, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
+      <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h !== stage) onStage(h); }} style={styles.stage}>
+        <Figure exerciseId={readyLead(r.id)} width={width - 2} height={height} />
+        {mine && (
+          <View style={[styles.mine, { backgroundColor: t.raised }]}>
+            <Icon name="check" size={14} color={t.text} />
+            <T v="label">In your routines</T>
+          </View>
+        )}
+      </View>
+      <View style={styles.words}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <LevelBars level={r.level} color={t.onAccent} off={`${t.onAccent}47`} />
+          <T v="strong" tone="onAccent">{r.level}, {r.goal === 'hiit' ? goal : goal.toLowerCase()}</T>
+        </View>
+        {/* Room for two lines, so the numbers line up from poster to poster. */}
+        <View style={{ minHeight: 88 }}><T tone="onAccent" numberOfLines={3} style={[styles.name, r.title.length > 18 && { fontSize: 32, lineHeight: 38 }]}>{r.title}</T></View>
+        <View style={{ flexDirection: 'row', gap: 20 }}>
+          {facts.map(([n, label]) => (
+            <View key={label}>
+              <T v="number" tone="onAccent">{n}</T>
+              <T v="small" tone="onAccent">{label}</T>
+            </View>
+          ))}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** The last poster, for when none of them were right. */
+function Ask({ width }: { width: number }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/trainer', params: { way: 'say' } })} style={({ pressed }) => [styles.poster, styles.ask, { width, backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
+      <Icon name="spark" size={44} color={t.ink} />
+      <T v="title" style={styles.big}>Can’t find one that fits?</T>
+      <T style={{ fontSize: 16, lineHeight: 23 }}>Tell {TRAINER_NAME} your time, equipment and the muscles you want to train.</T>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  ask: { borderRadius: 26, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  count: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  card: { width: 158, minHeight: 164, borderRadius: 28, padding: 14, gap: 8 },
+  kind: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  big: { fontSize: 32, lineHeight: 37, fontWeight: '700', letterSpacing: -0.8 },
+  levels: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
+  level: { minHeight: 44, justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  deck: { flexGrow: 1, minHeight: 420, maxHeight: 640 },
+  poster: { borderRadius: 34, borderWidth: 1, overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 190, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: STAGE, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
+  mine: { position: 'absolute', left: 16, top: 16, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  words: { padding: 22, paddingTop: 18, gap: 12 },
+  name: { fontSize: 38, lineHeight: 44, fontWeight: '800', letterSpacing: -1.3 },
+  ask: { justifyContent: 'center', padding: 28, gap: 16 },
 });

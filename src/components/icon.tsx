@@ -42,6 +42,7 @@ const PATHS = {
   archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
   restore: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3',
   sort: 'M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4',
+  filter: 'M4 7h16M7 12h10M10 17h4',
   moon: 'M19 14a8 8 0 1 1-9-10a7 7 0 0 0 9 10',
   figure: 'M12 3a2 2 0 1 0 0 4a2 2 0 0 0 0-4M4 9h16M12 9v6M12 15l-4 6M12 15l4 6',
 };

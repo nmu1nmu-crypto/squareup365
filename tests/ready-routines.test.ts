@@ -1,21 +1,16 @@
 import { BODY_PARTS, getExercise } from '@/data/exercises';
 import { CATEGORIES, LEVELS, READY_ROUTINES } from '@/data/routines';
-import { CARD_COLORS } from '@/lib/card-colors';
-import { colorOf, copyOf, needsNothing, readyColor, tipsFor } from '@/lib/routine';
+import { copyOf, needsNothing, tipsFor } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
 
 const WEEKLY = { Beginner: 12, Intermediate: 18, Advanced: 22 };
 const LANDINGS = { Beginner: 0, Intermediate: 100, Advanced: 120 };
 
-test('every category has two or more routines at each level, and neighbours have different colours', () => {
+test('every category has two or more routines at each level', () => {
   expect(new Set(READY_ROUTINES.map((r) => r.id)).size).toBe(READY_ROUTINES.length);
   for (const c of CATEGORIES)
-    for (const [n, l] of LEVELS.entries()) expect(READY_ROUTINES.filter((r) => r.category === c.id && r.level === l).map(readyColor)).toEqual(expect.arrayContaining([n * 2, n * 2 + 1]));
-  for (const [i, r] of READY_ROUTINES.entries()) {
-    const next = READY_ROUTINES[i + 1];
-    if (next?.category === r.category && next.level === r.level) expect(readyColor(next)).not.toBe(readyColor(r));
-  }
+    for (const l of LEVELS) expect(READY_ROUTINES.filter((r) => r.category === c.id && r.level === l).length).toBeGreaterThanOrEqual(2);
   for (const r of READY_ROUTINES.filter((x) => ['ten', 'none', 'hiit'].includes(x.category))) expect(needsNothing(r)).toBe(true);
   for (const r of READY_ROUTINES.filter((x) => x.category === 'ten')) expect(estimateMinutes(r.items, r.restSeconds)).toBeLessThanOrEqual(10);
 });
@@ -132,18 +127,11 @@ test('every goal has routines for every level, with and without equipment where 
     }
 });
 
-test('a copy keeps its colour until another is picked', () => {
+test('a copy keeps its name and its link to Explore', () => {
   const s = useStore.getState;
   const ready = READY_ROUTINES.find((r) => r.level === 'Advanced')!;
   const id = s().createRoutine(copyOf(ready));
-  const mine = () => s().routines.find((r) => r.id === id)!;
-  expect(colorOf(mine())).toBe(readyColor(ready));
-  s().updateRoutine(id, { color: 0 });
-  expect(colorOf(mine())).toBe(0);
   // It is a copy, so a new name or new exercises on Explore never change it.
   s().updateRoutine(id, { title: 'An older name' });
-  expect(mine()).toMatchObject({ title: 'An older name', readyId: ready.id });
-  // A colour from a newer version of the app, and routines that never had one.
-  expect(CARD_COLORS[colorOf({ id: 'abc', color: 99 })]).toBeDefined();
-  expect(colorOf({ id: 'abc' })).toBe(colorOf({ id: 'abc' }));
+  expect(s().routines.find((r) => r.id === id)).toMatchObject({ title: 'An older name', readyId: ready.id });
 });

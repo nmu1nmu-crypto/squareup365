@@ -2,7 +2,6 @@ import { storage } from '@/lib/storage';
 import { BODY_LAYERS } from '@/data/body.generated';
 import { EXERCISES } from '@/data/exercises';
 import { mediaFor } from '@/data/media';
-import { CARD_COLORS, CARD_INK, CARD_PILL, ON_CARD_PILL } from '@/lib/card-colors';
 import { useStore } from '@/lib/store';
 import { THEMES } from '@/lib/theme';
 
@@ -41,9 +40,4 @@ describe.each(Object.values(THEMES))('$label', (t) => {
       for (const e of EXERCISES) expect(Object.values(mediaFor(e.id, body, t.name)).every(Boolean)).toBe(true);
     }
   });
-});
-
-test('words on coloured cards are easy to read', () => {
-  for (const c of CARD_COLORS) expect(contrast(CARD_INK, c.fill)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(ON_CARD_PILL, CARD_PILL)).toBeGreaterThanOrEqual(4.5);
 });

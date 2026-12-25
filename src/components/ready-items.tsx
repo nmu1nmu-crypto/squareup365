@@ -1,10 +1,38 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { getExercise } from '@/data/exercises';
+import type { ReadyWeek } from '@/data/ready-weeks';
+import { LEVEL_FOR, type ReadyRoutine } from '@/data/routines';
 import { dose } from '@/lib/format';
+import { goalOf } from '@/lib/options';
+import { useTheme } from '@/lib/theme';
 import type { PlanItem } from '@/lib/types';
-import { Poster } from './demo';
-import { LinkRow } from './ui';
+import { Figure } from './figure';
+import { Facts, LevelBars } from './routine-hero';
+import { LinkRow, T } from './ui';
+
+/** What something on Explore is, under its figure. */
+export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWeek; facts: [string | number, string][]; kit: string[] }) {
+  const t = useTheme();
+  const goal = goalOf(card.goal);
+  return (
+    <>
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <LevelBars level={card.level} color={t.ink} off={t.raised} />
+          <T v="strong" tone="accent" style={{ flex: 1 }}>{card.level}, {goal.label === 'HIIT' ? goal.label : goal.label.toLowerCase()}</T>
+        </View>
+        <T v="title" header style={{ fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.8 }}>{card.title}</T>
+        <T style={{ fontSize: 16, lineHeight: 23 }}>{card.note}</T>
+      </View>
+      <Facts facts={facts} />
+      <View style={{ gap: 4 }}>
+        <T><T v="strong">You need: </T>{kit.length ? kit.join(', ') : 'nothing but some floor'}</T>
+        <T><T v="strong">Best for: </T>{LEVEL_FOR[card.level].toLowerCase()}</T>
+      </View>
+    </>
+  );
+}
 
 /** The exercises of something on Explore. Each opens its own page. */
 export function ReadyItems({ items }: { items: PlanItem[] }) {
@@ -12,7 +40,7 @@ export function ReadyItems({ items }: { items: PlanItem[] }) {
     const ex = getExercise(i.exerciseId)!;
     return (
       <View key={i.exerciseId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={styles.thumb}><Poster exercise={ex} compact /></View>
+        <View style={{ borderRadius: 14, overflow: 'hidden' }}><Figure exerciseId={ex.id} width={72} height={64} /></View>
         <View style={{ flex: 1 }}>
           <LinkRow title={ex.name} detail={`${dose(ex, i.sets, i.reps)}${ex.perSide ? ' a side' : ''}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: i.exerciseId } })} />
         </View>
@@ -20,5 +48,3 @@ export function ReadyItems({ items }: { items: PlanItem[] }) {
     );
   });
 }
-
-const styles = StyleSheet.create({ thumb: { width: 84, height: 56, borderRadius: 12, overflow: 'hidden', backgroundColor: '#000' } });

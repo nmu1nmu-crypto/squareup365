@@ -2,7 +2,6 @@ import { useScrollToTop } from 'expo-router';
 import { Children, createContext, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CARD_PILL, ON_CARD_PILL } from '@/lib/card-colors';
 import { useLayout, useMenuSpace } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
 import { Glow } from './glow';
@@ -54,12 +53,12 @@ export function Button({ label, onPress, icon, kind = 'primary', disabled, style
   );
 }
 
-/** `onCard` is for coloured routine cards. */
-export function IconButton({ icon, label, onPress, active, disabled, onCard }: { icon: IconName; label: string; onPress: () => void; active?: boolean; disabled?: boolean; onCard?: boolean }) {
+/** `round` is for buttons over a figure. */
+export function IconButton({ icon, label, onPress, active, disabled, round }: { icon: IconName; label: string; onPress: () => void; active?: boolean; disabled?: boolean; round?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.iconButton, { backgroundColor: active ? t.tint : t.raised, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }, onCard && { backgroundColor: CARD_PILL, borderRadius: 23 }]}>
-      <Icon name={icon} size={20} color={onCard ? ON_CARD_PILL : active ? t.accent : t.body} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.iconButton, { backgroundColor: active ? t.tint : t.raised, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }, round && { borderRadius: 23 }]}>
+      <Icon name={icon} size={20} color={active ? t.accent : round ? t.text : t.body} />
     </Pressable>
   );
 }
@@ -169,7 +168,7 @@ export const ScrollLock = createContext<{ locked: boolean; lock: (on: boolean) =
 /**
  * Page scaffold. `tab` screens have no header, so they clear the status bar themselves and carry the
  * glow. `footer` is a bar with a line above it; `panel` draws its own background. `float` is one button that
- * stays put above the menu. `fill` stretches a short page down to the menu. `hero` fills the top of a page that hides its header, out to the edges. Left and
+ * stays put above the menu. `fill` stretches a short page down to the menu, or to the bottom when it has none. `hero` fills the top of a page that hides its header, out to the edges. Left and
  * right insets matter on iPhone Duo, where the system bars can sit on the side of the screen.
  */
 export function Screen({ children, tab, footer, panel, float, hero, fill }: PropsWithChildren<{ tab?: boolean; fill?: boolean; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode } }>) {
@@ -186,10 +185,10 @@ export function Screen({ children, tab, footer, panel, float, hero, fill }: Prop
   const scrolling = useMemo(() => ({ locked, lock }), [locked]);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView ref={scroll} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
+      <ScrollView ref={scroll} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
         {tab && <Glow />}
         {hero?.content}
-        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: menu || 20 }]}>
+        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : ios && !fill ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }]}>
           <ScrollLock value={scrolling}>{children}</ScrollLock>
         </SafeAreaView>
       </ScrollView>

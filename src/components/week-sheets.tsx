@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { getExercise } from '@/data/exercises';
-import { CARD_INK, ON_CARD_PILL } from '@/lib/card-colors';
 import { dose } from '@/lib/format';
 import { WEEKDAYS } from '@/lib/options';
 import { changeItem, EMPTY_TITLE, infoOf, nameOf, sourceOf } from '@/lib/routine';
@@ -62,7 +61,7 @@ function ChangeDay({ open, day, scope, setScope, onClose }: { open: boolean; day
 }
 
 /** Chooses the weekdays for a routine, and says which ones it would take over. */
-export function RoutineDays({ routine, onSaved, label = 'Save days', onCard }: { routine: Routine; onSaved?: () => void; label?: string; onCard?: boolean }) {
+export function RoutineDays({ routine, onSaved, label = 'Save days' }: { routine: Routine; onSaved?: () => void; label?: string }) {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const saved = daysOf(profile, routine.id);
@@ -75,9 +74,9 @@ export function RoutineDays({ routine, onSaved, label = 'Save days', onCard }: {
   });
   return (
     <View style={{ gap: 12 }}>
-      <DayPicker value={days} max={7} onChange={setPicked} onCard={onCard} />
-      {replaced.length > 0 && <T v="small" tone="soft" style={onCard && { color: CARD_INK }}>Replaces {replaced.join(', ')}.</T>}
-      {(changed || !!onSaved) && <Button label={label} disabled={!changed} {...(onCard && { color: CARD_INK, onColor: ON_CARD_PILL })} onPress={() => { useStore.getState().setRoutineDays(routine.id, days); setPicked(null); onSaved?.(); }} />}
+      <DayPicker value={days} max={7} onChange={setPicked} />
+      {replaced.length > 0 && <T v="small" tone="soft">Replaces {replaced.join(', ')}.</T>}
+      {(changed || !!onSaved) && <Button label={label} disabled={!changed} onPress={() => { useStore.getState().setRoutineDays(routine.id, days); setPicked(null); onSaved?.(); }} />}
     </View>
   );
 }
