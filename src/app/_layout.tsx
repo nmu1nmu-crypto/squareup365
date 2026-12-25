@@ -54,7 +54,7 @@ export default function RootLayout() {
           <Stack.Screen name="trainer" options={{ title: TRAINER_NAME }} />
           <Stack.Screen name="plan" options={{ title: 'Plan your week' }} />
           <Stack.Screen name="routine/[id]" options={{ title: 'Routine', headerShown: false }} />
-          <Stack.Screen name="ready/index" options={{ title: 'Explore' }} />
+          <Stack.Screen name="ready/index" options={{ title: 'Explore', headerShown: false }} />
           <Stack.Screen name="archived" options={{ title: 'Archived routines' }} />
           <Stack.Screen name="ready/[id]" options={{ title: '', headerShown: false }} />
           <Stack.Screen name="shared" options={{ title: 'Shared routine' }} />

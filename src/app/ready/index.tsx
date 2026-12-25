@@ -5,7 +5,7 @@ import { Figure } from '@/components/figure';
 import { Icon } from '@/components/icon';
 import { LevelBars, STAGE } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
-import { Button, Card, RoundButton, Row, Screen, Switchy, T } from '@/components/ui';
+import { Button, Card, IconButton, RoundButton, Row, Screen, Switchy, T } from '@/components/ui';
 import { DAYS_A_WEEK } from '@/data/ready-weeks';
 import { CATEGORIES, LEVELS, type Category, type Level } from '@/data/routines';
 import { ON_EXPLORE, type ReadyCard } from '@/lib/explore';
@@ -52,6 +52,12 @@ export default function Explore() {
 
   return (
     <Screen fill>
+      <View style={styles.bar}>
+        {/* A page opened from a link has nothing behind it. */}
+        <IconButton round icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/routines'))} />
+        <T v="strong" header style={styles.title}>Explore</T>
+        <View style={styles.bar} />
+      </View>
       <View style={{ gap: 2 }}>
         <Row>
           <Pressable accessibilityRole="button" accessibilityLabel={`${KINDS.find((k) => k.id === kind)!.title}, ${cards.length} to choose from. Change the kind of workout`} onPress={() => setSheet('kind')} style={({ pressed }) => [styles.kind, { opacity: pressed ? 0.7 : 1 }]}>
@@ -201,6 +207,8 @@ function Ask({ width }: { width: number }) {
 }
 
 const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', alignItems: 'center', minWidth: 46 },
+  title: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 22 },
   kind: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   big: { fontSize: 32, lineHeight: 37, fontWeight: '700', letterSpacing: -0.8 },
   levels: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },

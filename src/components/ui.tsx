@@ -168,7 +168,7 @@ export const ScrollLock = createContext<{ locked: boolean; lock: (on: boolean) =
 /**
  * Page scaffold. `tab` screens have no header, so they clear the status bar themselves and carry the
  * glow. `footer` is a bar with a line above it; `panel` draws its own background. `float` is one button that
- * stays put above the menu. `fill` stretches a short page down to the menu, or to the bottom when it has none. `hero` fills the top of a page that hides its header, out to the edges. Left and
+ * stays put above the menu. `fill` stretches a short page down to the menu. On a page with no menu it stretches to the bottom, and that page must hide its header, because iOS lays the page out behind it. `hero` fills the top of a page that hides its header, out to the edges. Left and
  * right insets matter on iPhone Duo, where the system bars can sit on the side of the screen.
  */
 export function Screen({ children, tab, footer, panel, float, hero, fill }: PropsWithChildren<{ tab?: boolean; fill?: boolean; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode } }>) {
@@ -188,7 +188,7 @@ export function Screen({ children, tab, footer, panel, float, hero, fill }: Prop
       <ScrollView ref={scroll} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
         {tab && <Glow />}
         {hero?.content}
-        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : ios && !fill ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }]}>
+        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }]}>
           <ScrollLock value={scrolling}>{children}</ScrollLock>
         </SafeAreaView>
       </ScrollView>
