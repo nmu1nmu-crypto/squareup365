@@ -7,7 +7,7 @@ import { changeItem, copyAt, copyOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { buildPlan, listed, nextRoutine } from '@/lib/training';
 import type { PlanItem, Profile, Routine, Workout } from '@/lib/types';
-import { dateKey, daysOf, mergeWeekly, nextPlanned, planFor, progressOf, settle, thisWeek, weekRoutines } from '@/lib/week';
+import { alreadyIn, dateKey, daysOf, mergeWeekly, nextPlanned, planFor, progressOf, settle, thisWeek, weekRoutines } from '@/lib/week';
 
 const profile: Profile = { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 10 };
 const at = (date: string) => new Date(`${date}T10:00:00`).getTime();
@@ -286,4 +286,24 @@ test('the week list shows fewer exercise names when there is less room', () => {
   expect(linesFor(557, 7)).toBe(1);
   expect(linesFor(557, 7, 2)).toBe(1);
   expect(linesFor(1100, 0)).toBe(4);
+});
+
+test('exercises you already have are known, and never added twice', () => {
+  const { id, items } = store().routines[1];
+  const has = (to: Parameters<typeof alreadyIn>[0]) => alreadyIn(to, weekly(), store().active);
+  const [first] = ids(items);
+  expect(has({ routine: id })).toEqual(ids(items));
+  store().addToRoutine(id, first);
+  expect(ids(store().routines[1].items)).toEqual(ids(items));
+
+  // Taken out for one day, it can be added back to that day, but the routine itself still has it.
+  store().editDay(WED, false, (list) => list.slice(1));
+  expect(has({ day: String(WED) })).not.toContain(first);
+  expect(has({ day: String(WED), every: '1' })).toContain(first);
+
+  expect(has({})).toEqual([]);
+  store().start({ title: 'X', items: [] });
+  store().addExercise(first);
+  store().addExercise(first);
+  expect(has({})).toEqual([first]);
 });

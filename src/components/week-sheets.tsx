@@ -135,7 +135,7 @@ export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoi
           {!editing && <SheetRow first={!free} icon="today" title="Choose its days" onPress={() => setMode('days')} />}
           {!editing && <SheetRow icon="edit" title="Edit name and exercises" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: r.id } }))} />}
           <SheetRow first={editing} icon="copy" title="Make a copy" detail="To change without touching this one" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: `${name} copy`, items: r.items, restSeconds: r.restSeconds }) } }))} />
-          <SheetRow icon="archive" title="Archive" detail="Hides it until you want it back" onPress={then(() => archive(r))} />
+          <SheetRow icon="archive" title="Archive" detail="Moves to your Archived list" onPress={then(() => archive(r))} />
           <SheetRow icon="trash" title="Delete" onPress={() => setMode('delete')} />
         </View>
       )}
@@ -229,7 +229,7 @@ export function AddToDaySheet({ at, exerciseId, onClose, onAdded }: { at: number
     <Sheet open={!!exerciseId} onClose={onClose} title={`Add ${ex.name}`}>
       <Dose exercise={ex} value={value} onChange={(c) => setAmount({ ...amount, ...c })} />
       <ScopePicker day={{ today, weekday: day.weekday }} routine={day.routine} value={scope} onChange={setScope} />
-      <Button icon="plus" label={scope === 'once' ? `Add to ${today ? 'today' : WEEKDAYS[day.weekday]}` : `Add to ${nameOf(day.routine)}`} onPress={() => { useStore.getState().editDay(at, scope === 'every', (items) => [...items, { exerciseId: ex.id, ...value }]); onAdded(); }} />
+      <Button icon="plus" label={scope === 'once' ? `Add to ${today ? 'today' : WEEKDAYS[day.weekday]}` : `Add to ${nameOf(day.routine)}`} onPress={() => { useStore.getState().editDay(at, scope === 'every', (items) => (items.some((i) => i.exerciseId === ex.id) ? items : [...items, { exerciseId: ex.id, ...value }])); onAdded(); }} />
     </Sheet>
   );
 }

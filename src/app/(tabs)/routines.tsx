@@ -74,6 +74,8 @@ export default function Routines() {
         <View>
           <SheetRow first icon="spark" title="Plan a new week for me" detail="From your goal, days, time and equipment" onPress={option(() => router.push('/plan'))} />
           <SheetRow icon="sort" title={byName ? 'Sort by day' : 'Sort by name'} onPress={option(() => useStore.getState().updateProfile({ routinesByName: !byName }))} />
+          {/* Also here, because the Explore button can cover the row at the end of the list. */}
+          {archived > 0 && <SheetRow icon="archive" title="Archived routines" detail="Bring one back or delete it" onPress={option(() => router.push('/archived'))} />}
         </View>
       </Sheet>
     </Screen>

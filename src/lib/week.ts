@@ -38,6 +38,16 @@ export function planFor(at: number, { profile, routines }: Weekly): DayPlan {
   return { at: start, weekday, routine, items: routine ? (change?.items ?? routine.items) : [], once: !!change };
 }
 
+/** The exercises already in the place you are adding to: a routine, a day in the week, or the current workout. */
+export function alreadyIn(to: { routine?: string; day?: string; every?: string }, s: Weekly, active: Pick<Workout, 'exercises'> | null): string[] {
+  const ids = (items: { exerciseId: string }[]) => items.map((i) => i.exerciseId);
+  if (to.routine) return ids(s.routines.find((r) => r.id === to.routine)?.items ?? []);
+  if (!to.day) return ids(active?.exercises ?? []);
+  const { items, routine } = planFor(Number(to.day), s);
+  // A change for every time lands in the routine as well as on the day.
+  return ids(to.every === '1' && routine ? [...items, ...routine.items] : items);
+}
+
 export type WeekDay = DayPlan & { today: boolean; past: boolean; workout: Workout | null };
 
 /** Monday to Sunday, with the workout done on each day. */

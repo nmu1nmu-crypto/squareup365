@@ -234,7 +234,7 @@ export const useStore = create<State & Actions>()(
         addExercise: (exerciseId) => {
           const ex = getExercise(exerciseId);
           const { profile, workouts } = get();
-          if (!ex || !profile) return;
+          if (!ex || !profile || get().active?.exercises.some((e) => e.exerciseId === exerciseId)) return;
           const s = suggest(ex, targetReps(ex, profile), workouts, { ...profile, place: get().active?.place ?? profile.place });
           edit(null, (w) => ({ ...w, exercises: [...w.exercises, { exerciseId, targetReps: s.reps, sets: makeSets(startSets(ex), s.kg, s.reps) }] }));
         },
@@ -312,7 +312,7 @@ export const useStore = create<State & Actions>()(
         addToRoutine: (id, exerciseId, dose) => {
           const ex = getExercise(exerciseId);
           const routine = get().routines.find((r) => r.id === id);
-          if (!ex || !routine) return;
+          if (!ex || !routine || routine.items.some((i) => i.exerciseId === exerciseId)) return;
           const item: PlanItem = { exerciseId, sets: startSets(ex), reps: targetReps(ex, get().profile ?? { goal: 'muscle' }), ...dose };
           get().updateRoutine(id, { items: [...routine.items, item] });
         },
