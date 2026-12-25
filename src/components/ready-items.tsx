@@ -14,6 +14,7 @@ import { LinkRow, T } from './ui';
 /** What something on Explore is, under its figure. */
 export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWeek; facts: [string | number, string][]; kit: string[] }) {
   const t = useTheme();
+  const care = 'care' in card ? card.care : undefined;
   const goal = card.goal && goalOf(card.goal).label;
   return (
     <>
@@ -27,8 +28,8 @@ export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWee
       </View>
       <Facts facts={facts} />
       <View style={{ gap: 4 }}>
-        <T><T v="strong">You need: </T>{kit.length ? kit.join(', ') : 'nothing but some floor'}</T>
-        <T><T v="strong">Best for: </T>{LEVEL_FOR[card.level].toLowerCase()}</T>
+        <T><T v="strong">You need: </T>{care?.need ?? (kit.length ? kit.join(', ') : 'nothing but some floor')}</T>
+        <T><T v="strong">Best for: </T>{care?.best ?? LEVEL_FOR[card.level].toLowerCase()}</T>
       </View>
     </>
   );
