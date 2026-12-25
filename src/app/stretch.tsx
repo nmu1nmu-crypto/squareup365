@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { Fragment } from 'react';
 import { ExerciseRow } from '@/components/exercise-row';
 import { Button, Card, Columns, LinkRow, Screen, T } from '@/components/ui';
 import { EXERCISES } from '@/data/exercises';
@@ -7,11 +8,13 @@ import { infoOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 
 const WARM_UP = EXERCISES.filter((e) => e.stretch === 'before');
-/** Kept out of the short all-over stretch below, which already has two for the hips. */
-const MORE_HIPS = ['deep-squat-hold', 'butterfly-stretch', 'pigeon-stretch'];
-const HOLDS = EXERCISES.filter((e) => e.stretch === 'after' && !MORE_HIPS.includes(e.id));
-const HIP_HOLDS = EXERCISES.filter((e) => MORE_HIPS.includes(e.id));
-const HIPS = READY_ROUTINES.find((r) => r.id === 'mobility-hips')!;
+/** Kept out of the short all-over stretch below, which already covers the hips and shoulders. */
+const MORE = [
+  { title: 'More for your hips', ids: ['deep-squat-hold', 'butterfly-stretch', 'pigeon-stretch'] },
+  { title: 'More for your shoulders', ids: ['sleeper-stretch', 'puppy-pose'] },
+].map((m) => ({ title: m.title, list: EXERCISES.filter((e) => m.ids.includes(e.id)) }));
+const HOLDS = EXERCISES.filter((e) => e.stretch === 'after' && !MORE.some((m) => m.list.includes(e)));
+const STIFF = READY_ROUTINES.filter((r) => r.joint);
 
 /** Warm-up moves and stretches. Plans never include them, so people do them from here or add them to a workout or routine. */
 export default function Stretch() {
@@ -34,8 +37,8 @@ export default function Stretch() {
             <T>You should feel a gentle pull, never pain. Don’t bounce, and keep breathing. If you have an injury, check with a physiotherapist first.</T>
           </Card>
           <Card style={{ gap: 6 }}>
-            <T v="heading" header>Stiff hips?</T>
-            <LinkRow icon="figure" title={HIPS.title} detail={infoOf(HIPS.items, HIPS.restSeconds)} onPress={() => router.push({ pathname: '/ready/[id]', params: { id: HIPS.id } })} />
+            <T v="heading" header>Stiff hips or shoulders?</T>
+            {STIFF.map((r) => <LinkRow key={r.id} icon="figure" title={r.title} detail={infoOf(r.items, r.restSeconds)} onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })} />)}
           </Card>
           <Card style={{ gap: 6 }}>
             <T v="heading" header>Before training</T>
@@ -48,8 +51,12 @@ export default function Stretch() {
           <T v="small" tone="muted">Once through takes about 10 minutes.</T>
           {HOLDS.map((e) => <ExerciseRow key={e.id} exercise={e} sets={1} />)}
           <Button icon={active ? 'plus' : 'play'} label={active ? (missing.length ? 'Add these to your workout' : 'All in your workout') : 'Start stretching'} disabled={!missing.length} onPress={start} style={{ marginTop: 10 }} />
-          <T v="strong" header style={{ marginTop: 14 }}>More for your hips</T>
-          {HIP_HOLDS.map((e) => <ExerciseRow key={e.id} exercise={e} sets={1} />)}
+          {MORE.map((m) => (
+            <Fragment key={m.title}>
+              <T v="strong" header style={{ marginTop: 14 }}>{m.title}</T>
+              {m.list.map((e) => <ExerciseRow key={e.id} exercise={e} sets={1} />)}
+            </Fragment>
+          ))}
         </Card>
       </Columns>
     </Screen>

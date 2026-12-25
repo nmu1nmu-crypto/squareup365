@@ -143,8 +143,8 @@ describe('mobility', () => {
   const list = ALL_ROUTINES.filter((r) => r.category === 'mobility');
   const exercises = (id: string) => list.find((r) => r.id === id)!.items.map((i) => getExercise(i.exerciseId)!);
 
-  test('has back care, stretching and hips, all gentle and without a goal', () => {
-    expect(list.map((r) => r.id)).toEqual(['mobility-back', 'mobility-stretch', 'mobility-hips']);
+  test('has back care, stretching, hips and shoulders, all gentle and without a goal', () => {
+    expect(list.map((r) => r.id)).toEqual(['mobility-back', 'mobility-stretch', 'mobility-hips', 'mobility-shoulders']);
     expect(ALL_ROUTINES.filter((r) => !r.goal)).toEqual(list);
     expect(new Set(ALL_ROUTINES.map((r) => r.id)).size).toBe(ALL_ROUTINES.length);
     for (const r of list) {
@@ -156,7 +156,7 @@ describe('mobility', () => {
   });
 
   test('moves before it holds', () => {
-    for (const id of ['mobility-stretch', 'mobility-hips']) {
+    for (const id of ['mobility-stretch', 'mobility-hips', 'mobility-shoulders']) {
       const kinds = exercises(id).map((e) => e.stretch);
       expect(kinds.every(Boolean)).toBe(true);
       expect(kinds).toEqual([...kinds].sort((a, b) => (a === b ? 0 : a === 'before' ? -1 : 1)));

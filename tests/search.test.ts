@@ -45,6 +45,9 @@ describe('exercise search', () => {
     ['pigeon pose', 'Pigeon stretch'],
     ['90 90', '90/90 hip switch'],
     ['hip mobility', '90/90 hip switch'],
+    ['wall angels', 'Wall slide'],
+    ['arm rotations', 'Arm circles'],
+    ['melting heart', 'Puppy pose'],
   ])('puts the right one first for "%s"', (q, first) => {
     expect(names(q)[0]).toBe(first);
   });
