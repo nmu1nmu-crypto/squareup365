@@ -12,12 +12,14 @@ import { readyLead } from '@/lib/lead';
 import { copyOf, kitFor, tipsFor } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
+import { Tint } from '@/lib/theme';
+import { readyTint } from '@/lib/tint';
 import { estimateMinutes, listed } from '@/lib/training';
 
 export default function ReadyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const week = READY_WEEKS.find((w) => w.id === id);
-  return week ? <ReadyWeekPage week={week} /> : <ReadyRoutinePage id={id} />;
+  return <Tint.Provider value={readyTint(id)}>{week ? <ReadyWeekPage week={week} /> : <ReadyRoutinePage id={id} />}</Tint.Provider>;
 }
 
 function ReadyRoutinePage({ id }: { id: string }) {

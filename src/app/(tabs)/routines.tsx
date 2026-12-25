@@ -14,7 +14,8 @@ import { leadOf } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
 import { dayNames, infoOf, itemsOf, nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
-import { useTheme } from '@/lib/theme';
+import { THEMES, Tint, useTheme } from '@/lib/theme';
+import { tintOf } from '@/lib/tint';
 import { listed, nextRoutine } from '@/lib/training';
 import type { Routine } from '@/lib/types';
 import { daysOf, nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
@@ -92,7 +93,6 @@ function ExploreButton() {
 
 /** The workout to do next, with a button to start it. */
 function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
-  const t = useTheme();
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
@@ -105,6 +105,8 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
   const routine = day?.routine ?? nextRoutine(routines, workouts);
   if (!active && !routine) return null;
 
+  const tint = tintOf(routine ?? { id: '' });
+  const t = THEMES[tint];
   const { done, planned } = progressOf(week);
   const items = day?.items ?? routine?.items ?? [];
   // While a workout is on, the picture is of what is being done.
@@ -114,7 +116,7 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
     router.navigate('/');
   };
   return (
-    <View style={[styles.next, { backgroundColor: t.accent }]}>
+    <Tint.Provider value={tint}><View style={[styles.next, { backgroundColor: t.accent }]}>
       <View style={{ flexDirection: 'row', gap: 14 }}>
         <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
           <T v="strong" tone="onAccent">{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</T>
@@ -140,7 +142,7 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
         // One workout a day is enough to offer. Another can still be started from its own page.
         !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} color={t.bg} onColor={t.text} disabled={!items.length} onPress={begin} style={styles.start} />
       )}
-    </View>
+    </View></Tint.Provider>
   );
 }
 
@@ -165,11 +167,11 @@ function List({ routines, week, onChoose }: { routines: Routine[]; week: WeekDay
           <View style={[styles.row, { backgroundColor: t.card, borderColor: t.line }]}>
             <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
               <View style={[styles.thumb, { backgroundColor: t.inset }]}>
-                {leadOf(r) ? <Figure exerciseId={leadOf(r)!} width={84} height={84} /> : <Icon name="figure" size={30} color={t.muted} />}
+                {leadOf(r) ? <Tint.Provider value={tintOf(r)}><Figure exerciseId={leadOf(r)!} width={84} height={84} /></Tint.Provider> : <Icon name="figure" size={30} color={t.muted} />}
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <T v="strong" style={{ fontSize: 18, lineHeight: 23 }}>{nameOf(r)}</T>
-                <T tone="soft" style={{ fontSize: 14, lineHeight: 20 }}>{when(r)}</T>
+                <T style={{ fontSize: 14, lineHeight: 20, color: THEMES[tintOf(r)].soft }}>{when(r)}</T>
                 <T tone="muted" style={{ fontSize: 14, lineHeight: 20 }}>{infoOf(r.items, r.restSeconds)}</T>
               </View>
             </Pressable>

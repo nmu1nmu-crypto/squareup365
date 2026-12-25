@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useStore } from './store';
 
 export type ThemeName = 'green' | 'ember' | 'ice' | 'forest' | 'gold' | 'blue';
@@ -43,6 +44,10 @@ export const THEMES: Record<ThemeName, Theme> = {
   blue: { ...base, name: 'blue', label: 'Blue', accent: '#5C8DFF', ink: '#7DA5FF', onAccent: '#03122E', soft: '#B0C8FF', tint: 'rgba(92,141,255,0.14)', outline: 'rgba(92,141,255,0.42)', rest: '#FFC857', onRest: '#2B1D00', data: ['#7DA5FF', '#6EE7B7', '#FFC857', '#FF9B85'] },
 };
 
+/** Wraps something that has a colour of its own, such as a routine. */
+export const Tint = createContext<ThemeName | null>(null);
+
 export function useTheme(): Theme {
-  return THEMES[useStore((s) => s.profile?.theme ?? s.draftTheme)];
+  const mine = useStore((s) => s.profile?.theme ?? s.draftTheme);
+  return THEMES[useContext(Tint) ?? mine];
 }

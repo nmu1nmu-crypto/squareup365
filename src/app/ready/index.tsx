@@ -13,7 +13,8 @@ import { readyLead } from '@/lib/lead';
 import { GOALS, goalOf } from '@/lib/options';
 import { needsNothing, weekOfCopy } from '@/lib/routine';
 import { useStore } from '@/lib/store';
-import { useTheme } from '@/lib/theme';
+import { Tint, useTheme } from '@/lib/theme';
+import { readyTint } from '@/lib/tint';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { estimateMinutes, listed } from '@/lib/training';
 import type { Goal } from '@/lib/types';
@@ -83,7 +84,7 @@ export default function Explore() {
           horizontal
           data={[...cards, null]}
           keyExtractor={(r) => r?.id ?? 'ask'}
-          renderItem={({ item: r }) => (r ? <Poster card={r} width={across} stage={stage} onStage={setStage} mine={mine.has(r.id)} /> : <Ask width={across} />)}
+          renderItem={({ item: r }) => (r ? <Tint.Provider value={readyTint(r.id)}><Poster card={r} width={across} stage={stage} onStage={setStage} mine={mine.has(r.id)} /></Tint.Provider> : <Ask width={across} />)}
           snapToInterval={across + GAP}
           decelerationRate="fast"
           disableIntervalMomentum
