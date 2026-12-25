@@ -15,7 +15,7 @@ import { TRAINER_NAME } from '@/lib/trainer';
 import { suggest, timedReps } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
-import { Poster } from './demo';
+import { MovingPoster } from './demo';
 import { SetTable } from './set-table';
 import { Sheet, SheetRow } from './sheet';
 import { SetTimer, useBigTimer } from './set-timer';
@@ -143,7 +143,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
             <>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                  <View style={[styles.thumb, (width < 380 || (two && !wide)) && { width: 76, height: 72 }]}><Poster exercise={exercise} compact /></View>
+                  <View style={[styles.thumb, (width < 380 || (two && !wide)) && { width: 76, height: 72 }]}><MovingPoster exercise={exercise} compact /></View>
                   <View style={{ flex: 1, gap: 3 }}>
                     <T v="heading">{exercise.name}</T>
                     <T v="small" tone="soft">{exercise.muscles.map((m) => m.name).join(' · ')}</T>
@@ -219,7 +219,7 @@ function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: 
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={[styles.hero, { height: Math.max(92, height * 0.6 - 308) }]}>
-        <Poster exercise={exercise} whole />
+        <MovingPoster exercise={exercise} whole />
       </Pressable>
       <View>
         <T v="title" header style={{ fontSize: 26, lineHeight: 31 }}>{exercise.name}</T>

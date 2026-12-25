@@ -52,6 +52,7 @@ Posters ship inside the app. Clips and muscle maps don't, which keeps the app sm
 
 - Everything in the current workout and the person's routines is saved ahead of time, in their body and theme only. That is about 150 KB an exercise.
 - Any other exercise is downloaded and kept the first time it is opened. Without signal it shows its poster, form cues and muscle list.
+- A live workout plays the clip on a loop, silent, over the poster (`MovingPoster` in `src/components/demo.tsx`). With Reduce Motion on, it stays a poster.
 - Files live in the cache folder, so they aren't in phone backups. Old versions and unused colours are cleared when the app opens.
 
 To see clips that aren't on `main` yet, serve the folder and point the app at it. On a phone, use the computer's network address instead of `localhost`:
