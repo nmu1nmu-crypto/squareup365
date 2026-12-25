@@ -34,7 +34,7 @@ A weight used for sets of 6 is not used for sets of 15. The app looks for past s
 
 ## Ready-made routines
 
-Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `src/data/routines.ts` to these rules.
+Checked 24 December 2026, ski routines added 25 December. `tests/ready-routines.test.ts` holds the routines in `src/data/routines.ts` to these rules.
 
 | Rule | Based on | How sure |
 | --- | --- | --- |
@@ -50,6 +50,7 @@ Checked 24 December 2026. `tests/ready-routines.test.ts` holds the routines in `
 | At least 2 minutes rest after heavy sets of 8 or fewer | [6]*, [7]*. [8]* says 3 to 5 for trained lifters | Mixed |
 | Up to 100 jump landings for Intermediate and 120 for Advanced, none for Beginner. Low hops such as skipping aren't counted | [Common teaching ranges](https://open-exam-prep.com/study-guides/nsca-cpt/mobility-bodyweight-performance/plyometrics), not official policy | Weak |
 | The goal on each routine matches its sets: 8 reps or fewer with 2 minutes of rest for Strength, 15 or more reps or short rests for Endurance, intervals or cardio for HIIT | The four goals, above | Practical choice |
+| Blue Run Ready and Red Run Ready: squats, lunges, a wall sit, bridges and core work, plus sideways leaps and squat jumps in Red only. Twice a week, starting 6 to 8 weeks before a ski trip | [Nuffield Health's physiotherapist](https://www.nuffieldhealth.com/article/how-to-prepare-your-body-for-the-skiing-season) and [Cleveland Clinic](https://health.clevelandclinic.org/ski-workout) both say 6 to 8 weeks and suggest squats, bridges, planks and side-to-side hops. Wall sits, sets and reps are our choice. We found no direct trial showing that exercises like these prevent ski injuries, and a [review of ski racers](https://pmc.ncbi.nlm.nih.gov/articles/PMC5386612) found none either, so the app doesn't promise it | Fair for fitness, weak for injuries |
 | Timed intervals rest at least as long as they work, up to 3 minutes | [FIU handout](https://push.fiu.edu/wp-content/uploads/2019/01/High_Intensity_Interval_Training___Efficient.3.pdf), [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/) | Fair |
 
 ## Mobility
