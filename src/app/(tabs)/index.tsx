@@ -35,6 +35,7 @@ export default function TodayTab() {
 }
 
 function Today() {
+  const t = useTheme();
   const now = useNow(60_000);
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
@@ -62,6 +63,9 @@ function Today() {
   const offer = unplanned && day.today && !day.workout ? nextRoutine(routines, workouts) : null;
   const upNext = next && `Next, ${nameOf(next.routine!)} on ${WEEKDAYS[next.weekday]}`;
 
+  // Once a workout is done, the next one gets the bold colour instead of what's behind you.
+  const leadNext = !!day.workout && !!next && next.at !== day.at;
+
   const change = <Button kind="quiet" icon="swap" label="Change routine" onPress={() => setChanging(true)} style={styles.half} />;
   let card: ReactNode;
   let list: PlanItem[] = [];
@@ -70,7 +74,7 @@ function Today() {
     const sets = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
     card = (
       <DayCard kicker={day.today ? 'Done today' : 'Done'} title={w.title.trim() || 'Workout'} detail={`${plural(sets, 'set')}, ${Math.round(minutesOf(w))} min`} items={w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }))}>
-        <Button icon="check" label="See your workout" onPress={() => router.push({ pathname: '/history/[id]', params: { id: w.id } })} style={styles.main} />
+        <Button kind={leadNext ? 'quiet' : 'primary'} icon="check" label="See your workout" onPress={() => router.push({ pathname: '/history/[id]', params: { id: w.id } })} style={styles.main} />
         {day.today && <Button kind="quiet" label="Do another workout" onPress={() => setQuick(true)} style={styles.round} />}
       </DayCard>
     );
@@ -124,8 +128,9 @@ function Today() {
   };
   // A rest day's own card already says what is next.
   const soon = next && next.at !== day.at && !(day.today && !day.routine && !day.workout) && (
-    <Card style={{ paddingVertical: 6 }}>
+    <Card style={[{ paddingVertical: 6 }, leadNext && { backgroundColor: t.accent, borderColor: t.accent }]}>
       <LinkRow
+        onAccent={leadNext}
         icon="today"
         title={`Next: ${nameOf(next.routine!)}`}
         detail={`${WEEKDAYS[next.weekday]}. ${done} of ${planned} done this week`}
@@ -134,7 +139,7 @@ function Today() {
     </Card>
   );
 
-  // Small enough for "Ready to square up?" to stay on one line beside two buttons.
+  // Small enough for "Workout schedule" to stay on one line beside two buttons.
   const titleSize = width < 480 && { fontSize: width < 390 ? 22 : width < 430 ? 24 : 27, lineHeight: 33 };
   const showWeek = (on: boolean) => {
     setWeekView(on);
@@ -164,7 +169,7 @@ function Today() {
         <Row>
           <View style={{ flex: 1 }}>
             <T v="small" tone="muted">{longDate(day.at)}</T>
-            <T v="title" header style={titleSize}>{day.today ? 'Ready to square up?' : WEEKDAYS[day.weekday]}</T>
+            <T v="title" header style={titleSize}>{day.today ? 'Workout schedule' : WEEKDAYS[day.weekday]}</T>
           </View>
           <RoundButton icon="list" label="Show the whole week" onPress={() => showWeek(true)} />
           <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />

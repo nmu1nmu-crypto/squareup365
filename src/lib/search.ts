@@ -191,6 +191,7 @@ const EXERCISE_WORDS: Record<string, string> = {
   skater: 'ice skater jumps speed lateral bound hop',
   'donkey-kick': 'quadruped kickback bent knee',
   'glute-bridge-march': 'marching hip bridge',
+  'bear-plank': 'bear hold hover crawl knee plank',
   'plank-to-push-up': 'up down plank commando walk up press up',
   'hollow-hold': 'hollow body banana boat',
 };

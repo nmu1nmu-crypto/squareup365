@@ -155,18 +155,18 @@ export function Field({ label, style, ...props }: TextInputProps & { label: stri
   return <TextInput accessibilityLabel={label} placeholderTextColor={t.muted} {...props} style={[styles.field, { color: t.text, backgroundColor: t.inset, borderColor: t.line }, props.multiline && { minHeight: 100, height: undefined, paddingVertical: 12, textAlignVertical: 'top' }, style]} />;
 }
 
-/** A row that opens another screen. */
-export function LinkRow({ icon, title, detail, value, onPress }: { icon?: IconName; title: string; detail?: string; value?: string; onPress: () => void }) {
+/** A row that opens another screen. `onAccent` is for a row on a card filled with the accent colour. */
+export function LinkRow({ icon, title, detail, value, onPress, onAccent }: { icon?: IconName; title: string; detail?: string; value?: string; onPress: () => void; onAccent?: boolean }) {
   const t = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6, opacity: pressed ? 0.7 : 1 })}>
-      {icon && <Icon name={icon} size={20} color={t.accent} />}
+      {icon && <Icon name={icon} size={20} color={onAccent ? t.onAccent : t.accent} />}
       <View style={{ flex: 1 }}>
-        <T v="strong">{title}</T>
-        {detail && <T v="small" tone="muted">{detail}</T>}
+        <T v="strong" tone={onAccent ? 'onAccent' : undefined}>{title}</T>
+        {detail && <T v="small" tone={onAccent ? 'onAccent' : 'muted'}>{detail}</T>}
       </View>
-      {value && <T v="small" tone="muted">{value}</T>}
-      <Icon name="chevron" size={18} color={t.muted} />
+      {value && <T v="small" tone={onAccent ? 'onAccent' : 'muted'}>{value}</T>}
+      <Icon name="chevron" size={18} color={onAccent ? t.onAccent : t.muted} />
     </Pressable>
   );
 }
