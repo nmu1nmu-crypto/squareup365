@@ -157,9 +157,9 @@ describe('progression', () => {
     expect(suggest(split, 10, [trip, gym], { place: 'travel' }).kg).toBe(0);
     expect(suggest(press, 10, [{ ...good, deletedAt: 1 }]).change).toBe('first');
   });
-  it('fills a new workout with the suggested weights', () => {
-    const w = startWorkout({ title: 'Push', items: [{ exerciseId: 'incline-press', sets: 3, reps: 10 }] }, { place: 'gym' }, [good]);
-    expect(w.exercises[0].sets.map((s) => [s.kg, s.reps, s.done])).toEqual([[22, 10, false], [22, 10, false], [22, 10, false]]);
+  it('opens a first workout on a starting weight', () => {
+    const w = startWorkout({ title: 'Push', items: [{ exerciseId: 'incline-press', sets: 3, reps: 10 }] }, { place: 'gym' }, []);
+    expect(w.exercises[0].sets.map((s) => [s.kg, s.reps, s.done, s.old])).toEqual([[8, 10, false, undefined], [8, 10, false, undefined], [8, 10, false, undefined]]);
   });
 });
 

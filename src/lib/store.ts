@@ -10,7 +10,7 @@ import { DEFAULT_REST } from './setup';
 import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
-import { makeSets, newId, startSets, startWorkout, suggest, targetReps, type Session } from './training';
+import { newId, opening, startSets, startWorkout, targetReps, type Session } from './training';
 import { copiesOf, sessionOf, turnsOf } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
 import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, restore, setRoutineDays, settle, setWeek, thisWeek, untouched } from './week';
@@ -102,8 +102,6 @@ type Actions = {
   setRest(endsAt: number | null): void;
   /** Edits the active workout, or a finished one when `workoutId` is given. */
   editSet(workoutId: string | null, exercise: number, set: number, change: Partial<SetEntry>): void;
-  /** Puts new numbers in sets of the live workout that aren't done yet, by set id. */
-  fillSets(values: Record<string, Pick<SetEntry, 'kg' | 'reps'>>): void;
   addSet(workoutId: string | null, exercise: number): void;
   /** Removes one set, or the last one. The only set stays. */
   removeSet(workoutId: string | null, exercise: number, set?: number): void;
@@ -237,8 +235,8 @@ export const useStore = create<State & Actions>()(
           const ex = getExercise(exerciseId);
           const { profile, workouts } = get();
           if (!ex || !profile || get().active?.exercises.some((e) => e.exerciseId === exerciseId)) return;
-          const s = suggest(ex, targetReps(ex, profile), workouts, { ...profile, place: get().active?.place ?? profile.place });
-          edit(null, (w) => ({ ...w, exercises: [...w.exercises, { exerciseId, targetReps: s.reps, sets: makeSets(startSets(ex), s.kg, s.reps) }] }));
+          const entry = opening(ex, { sets: startSets(ex), reps: targetReps(ex, profile) }, workouts, { ...profile, place: get().active?.place ?? profile.place });
+          edit(null, (w) => ({ ...w, exercises: [...w.exercises, entry] }));
         },
         removeExercise: (index) => edit(null, (w) => ({ ...w, exercises: w.exercises.filter((_, i) => i !== index) })),
         insertExercise: (index, entry) => edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 0, entry) })),
@@ -248,18 +246,17 @@ export const useStore = create<State & Actions>()(
           const { active, profile, workouts } = get();
           const old = active?.exercises[index];
           if (!ex || !profile || !old) return;
-          const s = suggest(ex, targetReps(ex, profile), workouts, { ...profile, place: active.place });
           // Sets already done stay logged, and the new exercise takes the ones that were left.
           const done = old.sets.filter((x) => x.done);
           const left = old.sets.length - done.length || startSets(ex);
-          edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 1, ...(done.length ? [{ ...old, sets: done }] : []), { exerciseId, targetReps: s.reps, sets: makeSets(left, s.kg, s.reps) }) }));
+          edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 1, ...(done.length ? [{ ...old, sets: done }] : []), opening(ex, { sets: left, reps: targetReps(ex, profile) }, workouts, { ...profile, place: active.place })) }));
         },
         finish: () => {
           const { active } = get();
           if (!active) return null;
           const now = Date.now();
           // Keep unticked sets inside exercises you started: a missed set is how progression knows to hold.
-          const exercises = active.exercises.filter((e) => e.sets.some((s) => s.done));
+          const exercises = active.exercises.filter((e) => e.sets.some((s) => s.done)).map((e) => ({ ...e, sets: e.sets.map(({ old: _, ...s }) => s) }));
           if (!exercises.length) return null;
           const done: Workout = { ...active, exercises, finishedAt: now, updatedAt: now };
           set((s) => ({ workouts: [done, ...s.workouts], active: null, ...IDLE }));
@@ -284,9 +281,10 @@ export const useStore = create<State & Actions>()(
             const was = sets[index]?.kg;
             // In a live workout a new weight carries on to the sets still to do, unless they were given their own.
             const follows = (s: SetEntry, i: number) => id === null && change.kg !== undefined && i > index && !s.done && s.kg === was;
-            return sets.map((s, i) => (i === index ? { ...s, ...change } : follows(s, i) ? { ...s, kg: change.kg! } : s));
+            // A number you give is yours, so it stops being shown as last time's.
+            const own = (s: SetEntry): SetEntry => (s.old ? { ...s, old: { kg: s.old.kg && change.kg === undefined, reps: s.old.reps && change.reps === undefined } } : s);
+            return sets.map((s, i) => (i === index ? { ...own(s), ...change } : follows(s, i) ? { ...s, kg: change.kg!, old: s.old && { ...s.old, kg: false } } : s));
           }),
-        fillSets: (values) => edit(null, (w) => ({ ...w, exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => (s.done || !values[s.id] ? s : { ...s, kg: values[s.id].kg, reps: values[s.id].reps })) })) })),
         addSet: (id, exercise) =>
           editSets(id, exercise, (sets) => {
             const last = sets[sets.length - 1];

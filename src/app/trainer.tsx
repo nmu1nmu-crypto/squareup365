@@ -5,14 +5,14 @@ import { BodyMap } from '@/components/body-map';
 import { HealthMore } from '@/components/health-more';
 import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise, type BodyPart } from '@/data/exercises';
-import { dose, loadLabel, plural } from '@/lib/format';
+import { plural, setsLabel } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { toExercise } from '@/lib/library';
 import { GOALS, goalOf, PLACES } from '@/lib/options';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { buildSession, overdue, partLevels, PRESETS, readRequest, recentSets, TRAINER_NAME, type Energy } from '@/lib/trainer';
-import { suggest } from '@/lib/training';
+import { opening } from '@/lib/training';
 import type { Goal } from '@/lib/types';
 
 const MINUTES = [15, 30, 45, 60];
@@ -94,11 +94,10 @@ export default function Trainer() {
           <T v="small">{session.note}</T>
           {session.items.map((i) => {
             const ex = getExercise(i.exerciseId)!;
-            const s = suggest(ex, i.reps, workouts, profile);
             return (
               <View key={i.exerciseId} style={[styles.line, { borderColor: t.line }]}>
                 <T v="strong">{ex.name}</T>
-                <T v="small">{dose(ex, i.sets, s.reps)} · {loadLabel(ex, s.kg, profile.unit, i.sets)}</T>
+                <T v="small">{setsLabel(ex, opening(ex, i, workouts, profile).sets, profile.unit)}</T>
                 <T v="small" tone="muted">{session.why[i.exerciseId]}</T>
               </View>
             );

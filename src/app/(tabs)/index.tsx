@@ -12,7 +12,7 @@ import { ChangeDaySheet, DayItemSheet, QuickStartSheet } from '@/components/week
 import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { useQuickStart } from '@/lib/app-shortcut';
-import { dayRange, dose, loadLabel, longDate, plural, shortDate } from '@/lib/format';
+import { dayRange, longDate, plural, setsLabel, shortDate } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { splice } from '@/lib/list';
@@ -23,7 +23,7 @@ import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { partLevels, TRAINER_NAME } from '@/lib/trainer';
-import { nextRoutine, suggest } from '@/lib/training';
+import { nextRoutine, opening } from '@/lib/training';
 import type { PlanItem } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 import { nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
@@ -188,7 +188,7 @@ function Today() {
               <SwipeList>
                 {list.map((item, i) => (
                   <SwipeRow key={`${item.exerciseId}-${i}`} actions={editable ? [{ icon: 'trash', label: 'Remove', danger: true, onPress: () => removeOnce(item, i) }] : []}>
-                    <ItemRow item={item} first={i === 0} onMore={editable ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} />
+                    <ItemRow item={item} routineId={day.routine?.id} first={i === 0} onMore={editable ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} />
                   </SwipeRow>
                 ))}
               </SwipeList>
@@ -228,21 +228,21 @@ function DayCard({ kicker, title, detail, items, children }: { kicker: string; t
   );
 }
 
-function ItemRow({ item, first, onMore }: { item: PlanItem; first: boolean; onMore?: () => void }) {
+function ItemRow({ item, first, routineId, onMore }: { item: PlanItem; routineId?: string; first: boolean; onMore?: () => void }) {
   const t = useTheme();
   const profile = useStore((s) => s.profile)!;
   const workouts = useStore((s) => s.workouts);
   const { two, wide } = useLayout();
   const ex = getExercise(item.exerciseId);
   if (!ex) return null;
-  const s = suggest(ex, item.reps, workouts, profile);
+  const { sets } = opening(ex, item, workouts, profile, (from) => !!from && from === routineId);
   return (
     <View style={[styles.item, { borderColor: t.line, borderTopWidth: first ? 0 : 1 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${ex.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
         <View style={[styles.thumb, two && !wide && { width: 52, height: 44 }]}><Poster exercise={ex} compact /></View>
         <View style={{ flex: 1 }}>
           <T v="strong">{ex.name}</T>
-          <T v="small" tone="muted">{dose(ex, item.sets, s.reps)}, {loadLabel(ex, s.kg, profile.unit, item.sets)}</T>
+          <T v="small" tone="muted">{setsLabel(ex, sets, profile.unit)}</T>
           {!fits(ex, profile) && <T v="small" tone="soft">Needs equipment you don’t have here</T>}
         </View>
       </Pressable>

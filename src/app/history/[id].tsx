@@ -100,7 +100,7 @@ export default function WorkoutDetail() {
       {done && <Button label="Done" onPress={() => router.dismissTo('/')} />}
       <Sheet open={menu} onClose={() => setMenu(false)} title={workout.title}>
         <View>
-          {!active && <SheetRow first icon="repeat" title="Do it again" detail="Starts now, with weights for today" onPress={pick(again)} />}
+          {!active && <SheetRow first icon="repeat" title="Do it again" detail="Starts now, with last time’s numbers" onPress={pick(again)} />}
           <SheetRow first={!!active} icon="list" title="Save as a new routine" onPress={pick(save)} />
           <SheetRow icon="trash" title="Delete workout" onPress={pick(() => setAsking(true))} />
         </View>

@@ -21,9 +21,9 @@ export function SwipeList({ children, style }: PropsWithChildren<{ style?: Style
 
 /**
  * A row in a SwipeList that slides left to show round buttons. They are out of reach of screen readers and keyboards, so
- * the page must offer the same choices another way.
+ * the page must offer the same choices another way. `compact` drops the words under the buttons, so they fit short rows.
  */
-export function SwipeRow({ actions, children }: PropsWithChildren<{ actions: SwipeAction[] }>) {
+export function SwipeRow({ actions, children, compact }: PropsWithChildren<{ actions: SwipeAction[]; compact?: boolean }>) {
   const t = useTheme();
   const row = useRef<ScrollViewInstance>(null);
   const { width, openRef } = use(List)!;
@@ -51,10 +51,10 @@ export function SwipeRow({ actions, children }: PropsWithChildren<{ actions: Swi
       <View aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.actions, { width: room }]}>
         {actions.map((a) => (
           <Pressable key={a.label} tabIndex={-1} onPress={() => { row.current?.scrollTo({ x: 0 }); a.onPress(); }} style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}>
-            <View style={[styles.circle, { backgroundColor: a.danger ? t.danger : t.raised }]}>
-              <Icon name={a.icon} size={20} color={a.danger ? '#000' : t.text} />
+            <View style={[styles.circle, compact && styles.short, { backgroundColor: a.danger ? t.danger : t.raised }]}>
+              <Icon name={a.icon} size={compact ? 18 : 20} color={a.danger ? '#000' : t.text} />
             </View>
-            <T v="small" tone="muted" style={{ fontSize: 12, lineHeight: 15 }}>{a.label}</T>
+            {!compact && <T v="small" tone="muted" style={{ fontSize: 12, lineHeight: 15 }}>{a.label}</T>}
           </Pressable>
         ))}
       </View>
@@ -66,4 +66,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   action: { width: SLOT, alignItems: 'center', gap: 2 },
   circle: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  short: { width: 36, height: 36 },
 });

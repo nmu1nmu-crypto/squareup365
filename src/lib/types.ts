@@ -32,6 +32,8 @@ export type Profile = {
   goals?: Goals;
   restSeconds?: number;
   hideQuotes?: boolean;
+  /** Would rather not rate each set. Ratings already given are kept. */
+  hideEffort?: boolean;
   /** Sorts the Routines tab by name instead of by weekday. */
   routinesByName?: boolean;
   updatedAt: number;
@@ -56,6 +58,8 @@ export type SetEntry = {
   reps: number;
   rpe: number | null;
   done: boolean;
+  /** Numbers in a live workout that are still last time's, so they're shown in grey. Gone once changed, and never saved with a finished workout. */
+  old?: { kg?: boolean; reps?: boolean };
 };
 
 export type WorkoutExercise = { exerciseId: string; targetReps: number; sets: SetEntry[] };

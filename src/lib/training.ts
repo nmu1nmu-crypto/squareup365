@@ -317,10 +317,20 @@ export function historyFor(exerciseId: string, workouts: Workout[]): { at: numbe
   );
 }
 
-/** The sets you did last time, or none. Sessions away from your weights only count when you're away again, as in `suggest`. */
-export function lastSets(ex: Exercise, workouts: Workout[], place: Place): SetEntry[] {
-  const past = historyFor(ex.id, ex.load === 'bodyweight' || place === 'travel' ? workouts : workouts.filter((w) => w.place !== 'travel'));
-  return past[0]?.entry.sets.filter((s) => s.done) ?? [];
+/**
+ * What you did last time, or null. Weights from a trip only count while you're away, as in `suggest`.
+ * With no weights here, only sessions without weights are any use, and the other way round.
+ */
+export function lastTime(ex: Exercise, workouts: Workout[], setup: Setup): { sets: SetEntry[]; routineId?: string } | null {
+  const loaded = ex.load !== 'bodyweight';
+  const light = loaded && unloaded(ex, setup);
+  const past = finished(workouts)
+    .filter((w) => !loaded || setup.place === 'travel' || w.place !== 'travel')
+    .flatMap((w) => w.exercises.filter((e) => e.exerciseId === ex.id).map((e) => ({ sets: e.sets.filter((s) => s.done), routineId: w.routineId })))
+    .filter((p) => p.sets.length);
+  if (!loaded) return past[0] ?? null;
+  const same = past.find((p) => p.sets.some((s) => s.kg > 0) !== light);
+  return same ?? (light ? null : (past[0] ?? null));
 }
 
 // ---------------------------------------------------------------- progression
@@ -444,6 +454,28 @@ export function makeSets(count: number, kg: number, reps: number): SetEntry[] {
   return Array.from({ length: count }, () => ({ id: newId(), kg, reps, rpe: null, done: false }));
 }
 
+/**
+ * An exercise as it opens in a workout: last time's numbers, or a starting suggestion when there are none or you
+ * don't have those dumbbells here. The target is still the suggested one, so matching last time isn't taken for progress.
+ * `keep` also brings back sets you added last time.
+ */
+export function opening(ex: Exercise, item: Pick<PlanItem, 'sets' | 'reps'>, workouts: Workout[], setup: Setup, keep: (routineId?: string) => boolean = () => false): WorkoutExercise {
+  const s = suggest(ex, item.reps, workouts, setup);
+  const last = lastTime(ex, workouts, setup);
+  const rack = weightsFor(ex, setup);
+  const owned = !rack || last?.sets.every((p) => !p.kg || rack.some((w) => Math.abs(w - p.kg) < 0.05));
+  if (!last || !owned) return { exerciseId: ex.id, targetReps: s.reps, sets: makeSets(item.sets, s.kg, s.reps) };
+  const count = keep(last.routineId) ? Math.max(item.sets, last.sets.length) : item.sets;
+  return {
+    exerciseId: ex.id,
+    targetReps: s.reps,
+    sets: Array.from({ length: count }, (_, i) => {
+      const { kg, reps } = last.sets[Math.min(i, last.sets.length - 1)];
+      return { id: newId(), kg, reps, rpe: null, done: false, old: { kg: true, reps: true } };
+    }),
+  };
+}
+
 /** The longest set worth saving, in seconds. Anything over is a timer left running. */
 export const MAX_SECONDS = { hold: 900, cardio: 10_800 };
 
@@ -474,8 +506,7 @@ export function startWorkout(session: Session, setup: Setup, workouts: Workout[]
     exercises: session.items.flatMap((i) => {
       const ex = getExercise(i.exerciseId);
       if (!ex) return [];
-      const s = suggest(ex, i.reps, workouts, setup);
-      return [{ exerciseId: i.exerciseId, targetReps: s.reps, sets: makeSets(i.sets, s.kg, s.reps) }];
+      return [opening(ex, i, workouts, setup, (from) => !!from && from === session.routineId)];
     }),
   };
 }

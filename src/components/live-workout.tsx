@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { getExercise, type Exercise } from '@/data/exercises';
-import { amount, dose, loadLabel, plural, weightNumber } from '@/lib/format';
+import { amount, plural, setsLabel, weightNumber } from '@/lib/format';
 import { logWorkout } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { DEFAULT_REST } from '@/lib/setup';
@@ -15,7 +15,7 @@ import { minutesLeft, timedReps } from '@/lib/training';
 import type { SetEntry, Workout, WorkoutExercise } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 import { MovingPoster, Poster } from './demo';
-import { LastTime, removeWithUndo, SetRows } from './set-table';
+import { removeWithUndo, SetRows } from './set-table';
 import { Sheet, SheetRow } from './sheet';
 import { Icon } from './icon';
 import { SetTimer, useBigTimer } from './set-timer';
@@ -35,7 +35,9 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const running = useStore((s) => s.running);
   const { width, two, wide } = useLayout();
   const focus = useBigTimer() && !two;
-  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer } = useStore.getState();
+  // Side by side on an open foldable, the list has little room.
+  const narrow = two && !wide;
+  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer, updateProfile } = useStore.getState();
   const [chosen, setChosen] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
   const [menu, setMenu] = useState<'workout' | 'exercise' | 'discard' | null>(null);
@@ -136,7 +138,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           {focus ? <T v="small">Exercise {index + 1} of {count}</T> : count > 0 && <T v="small" numberOfLines={1}>{doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
         </View>
         <IconButton icon="more" label="Workout options" onPress={() => setMenu('workout')} />
-        <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46 }} />
+        <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />
       </Row>
       {!focus && count > 0 && <Bar fraction={doneSets / allSets} height={4} />}
       {focus && exercise ? (
@@ -147,7 +149,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           {exercise && (
             <Card style={styles.current}>
               <View style={styles.top}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={openDemo} style={[styles.thumb, (width < 380 || (two && !wide)) && { width: 124 }]}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={openDemo} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }]}>
                   <MovingPoster exercise={exercise} compact whole />
                 </Pressable>
                 <View style={{ flex: 1, gap: 6, justifyContent: 'space-between' }}>
@@ -163,25 +165,24 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
                   <Stepper label="sets" value={entry.sets.length} suffix={entry.sets.length === 1 ? ' set' : ' sets'} min={1} max={20} onChange={(n) => (n > entry.sets.length ? addSet(null, index) : removeWithUndo(null, index, entry.sets, entry.sets.length - 1))} style={styles.sets} />
                 </View>
               </View>
-              <LastTime exercise={exercise} sets={entry.sets} />
               <SetRows workoutId={null} index={index} exercise={exercise} sets={entry.sets} />
             </Card>
           )}
         </>
         <Card style={styles.list}>
           <Row style={{ paddingLeft: 8, minHeight: 28 }}>
-            <T v="strong">{plural(count, 'exercise')}</T>
+            <T v="strong" numberOfLines={1} style={{ flex: 1 }}>{plural(count, 'exercise')}</T>
             {count > 0 && (
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/add-exercise')} style={({ pressed }) => [styles.add, { opacity: pressed ? 0.6 : 1 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Add exercise" hitSlop={8} onPress={() => router.push('/add-exercise')} style={({ pressed }) => [styles.add, { opacity: pressed ? 0.6 : 1 }]}>
                 <Icon name="plus" size={16} color={t.soft} />
-                <T v="small" tone="soft" style={{ fontWeight: '600' }}>Add exercise</T>
+                <T v="small" tone="soft" style={{ fontWeight: '600' }}>{narrow ? 'Add' : 'Add exercise'}</T>
               </Pressable>
             )}
           </Row>
           <SwipeList>
             {workout.exercises.map((e, i) => (
-              <SwipeRow key={`${e.exerciseId}-${i}`} actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
-                <Pick entry={e} chosen={i === index} next={i === nextIn} onPress={() => setChosen(i)} />
+              <SwipeRow compact key={`${e.exerciseId}-${i}`} actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
+                <Pick entry={e} chosen={i === index} next={i === nextIn} narrow={narrow} onPress={() => setChosen(i)} />
               </SwipeRow>
             ))}
           </SwipeList>
@@ -206,6 +207,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           <View>
             <SheetRow first icon="plus" title="Add exercise" onPress={pick(() => router.push('/add-exercise'))} />
             {count > 0 && <SheetRow icon="list" title="Save as a new routine" detail="With the exercises you have now" onPress={pick(saveRoutine)} />}
+            <SheetRow icon={profile.hideEffort ? 'eye' : 'hide'} title={profile.hideEffort ? 'Show effort' : 'Hide effort'} detail={profile.hideEffort ? 'Rate how hard each set was' : 'If you’d rather not rate your sets'} onPress={pick(() => updateProfile({ hideEffort: !profile.hideEffort }))} />
             <SheetRow icon="trash" title="Discard workout" onPress={() => setMenu('discard')} />
           </View>
         )}
@@ -216,19 +218,17 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
 }
 
 /** One exercise in the list: its picture, what to aim for, and how far you are. */
-function Pick({ entry, chosen, next, onPress }: { entry: WorkoutExercise; chosen: boolean; next: boolean; onPress: () => void }) {
+function Pick({ entry, chosen, next, narrow, onPress }: { narrow: boolean; entry: WorkoutExercise; chosen: boolean; next: boolean; onPress: () => void }) {
   const t = useTheme();
   const unit = useStore((s) => s.profile!.unit);
   const ex = getExercise(entry.exerciseId)!;
   const of = entry.sets.length;
   const done = entry.sets.filter((s) => s.done).length;
   const complete = done === of;
-  const { kg, reps } = entry.sets.find((s) => !s.done) ?? entry.sets[of - 1];
-  const target = dose(ex, of, reps) + (ex.timed || ex.steps ? '' : ' reps') + (ex.perSide ? ' a side' : '') + (kg && ex.load !== 'bodyweight' ? ` · ${loadLabel(ex, kg, unit)}` : '');
-  const detail = complete ? `${plural(of, 'set')} done` : target;
+  const detail = setsLabel(ex, entry.sets, unit);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${ex.name}, ${complete ? detail : `${target}, ${done} of ${plural(of, 'set')} done`}${next ? ', next' : ''}`} accessibilityState={{ selected: chosen }} onPress={onPress} style={[styles.pick, chosen && { backgroundColor: t.tint }]}>
-      <View style={[styles.small, complete && !chosen && { opacity: 0.55 }]}><Poster exercise={ex} compact /></View>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${ex.name}, ${detail}, ${complete ? 'done' : `${done} of ${plural(of, 'set')} done`}${next ? ', next' : ''}`} accessibilityState={{ selected: chosen }} onPress={onPress} style={[styles.pick, chosen && { backgroundColor: t.tint }]}>
+      <View style={[styles.small, narrow && { width: 46, height: 28 }, complete && !chosen && { opacity: 0.55 }]}><Poster exercise={ex} compact /></View>
       <View style={{ flex: 1 }}>
         <T v="strong" tone={chosen ? 'soft' : complete ? 'body' : 'text'} numberOfLines={1} style={{ lineHeight: 20 }}>{ex.name}</T>
         <T v="small" tone={chosen ? 'body' : 'muted'} numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 17 }}>{detail}</T>
