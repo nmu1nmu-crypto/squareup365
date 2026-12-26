@@ -76,7 +76,7 @@ describe('back care', () => {
   it('is never put into a plan or a GymPal session for you, and neither are cardio and stretches', () => {
     const manual = new Set(EXERCISES.filter((e) => e.manual).map((e) => e.id));
     for (const e of EXERCISES.filter((x) => x.timed === 'cardio' || x.stretch)) expect(manual).toContain(e.id);
-    expect(manual.size).toBe(53);
+    expect(manual.size).toBe(57);
     for (const { place, kit } of PRESETS)
       for (const daysPerWeek of [2, 3, 4, 5] as const)
         for (const s of buildPlan({ goal: 'endurance', place, daysPerWeek, equipment: { [place]: kit } }).sessions) for (const i of s.items) expect(manual).not.toContain(i.exerciseId);

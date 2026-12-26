@@ -17,6 +17,8 @@ describe('exercise search', () => {
     ['skullcrusher', 'Skull crusher'],
     ['rdl', 'Dumbbell Romanian deadlift'],
     ['ohp', 'Barbell overhead press'],
+    ['front raises', 'Dumbbell front raise'],
+    ['plate raise', 'Plate front raise'],
     ['pec deck', 'Pec fly machine'],
     ['flyes', 'Dumbbell fly'],
     ['farmers walk', 'Farmer’s carry'],

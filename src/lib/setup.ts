@@ -32,7 +32,7 @@ export function fits(ex: Exercise, s: Setup): boolean {
 export const noEquipment = (ex: Exercise): boolean => ex.load === 'bodyweight' && !ex.needs.length && !ex.prop;
 
 /** Weights that come in their own sizes. */
-const NOT_DUMBBELLS: Kit[] = ['kettlebells', 'medicine-ball', 'sandbag', 'landmine'];
+const NOT_DUMBBELLS: Kit[] = ['kettlebells', 'medicine-ball', 'sandbag', 'landmine', 'plates'];
 
 /** True for lifts done with dumbbells, so the dumbbells you own decide the weight. A few can use a kettlebell instead. */
 function withDumbbells(ex: Exercise): boolean {
