@@ -11,8 +11,7 @@ import { DEFAULT_REST } from '@/lib/setup';
 import { EMPTY_TITLE, itemsOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { TRAINER_NAME } from '@/lib/trainer';
-import { suggest, timedReps } from '@/lib/training';
+import { timedReps } from '@/lib/training';
 import type { SetEntry, Workout } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 import { MovingPoster } from './demo';
@@ -31,7 +30,6 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const t = useTheme();
   const now = useNow(1000);
   const restEndsAt = useStore((s) => s.restEndsAt);
-  const workouts = useStore((s) => s.workouts);
   const profile = useStore((s) => s.profile)!;
   const running = useStore((s) => s.running);
   const { width, two, wide } = useLayout();
@@ -153,13 +151,6 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
               </Card>
               <SetTable workoutId={null} index={index} exercise={exercise} sets={entry.sets} />
             </>
-          )}
-          {exercise && (
-            <Card>
-              <T v="strong">{TRAINER_NAME}</T>
-              <T v="small">{complete ? 'All sets done. Rate the effort on each one so I can set next time’s weight.' : suggest(exercise, entry.targetReps, workouts, { ...profile, place: workout.place }).reason}</T>
-              {complete && index < count - 1 && <Button icon="chevron" label="Next exercise" onPress={() => setChosen(index + 1)} />}
-            </Card>
           )}
         </>
         <Card style={{ gap: 4 }}>
