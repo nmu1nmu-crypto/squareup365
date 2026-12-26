@@ -170,6 +170,8 @@ describe('barbells, kettlebells and bands', () => {
   it('keeps a weight without any dumbbells, and ignores the dumbbell list', () => {
     expect(suggest(squat, 6, [], at({ gym: ['barbell', 'squat-rack'] })).kg).toBe(30);
     expect(suggest(swing, 10, [], at({ gym: ['kettlebells'] })).kg).toBe(12);
+    // Plates come in their own sizes too, whatever dumbbells you own.
+    expect(suggest(getExercise('plate-front-raise')!, 10, [], at({ gym: ['plates', 'dumbbells'] }, [4, 6])).kg).toBe(5);
     // A dumbbell row can use a kettlebell instead, but the dumbbells you own come first.
     const row = getExercise('one-arm-row')!;
     expect(suggest(row, 10, [], at({ gym: ['kettlebells', 'bench'] }, [4, 6])).kg).toBe(row.startKg);
