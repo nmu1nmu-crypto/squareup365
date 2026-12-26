@@ -45,6 +45,26 @@ export const countLabel = (ex: Exercise, short = inRounds(ex)) => (ex.timed === 
 /** "3 × 10", or "3 × 30 s" when it's timed. */
 export const dose = (ex: Exercise | undefined, sets: number, reps: number) => `${sets} × ${ex?.timed ? duration(reps) : ex?.steps ? amount(ex, reps) : reps}`;
 
+/** What you did in each set: "10 kg × 10, 10, 9", "11, 11, 10 reps" or "30 s, 25 s". The weight is only repeated when it changes. */
+export function setsLabel(ex: Exercise, sets: { kg: number; reps: number }[], unit: Unit): string {
+  const groups: { kg: number; reps: number[] }[] = [];
+  for (const { kg, reps } of sets) {
+    const last = groups[groups.length - 1];
+    if (last?.kg === kg) last.reps.push(reps);
+    else groups.push({ kg, reps: [reps] });
+  }
+  return groups
+    .map(({ kg, reps }) => {
+      const counts = ex.timed ? reps.map(duration).join(', ') : reps.join(', ');
+      if (kg && ex.load !== 'bodyweight') return `${weight(kg, unit)} × ${counts}`;
+      return ex.timed ? counts : `${counts} ${ex.steps ? 'step' : 'rep'}${reps.length === 1 && reps[0] === 1 ? '' : 's'}`;
+    })
+    .join(', ');
+}
+
+/** The unit inside a box you type a set into. */
+export const countUnit = (ex: Exercise, short = inRounds(ex)) => (ex.timed === 'cardio' && !short ? 'min' : ex.timed ? 'sec' : ex.steps ? 'steps' : 'reps');
+
 /** Hard cardio done in short rounds, such as battle ropes, rather than one long steady stretch. */
 export const inRounds = (ex: Exercise) => ex.timed === 'cardio' && (ex.target ?? 0) > 0 && ex.target! <= 60;
 

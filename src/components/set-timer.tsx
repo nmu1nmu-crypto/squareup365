@@ -76,7 +76,7 @@ function Small(props: Props) {
       <View style={[styles.small, { backgroundColor: t.card, borderColor: t.line }]}>
         <View style={{ flex: 1 }}>
           <T v="label" tone="body" numberOfLines={1}>{r.label}</T>
-          <T v="title" numberOfLines={1} style={{ fontSize: 26, lineHeight: 31 }}>{r.time}</T>
+          <T v="title" numberOfLines={1} style={{ fontSize: 24, lineHeight: 28 }}>{r.time}</T>
         </View>
         {r.resting && <AddRest compact />}
         <Button label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
@@ -250,7 +250,7 @@ function Digits({ time, size }: { time: string; size: number }) {
 }
 
 const styles = StyleSheet.create({
-  small: { width: '94%', maxWidth: 620, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 10, paddingLeft: 18, paddingRight: 11, minHeight: 72, borderRadius: 24, borderWidth: 1 },
+  small: { width: '94%', maxWidth: 620, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6, paddingLeft: 18, paddingRight: 7, minHeight: 60, borderRadius: 20, borderWidth: 1 },
   big: { borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderBottomWidth: 0 },
   inside: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },

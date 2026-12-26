@@ -134,11 +134,11 @@ export function Switchy({ value, onChange, label }: { value: boolean; onChange: 
 }
 
 /** A number with minus and plus buttons. */
-export function Stepper({ value, onChange, min, max, step = 1, label, suffix = '' }: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; label: string; suffix?: string }) {
+export function Stepper({ value, onChange, min, max, step = 1, label, suffix = '', style }: { style?: StyleProp<ViewStyle>; value: number; onChange: (v: number) => void; min: number; max: number; step?: number; label: string; suffix?: string }) {
   const t = useTheme();
   const move = (by: number) => onChange(Math.min(max, Math.max(min, value + by)));
   return (
-    <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'increment' ? step : -step)} style={[styles.stepper, { backgroundColor: t.inset, borderColor: t.line }]}>
+    <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => move(e.nativeEvent.actionName === 'increment' ? step : -step)} style={[styles.stepper, { backgroundColor: t.inset, borderColor: t.line }, style]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Less ${label}`} disabled={value <= min} onPress={() => move(-step)} style={[styles.stepButton, { opacity: value <= min ? 0.35 : 1 }]}>
         <Icon name="minus" size={18} color={t.body} />
       </Pressable>
@@ -180,10 +180,10 @@ export const ScrollLock = createContext<{ locked: boolean; lock: (on: boolean) =
 /**
  * Page scaffold. `tab` screens have no header, so they clear the status bar themselves and carry the
  * glow. `footer` is a bar with a line above it; `panel` draws its own background. `float` is one button that
- * stays put above the menu. `fill` stretches a short page down to the menu. On a page with no menu it stretches to the bottom, and that page must hide its header, because iOS lays the page out behind it. `hero` fills the top of a page that hides its header, out to the edges. Left and
+ * stays put above the menu. `fill` stretches a short page down to the menu. On a page with no menu it stretches to the bottom, and that page must hide its header, because iOS lays the page out behind it. `hero` fills the top of a page that hides its header, out to the edges. `tight` closes up the gaps on a page that has a lot to show at once. Left and
  * right insets matter on iPhone Duo, where the system bars can sit on the side of the screen.
  */
-export function Screen({ children, tab, footer, panel, float, hero, fill }: PropsWithChildren<{ tab?: boolean; fill?: boolean; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode } }>) {
+export function Screen({ children, tab, footer, panel, float, hero, fill, tight }: PropsWithChildren<{ tab?: boolean; tight?: boolean; fill?: boolean; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode } }>) {
   const t = useTheme();
   const { two } = useLayout();
   const menu = useMenuSpace() + (float ? FLOAT_SPACE : 0);
@@ -200,7 +200,7 @@ export function Screen({ children, tab, footer, panel, float, hero, fill }: Prop
       <ScrollView ref={scroll} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
         {tab && <Glow />}
         {hero?.content}
-        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }]}>
+        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 12, gap: 8 }]}>
           <ScrollLock value={scrolling}>{children}</ScrollLock>
         </SafeAreaView>
       </ScrollView>
@@ -221,10 +221,10 @@ export function Screen({ children, tab, footer, panel, float, hero, fill }: Prop
  * Two columns when there is room, otherwise one. They are equal, so the gap sits on the fold of an open
  * foldable, unless `lead` gives the first one extra room on windows too narrow to share evenly.
  */
-export function Columns({ children, lead }: PropsWithChildren<{ lead?: boolean }>) {
+export function Columns({ children, lead, tight }: PropsWithChildren<{ lead?: boolean; tight?: boolean }>) {
   const { two, wide } = useLayout();
   return (
-    <View style={{ flexDirection: two ? 'row' : 'column', gap: two ? 24 : 16, alignItems: two ? 'flex-start' : 'stretch' }}>
+    <View style={{ flexDirection: two ? 'row' : 'column', gap: two ? 24 : tight ? 8 : 16, alignItems: two ? 'flex-start' : 'stretch' }}>
       {Children.toArray(children).map((child, i) => (
         <View key={i} style={[{ gap: 16 }, two && { flex: lead && !wide && i === 0 ? 1.7 : 1, minWidth: 0 }]}>
           {child}

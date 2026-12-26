@@ -102,6 +102,8 @@ type Actions = {
   setRest(endsAt: number | null): void;
   /** Edits the active workout, or a finished one when `workoutId` is given. */
   editSet(workoutId: string | null, exercise: number, set: number, change: Partial<SetEntry>): void;
+  /** Puts new numbers in sets of the live workout that aren't done yet, by set id. */
+  fillSets(values: Record<string, Pick<SetEntry, 'kg' | 'reps'>>): void;
   addSet(workoutId: string | null, exercise: number): void;
   /** Removes one set, or the last one. The only set stays. */
   removeSet(workoutId: string | null, exercise: number, set?: number): void;
@@ -284,6 +286,7 @@ export const useStore = create<State & Actions>()(
             const follows = (s: SetEntry, i: number) => id === null && change.kg !== undefined && i > index && !s.done && s.kg === was;
             return sets.map((s, i) => (i === index ? { ...s, ...change } : follows(s, i) ? { ...s, kg: change.kg! } : s));
           }),
+        fillSets: (values) => edit(null, (w) => ({ ...w, exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => (s.done || !values[s.id] ? s : { ...s, kg: values[s.id].kg, reps: values[s.id].reps })) })) })),
         addSet: (id, exercise) =>
           editSets(id, exercise, (sets) => {
             const last = sets[sets.length - 1];

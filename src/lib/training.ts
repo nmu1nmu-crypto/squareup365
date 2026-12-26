@@ -293,6 +293,17 @@ export function estimateMinutes(items: PlanItem[], restSeconds = 80): number {
   return Math.max(5, Math.round(secondsOf(items, restSeconds, 30) / 300) * 5);
 }
 
+/** Rough minutes left in a live workout: to the nearest 5, or to the minute near the end. */
+export function minutesLeft(w: Workout, restSeconds: number): number {
+  const left = w.exercises.flatMap((e) => {
+    const open = e.sets.filter((s) => !s.done);
+    return open.length ? [{ exerciseId: e.exerciseId, sets: open.length, reps: open[0].reps }] : [];
+  });
+  if (!left.length) return 0;
+  const minutes = secondsOf(left, restSeconds, 30) / 60;
+  return minutes < 10 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5;
+}
+
 // ---------------------------------------------------------------- history
 
 /** Finished, not deleted, newest first. */
@@ -304,6 +315,12 @@ export function historyFor(exerciseId: string, workouts: Workout[]): { at: numbe
   return finished(workouts).flatMap((w) =>
     w.exercises.filter((e) => e.exerciseId === exerciseId && e.sets.some((s) => s.done)).map((entry) => ({ at: w.finishedAt!, entry })),
   );
+}
+
+/** The sets you did last time, or none. Sessions away from your weights only count when you're away again, as in `suggest`. */
+export function lastSets(ex: Exercise, workouts: Workout[], place: Place): SetEntry[] {
+  const past = historyFor(ex.id, ex.load === 'bodyweight' || place === 'travel' ? workouts : workouts.filter((w) => w.place !== 'travel'));
+  return past[0]?.entry.sets.filter((s) => s.done) ?? [];
 }
 
 // ---------------------------------------------------------------- progression

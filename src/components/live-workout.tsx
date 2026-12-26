@@ -4,22 +4,23 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { getExercise, type Exercise } from '@/data/exercises';
-import { amount, clock, plural, weightNumber } from '@/lib/format';
+import { amount, dose, loadLabel, plural, weightNumber } from '@/lib/format';
 import { logWorkout } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { DEFAULT_REST } from '@/lib/setup';
 import { EMPTY_TITLE, itemsOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { timedReps } from '@/lib/training';
-import type { SetEntry, Workout } from '@/lib/types';
+import { minutesLeft, timedReps } from '@/lib/training';
+import type { SetEntry, Workout, WorkoutExercise } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
-import { MovingPoster } from './demo';
-import { SetTable } from './set-table';
+import { MovingPoster, Poster } from './demo';
+import { LastTime, removeWithUndo, SetRows } from './set-table';
 import { Sheet, SheetRow } from './sheet';
+import { Icon } from './icon';
 import { SetTimer, useBigTimer } from './set-timer';
 import { SwipeList, SwipeRow } from './swipe-row';
-import { Button, Card, Columns, Confirm, IconButton, Row, Screen, T } from './ui';
+import { Bar, Button, Card, Columns, Confirm, IconButton, Row, Screen, Stepper, T } from './ui';
 
 /** A rest nobody came back from stops counting after this long. */
 const REST_LAPSES = 5 * 60_000;
@@ -34,7 +35,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const running = useStore((s) => s.running);
   const { width, two, wide } = useLayout();
   const focus = useBigTimer() && !two;
-  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, startSet, startRest, setTimer } = useStore.getState();
+  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer } = useStore.getState();
   const [chosen, setChosen] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
   const [menu, setMenu] = useState<'workout' | 'exercise' | 'discard' | null>(null);
@@ -53,6 +54,9 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   // Otherwise the next set to do: in this exercise, or the first one still open.
   const upIn = complete ? firstOpen : index;
   const up = workout.exercises[upIn]?.sets.findIndex((s) => !s.done) ?? -1;
+  // Where "Next exercise" goes once this one is finished.
+  const nextIn = workout.exercises.findIndex((e, i) => i !== index && e.sets.some((s) => !s.done));
+  const rest = workout.restSeconds ?? profile.restSeconds ?? DEFAULT_REST;
   const stale = (running !== null && !timed) || (restEndsAt !== null && now - restEndsAt > REST_LAPSES);
   useEffect(() => {
     if (stale) useStore.setState({ running: null, restEndsAt: null, restStartedAt: null });
@@ -111,6 +115,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     setChosen(null);
     offerUndo(`${getExercise(gone.exerciseId)!.name} removed`, () => insertExercise(i, gone));
   };
+  const openDemo = () => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } });
   const pick = (act: () => void) => () => {
     setMenu(null);
     act();
@@ -123,56 +128,64 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   return (
     <Screen
       tab
-      panel={count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} target={target} startedAt={workout.startedAt} restSeconds={workout.restSeconds ?? profile.restSeconds ?? DEFAULT_REST} action={action} onAction={advance} />}>
+      tight={!focus}
+      panel={count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} target={target} startedAt={workout.startedAt} restSeconds={rest} action={action} onAction={advance} />}>
       <Row>
         <View style={{ flex: 1 }}>
-          <T v={focus ? 'strong' : 'small'} tone={focus ? 'text' : 'muted'}>{workout.title}</T>
-          {focus ? <T v="small">Exercise {index + 1} of {count}</T> : <T v="title" header>{clock(now - workout.startedAt)}</T>}
+          <T v="strong" tone="text" header={!focus} numberOfLines={focus ? undefined : 1} style={!focus && { fontSize: 17, lineHeight: 22 }}>{workout.title}</T>
+          {focus ? <T v="small">Exercise {index + 1} of {count}</T> : count > 0 && <T v="small" numberOfLines={1}>{doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
         </View>
         <IconButton icon="more" label="Workout options" onPress={() => setMenu('workout')} />
         <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46 }} />
       </Row>
+      {!focus && count > 0 && <Bar fraction={doneSets / allSets} height={4} />}
       {focus && exercise ? (
         <Focus exercise={exercise} sets={entry.sets} timedId={timed?.s.id} onEdit={() => setTimer({ timerSmall: true })} />
       ) : (
-      <Columns lead>
+      <Columns lead tight>
         <>
           {exercise && (
-            <>
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={[styles.thumb, (width < 380 || (two && !wide)) && { width: 124 }]}><MovingPoster exercise={exercise} compact whole /></View>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <T v="heading">{exercise.name}</T>
-                    <T v="small" tone="soft">{exercise.muscles.map((m) => m.name).join(' · ')}</T>
-                  </View>
+            <Card style={styles.current}>
+              <View style={styles.top}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={openDemo} style={[styles.thumb, (width < 380 || (two && !wide)) && { width: 124 }]}>
+                  <MovingPoster exercise={exercise} compact whole />
                 </Pressable>
-                <IconButton icon="more" label={`Change ${exercise.name}`} onPress={() => setMenu('exercise')} />
-              </Card>
-              <SetTable workoutId={null} index={index} exercise={exercise} sets={entry.sets} />
-            </>
+                <View style={{ flex: 1, gap: 6, justifyContent: 'space-between' }}>
+                  <View>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                      <T v="heading" header style={{ flex: 1, fontSize: 18, lineHeight: 22 }}>{exercise.name}</T>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Change ${exercise.name}`} hitSlop={10} onPress={() => setMenu('exercise')} style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
+                        <Icon name="more" size={20} color={t.body} />
+                      </Pressable>
+                    </View>
+                    <T v="small" tone="soft" style={{ fontSize: 12.5, lineHeight: 17 }}>{exercise.muscles.map((m) => m.name).join(' · ')}{exercise.perSide && exercise.load !== 'bodyweight' ? ' · Each side' : ''}</T>
+                  </View>
+                  <Stepper label="sets" value={entry.sets.length} suffix={entry.sets.length === 1 ? ' set' : ' sets'} min={1} max={20} onChange={(n) => (n > entry.sets.length ? addSet(null, index) : removeWithUndo(null, index, entry.sets, entry.sets.length - 1))} style={styles.sets} />
+                </View>
+              </View>
+              <LastTime exercise={exercise} sets={entry.sets} />
+              <SetRows workoutId={null} index={index} exercise={exercise} sets={entry.sets} />
+            </Card>
           )}
         </>
-        <Card style={{ gap: 4 }}>
-          <Row>
+        <Card style={styles.list}>
+          <Row style={{ paddingLeft: 8, minHeight: 28 }}>
             <T v="strong">{plural(count, 'exercise')}</T>
-            <T v="small" tone="muted">{doneSets} of {allSets} sets</T>
+            {count > 0 && (
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.push('/add-exercise')} style={({ pressed }) => [styles.add, { opacity: pressed ? 0.6 : 1 }]}>
+                <Icon name="plus" size={16} color={t.soft} />
+                <T v="small" tone="soft" style={{ fontWeight: '600' }}>Add exercise</T>
+              </Pressable>
+            )}
           </Row>
-          <SwipeList style={{ gap: 4 }}>
-            {workout.exercises.map((e, i) => {
-              const ex = getExercise(e.exerciseId)!;
-              const done = e.sets.filter((s) => s.done).length;
-              return (
-                <SwipeRow key={`${e.exerciseId}-${i}`} actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
-                  <Pressable accessibilityRole="button" accessibilityState={{ selected: i === index }} onPress={() => setChosen(i)} style={[styles.pick, { backgroundColor: i === index ? t.tint : 'transparent' }]}>
-                    <T v="strong" tone={i === index ? 'soft' : 'text'} style={{ flex: 1 }}>{ex.name}</T>
-                    <T v="small" tone={done === e.sets.length ? 'accent' : 'muted'}>{done}/{e.sets.length}</T>
-                  </Pressable>
-                </SwipeRow>
-              );
-            })}
+          <SwipeList>
+            {workout.exercises.map((e, i) => (
+              <SwipeRow key={`${e.exerciseId}-${i}`} actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
+                <Pick entry={e} chosen={i === index} next={i === nextIn} onPress={() => setChosen(i)} />
+              </SwipeRow>
+            ))}
           </SwipeList>
-          <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => router.push('/add-exercise')} style={{ marginTop: 8 }} />
+          {!count && <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => router.push('/add-exercise')} />}
         </Card>
       </Columns>
       )}
@@ -199,6 +212,37 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
       </Sheet>
       <Confirm open={asking} onClose={() => setAsking(false)} onConfirm={end} title="Finish early?" message={`${plural(allSets - doneSets, 'set')} left. Exercises you haven’t started won’t be saved.`} action="Finish" />
     </Screen>
+  );
+}
+
+/** One exercise in the list: its picture, what to aim for, and how far you are. */
+function Pick({ entry, chosen, next, onPress }: { entry: WorkoutExercise; chosen: boolean; next: boolean; onPress: () => void }) {
+  const t = useTheme();
+  const unit = useStore((s) => s.profile!.unit);
+  const ex = getExercise(entry.exerciseId)!;
+  const of = entry.sets.length;
+  const done = entry.sets.filter((s) => s.done).length;
+  const complete = done === of;
+  const { kg, reps } = entry.sets.find((s) => !s.done) ?? entry.sets[of - 1];
+  const target = dose(ex, of, reps) + (ex.timed || ex.steps ? '' : ' reps') + (ex.perSide ? ' a side' : '') + (kg && ex.load !== 'bodyweight' ? ` · ${loadLabel(ex, kg, unit)}` : '');
+  const detail = complete ? `${plural(of, 'set')} done` : target;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${ex.name}, ${complete ? detail : `${target}, ${done} of ${plural(of, 'set')} done`}${next ? ', next' : ''}`} accessibilityState={{ selected: chosen }} onPress={onPress} style={[styles.pick, chosen && { backgroundColor: t.tint }]}>
+      <View style={[styles.small, complete && !chosen && { opacity: 0.55 }]}><Poster exercise={ex} compact /></View>
+      <View style={{ flex: 1 }}>
+        <T v="strong" tone={chosen ? 'soft' : complete ? 'body' : 'text'} numberOfLines={1} style={{ lineHeight: 20 }}>{ex.name}</T>
+        <T v="small" tone={chosen ? 'body' : 'muted'} numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 17 }}>{detail}</T>
+      </View>
+      {complete ? (
+        <Icon name="check" size={20} color={t.accent} />
+      ) : next && !done ? (
+        <View style={[styles.next, { backgroundColor: t.raised }]}><T v="label" tone="body">Next</T></View>
+      ) : of > 5 ? (
+        <T v="small" tone="muted">{done}/{of}</T>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 3 }}>{entry.sets.map((s) => <View key={s.id} style={[styles.mark, { backgroundColor: s.done ? t.accent : '#4A4F5A' }]} />)}</View>
+      )}
+    </Pressable>
   );
 }
 
@@ -242,5 +286,14 @@ const styles = StyleSheet.create({
   tile: { flexGrow: 1, flexBasis: '30%', minHeight: 84, borderRadius: 18, borderWidth: 2, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 9, justifyContent: 'space-between' },
   // The shape of the clips, so someone lying down fits from head to feet.
   thumb: { width: 148, aspectRatio: 720 / 428, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
-  pick: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  current: { padding: 10, gap: 6, borderRadius: 22 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  more: { width: 28, height: 22, alignItems: 'flex-end', justifyContent: 'center' },
+  sets: { justifyContent: 'space-between', borderRadius: 12, borderWidth: 0 },
+  list: { paddingVertical: 6, paddingHorizontal: 5, gap: 2, borderRadius: 22 },
+  add: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4 },
+  pick: { flex: 1, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingLeft: 6, paddingRight: 10, paddingVertical: 4 },
+  small: { width: 62, height: 37, borderRadius: 9, overflow: 'hidden', backgroundColor: '#000' },
+  next: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  mark: { width: 12, height: 6, borderRadius: 3 },
 });
