@@ -19,8 +19,7 @@ import { BACK_CARE, copyAt, infoOf, nameOf, sessionOf, sourceOf } from '@/lib/ro
 import { fits } from '@/lib/setup';
 import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
-import { Tint, useTheme } from '@/lib/theme';
-import { tintOf } from '@/lib/tint';
+import { useTheme } from '@/lib/theme';
 import { listed } from '@/lib/training';
 import type { PlanItem, Routine } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
@@ -30,11 +29,7 @@ export default function RoutineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const routine = useStore((s) => s.routines.find((r) => r.id === id && listed(r)));
   if (!routine) return <Redirect href="/routines" />;
-  return (
-    <Tint.Provider value={tintOf(routine)}>
-      <Editor routine={routine} />
-    </Tint.Provider>
-  );
+  return <Editor routine={routine} />;
 }
 
 function Editor({ routine }: { routine: Routine }) {
