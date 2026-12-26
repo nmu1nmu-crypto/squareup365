@@ -139,7 +139,7 @@ function Today() {
     </Card>
   );
 
-  // Small enough for "Ready to square up?" to stay on one line beside two buttons.
+  // Small enough for "Workout schedule" to stay on one line beside two buttons.
   const titleSize = width < 480 && { fontSize: width < 390 ? 22 : width < 430 ? 24 : 27, lineHeight: 33 };
   const showWeek = (on: boolean) => {
     setWeekView(on);
@@ -169,7 +169,7 @@ function Today() {
         <Row>
           <View style={{ flex: 1 }}>
             <T v="small" tone="muted">{longDate(day.at)}</T>
-            <T v="title" header style={titleSize}>{day.today ? 'Ready to square up?' : WEEKDAYS[day.weekday]}</T>
+            <T v="title" header style={titleSize}>{day.today ? 'Workout schedule' : WEEKDAYS[day.weekday]}</T>
           </View>
           <RoundButton icon="list" label="Show the whole week" onPress={() => showWeek(true)} />
           <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />
