@@ -149,6 +149,7 @@ export const FIGURES: Record<string, Partial<Record<Body, [number, number, numbe
   'ski-trainer': { male: [236, 6, 264, 398], female: [238, 6, 264, 398] },
   'bird-dog': { male: [146, 114, 430, 176], female: [154, 108, 414, 178] },
   'side-plank': { male: [2, 50, 718, 308], female: [2, 52, 718, 306] },
+  'bear-plank': { male: [80, 100, 560, 230], female: [80, 102, 560, 226] },
   'curl-up': { male: [14, 116, 690, 194], female: [14, 116, 690, 194] },
   'pelvic-tilt': { male: [4, 94, 712, 220], female: [4, 94, 712, 220] },
   'knee-rolls': { male: [42, 82, 644, 300], female: [42, 82, 646, 300] },

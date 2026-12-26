@@ -37,6 +37,8 @@ describe('exercise search', () => {
     ['tricep dips floor', 'Floor triceps dip'],
     ['jump squats', 'Squat jump'],
     ['commando plank', 'Plank to push-up'],
+    ['bear hold', 'Forearm bear plank'],
+    ['plank', 'Plank'],
     ['burpees', 'Burpee'],
     ['hollow body', 'Hollow hold'],
     ['donkey kicks', 'Donkey kick'],
