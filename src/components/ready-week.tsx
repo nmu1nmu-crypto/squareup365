@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { getExercise } from '@/data/exercises';
-import { DAYS_A_WEEK, USUAL_DAYS, type ReadyWeek } from '@/data/ready-weeks';
+import { usualDays, type ReadyWeek } from '@/data/ready-weeks';
 import { readyLead } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
 import { dayNames, infoOf, kitFor, nameOf, tipsFor, turnsOf, weekCopyId, weekOfCopy } from '@/lib/routine';
@@ -31,13 +31,13 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
   const minutes = w.workouts.map((x) => estimateMinutes(x.items, w.restSeconds));
   const [least, most] = [Math.min(...minutes), Math.max(...minutes)];
   const missing = [...new Set(all.map((i) => getExercise(i.exerciseId)!))].filter((ex) => !fits(ex, profile));
-  const daysFor = (n: number) => turnsOf(w, USUAL_DAYS).filter((d) => d.workout === n).map((d) => d.day);
+  const daysFor = (n: number) => turnsOf(w, usualDays(w)).filter((d) => d.workout === n).map((d) => d.day);
 
   return (
     <Screen
       hero={{ color: STAGE, content: (
         <RoutineHero exerciseId={readyLead(w.id)} height={300} fallback="/ready">
-          <ReadyWords card={w} facts={[[least === most ? most : `${least}–${most}`, 'minutes'], [DAYS_A_WEEK, 'days a week'], [w.workouts.length, 'workouts']]} kit={kitFor(all)} />
+          <ReadyWords card={w} facts={[[least === most ? most : `${least}–${most}`, 'minutes'], [usualDays(w).length, 'days a week'], [w.workouts.length, 'workouts']]} kit={kitFor(all)} />
         </RoutineHero>
       ) }}
       footer={mine ? <Button label="Open my routines" onPress={() => router.navigate('/routines')} /> : <Button icon="plus" label="Add this week" onPress={() => setAdding(true)} />}>
@@ -72,11 +72,12 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
   );
 }
 
-/** Chooses the four days, says what goes where, and what it takes the place of. */
+/** Chooses the days, says what goes where, and what it takes the place of. */
 function AddWeekSheet({ week: w, open, onClose }: { week: ReadyWeek; open: boolean; onClose: () => void }) {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
-  const [days, setDays] = useState(USUAL_DAYS);
+  const count = usualDays(w).length;
+  const [days, setDays] = useState(usualDays(w));
   const now = weekRoutines(profile, routines);
   const add = (on: number[] | null) => {
     useStore.getState().addWeek(w, on);
@@ -84,8 +85,8 @@ function AddWeekSheet({ week: w, open, onClose }: { week: ReadyWeek; open: boole
     router.navigate('/routines');
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Pick your four days">
-      <DayPicker value={days} max={DAYS_A_WEEK} onChange={setDays} />
+    <Sheet open={open} onClose={onClose} title={`Pick your ${count === 6 ? 'six' : 'four'} days`}>
+      <DayPicker value={days} max={count} onChange={setDays} />
       <View style={{ gap: 6 }}>
         {turnsOf(w, days).map((d) => (
           <View key={d.day} style={{ flexDirection: 'row', gap: 12 }}>
@@ -93,10 +94,10 @@ function AddWeekSheet({ week: w, open, onClose }: { week: ReadyWeek; open: boole
             <T style={{ flex: 1 }}>{w.workouts[d.workout].title}</T>
           </View>
         ))}
-        {days.length < DAYS_A_WEEK && <T tone="soft">Tap a day to add it. You need {DAYS_A_WEEK - days.length} more.</T>}
+        {days.length < count && <T tone="soft">Tap a day to add it. You need {count - days.length} more.</T>}
       </View>
       {now.length > 0 && <T v="small" tone="soft">This takes the place of your week now: {now.map(nameOf).join(', ')}. {now.length === 1 ? 'It stays' : 'They stay'} in your routines, without a day.</T>}
-      <Button label="Make this my week" disabled={days.length !== DAYS_A_WEEK} onPress={() => add(days)} />
+      <Button label="Make this my week" disabled={days.length !== count} onPress={() => add(days)} />
       <Button kind="quiet" label={`Just add the ${w.workouts.length} routines`} onPress={() => add(null)} />
     </Sheet>
   );

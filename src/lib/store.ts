@@ -111,7 +111,7 @@ type Actions = {
   deleteWorkout(id: string): void;
   /** Saves a new routine and returns its id. */
   createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'from' | 'readyId'>>): string;
-  /** Saves each workout of a four-day week as a routine. With `days`, they become the person's week. */
+  /** Saves each workout of a ready-made week as a routine. With `days`, they become the person's week. */
   addWeek(w: ReadyWeek, days: number[] | null): void;
   updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): void;
   deleteRoutine(id: string): void;

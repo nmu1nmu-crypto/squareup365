@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { LevelBars, STAGE } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { Button, Card, IconButton, RoundButton, Row, Screen, Switchy, T } from '@/components/ui';
-import { DAYS_A_WEEK } from '@/data/ready-weeks';
+import { usualDays } from '@/data/ready-weeks';
 import { CATEGORIES, LEVELS, type Category, type Level } from '@/data/routines';
 import { ON_EXPLORE, type ReadyCard } from '@/lib/explore';
 import { useLayout } from '@/lib/hooks';
@@ -157,7 +157,7 @@ function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; wid
   const t = useTheme();
   const week = 'workouts' in r ? r : null;
   const minutes = Math.max(...('workouts' in r ? r.workouts : [r]).map((x) => estimateMinutes(x.items, r.restSeconds)));
-  const days = 'workouts' in r ? DAYS_A_WEEK : r.timesPerWeek;
+  const days = 'workouts' in r ? usualDays(r).length : r.timesPerWeek;
   const aim = aimOf({ goal: r.goal, items: 'workouts' in r ? r.workouts.flatMap((w) => w.items) : r.items });
   const facts: [number, string][] = [[minutes, week ? 'minutes or less' : 'minutes'], [days, 'days a week'], ...(week ? [[week.workouts.length, 'workouts'] as [number, string]] : [])];
   // Every poster is the same height, so the first one to be measured speaks for all of them.

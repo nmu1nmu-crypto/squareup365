@@ -34,7 +34,7 @@ A weight used for sets of 6 is not used for sets of 15. The app looks for past s
 
 ## Ready-made routines
 
-Checked 24 December 2026. Ski routines and a second review of every card were added 25 December. `tests/ready-routines.test.ts` holds the routines in `src/data/routines.ts` to these rules.
+Checked 24 December 2026. Long sessions have their own limits, below. Ski routines and a second review of every card were added 25 December. `tests/ready-routines.test.ts` holds the routines in `src/data/routines.ts` to these rules.
 
 | Rule | Based on | How sure |
 | --- | --- | --- |
@@ -90,13 +90,31 @@ Added 24 December 2026. Working targets for one whole-body session. Trainer bodi
 
 Days a week for all training together: 2 to 3 for Beginner, 3 to 4 for Intermediate and 4 or more for Advanced ([8]*, [NSCA](https://www.nsca.com/education/articles/kinetic-select/determination-of-resistance-training-frequency/)). Weekly sets for a muscle: about 10 for growth [2]. Intermediate and Advanced definition routines gave chest and quads only 6 to 8 sets when done twice a week, so they are now done three times. So are three of the Lose weight ones.
 
-## Four-day weeks
+## Long sessions
 
-Added 25 December 2026. `src/data/ready-weeks.ts` holds cards with 2 or 4 different workouts, and `tests/ready-weeks.test.ts` checks them.
+Added 27 December 2026. These cover the same ground as the long workouts in other gym apps: 9 to 16 exercises, with a little of everything. They are listed as `LONG` in the two tests, because they go past the limits above on purpose.
 
 | Rule | Based on | How sure |
 | --- | --- | --- |
-| Intermediate and Advanced only | New people do well on 2 or 3 days, the others on 3 to 4 or more [8]*, NSCA | Good |
+| Weekly sets for a muscle stay within 18, 24 and 30 for Beginner, Intermediate and Advanced, with 10 to 12 more for shoulders (which help in every press and row) and core, and 8 more in a six-day week | Growth keeps going up with more sets, but [by less each time](https://sportrxiv.org/index.php/server/preprint/view/537). The numbers are ours | Our judgement |
+| No more than 12 counted sets for a muscle in one session, 15 for shoulders, and 14 (17 for shoulders) in a six-day week | Little is gained past about 11 in [one analysis](https://www.eurekalert.org/news-releases/1086804) | Fair |
+| No longer than 75, 85 and 90 minutes | Longer sessions get skipped. We drop sets before exercises | Our judgement |
+| Beginner: still easier exercises and no more than 3 sets of each, and the page says to do 2 sets for the first two weeks | More than a new person needs, so they start lower | Practical choice |
+| Big moves before small ones, and lifting before cardio, whatever order other apps use | As above | Good for strength |
+
+## Sports
+
+| Rule | Based on | How sure |
+| --- | --- | --- |
+| Cycling: squats, single-leg work, hinges, calves and core, twice a week, heavier for Advanced | Ten weeks of heavy strength work next to normal riding improved squat strength and 30-second sprint power in [trained cyclists](https://pubmed.ncbi.nlm.nih.gov/27486014/). A 40-minute time trial didn't clearly improve. The exercises, sets and reps are our choice | Fair for sprinting, weak for longer rides |
+
+## Ready-made weeks
+
+Added 25 December 2026. The long ones from 27 December, with two Beginner weeks and two of six days, follow "Long sessions" above instead of this table. In those, no big muscle has its own main lift two days running. `src/data/ready-weeks.ts` holds cards with 2 or 4 different workouts, and `tests/ready-weeks.test.ts` checks them.
+
+| Rule | Based on | How sure |
+| --- | --- | --- |
+| Intermediate and Advanced only, apart from two long Beginner weeks that train most muscles twice | New people do well on 2 or 3 days, the others on 3 to 4 or more [8]*, NSCA | Good |
 | Upper and lower body take turns, Monday, Tuesday, Thursday and Friday | The NSCA's own example of a four-day split | Good |
 | Splitting is for time and variety, not better results | With the same weekly sets, splits and full body did equally well in [14 studies](https://pubmed.ncbi.nlm.nih.gov/38595233/) | Good |
 | At least 10 sets a week for chest, back, quads and glutes, and within the 18 and 22 limits above. A set counts half for muscles that only help | [2], [3] | Good for 10, our reading for the limits |

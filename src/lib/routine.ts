@@ -54,10 +54,10 @@ export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, re
 /** The id kept with a copy of one of a week's workouts. */
 export const weekCopyId = (w: ReadyWeek, workout: number): string => `${w.id}:${workout}`;
 
-/** The four-day week a copy came from, if it came from one. */
+/** The week a copy came from, if it came from one. */
 export const weekOfCopy = (readyId: string | undefined): ReadyWeek | undefined => READY_WEEKS.find((w) => readyId?.startsWith(`${w.id}:`));
 
-/** The things to save when a four-day week is copied: one routine for each of its workouts. */
+/** The things to save when a week is copied: one routine for each of its workouts. */
 export const copiesOf = (w: ReadyWeek) => w.workouts.map((x, i) => ({ title: `${w.title}: ${x.title}`, items: x.items, restSeconds: w.restSeconds, from: 'ready' as const, readyId: weekCopyId(w, i) }));
 
 /** Which workout falls on which of the chosen days: they take turns. */
@@ -121,10 +121,12 @@ export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal
   const lifts = r.items.some((i) => getExercise(i.exerciseId)?.timed !== 'cardio');
   return [
     `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${steady && !lifts ? 'exercises' : steady ? 'sets' : r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
+    // The long ones are more than a new person needs at first.
+    ...(r.level === 'Beginner' && r.items.length >= 8 && lifts && !steady ? ['If you’re new, do 2 sets of each for the first two weeks, then build up.'] : []),
     ...(r.items.some(isHeavy) ? ['Before each heavy lift, do two lighter sets of about 6: one at 40% of your weight for the day, then one at 80%.'] : []),
     ...(steady && lifts ? ['Stop each set when you could still do 1 to 3 more.'] : []),
     steady ? `${lifts ? 'On the machines, go' : 'Go'} at a pace where you can still talk in short sentences. Slow down if you can’t.` : GOAL_TIP[r.goal],
-    week ? 'Upper and lower days take turns, so each part gets at least a day off. Keep them in this order.' : 'Leave at least a day between sessions.',
+    week ? 'The workouts take turns, so the big muscles get a day off in between. Keep them in this order.' : 'Leave at least a day between sessions.',
     ...(r.items.some((i) => JUMPS.includes(i.exerciseId)) ? ['This one has jumps. Land softly, and stop when your landings get heavy.'] : []),
     ...('pair' in category ? [category.pair] : []),
     ...(r.level === 'Beginner' ? [] : ['If you’re new to exercise or have a health condition, start with Beginner and check with your GP.']),
