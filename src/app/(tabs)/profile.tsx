@@ -16,6 +16,8 @@ import { signOut, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
 import { changeRestAlerts, useRestAlertsOn } from '@/lib/rest-alert';
+import { VOICES, voiceOf, type RestVoice } from '@/lib/rest-lines';
+import { hush, say } from '@/lib/rest-voice';
 import { DEFAULT_REST, experienceOf } from '@/lib/setup';
 import { shareFile } from '@/lib/share-file';
 import { useStore } from '@/lib/store';
@@ -64,10 +66,9 @@ export default function ProfileTab() {
               <Lines>
                 {choice('Units', profile.unit, UNITS, (unit) => updateProfile({ unit }))}
                 {choice('Rest between sets', profile.restSeconds ?? DEFAULT_REST, REST_OPTIONS, (restSeconds) => updateProfile({ restSeconds }))}
-                <Row style={styles.line}>
-                  <T v="strong" style={{ flex: 1 }}>Voice during rest</T>
-                  <Switchy label="Voice during rest" value={!profile.muteRest} onChange={(on) => updateProfile({ muteRest: !on })} />
-                </Row>
+                <Opens title="Voice during rest" now={voiceOf(profile)?.name ?? 'Off'} {...opener('Voice during rest')}>
+                  <RestVoices />
+                </Opens>
                 <Opens title="App colour" now={theme.label} dot={theme.accent} {...opener('App colour')}>
                   <Swatches value={profile.theme} onChange={(name) => updateProfile({ theme: name })} />
                 </Opens>
@@ -234,6 +235,39 @@ function Choice<V extends string | number>({ title, value, options, onChange, ..
   );
 }
 
+/** Picking a voice plays it. */
+function RestVoices() {
+  const t = useTheme();
+  const voice = useStore((s) => voiceOf(s.profile)?.id ?? null);
+  const pick = (id: RestVoice | null) => {
+    useStore.getState().updateProfile(id ? { restVoice: id, muteRest: false } : { muteRest: true });
+    if (id) say(id, 'ten');
+    else hush();
+  };
+  const row = (id: RestVoice | null, name: string, about: string) => {
+    const on = voice === id;
+    return (
+      <Pressable key={name} accessibilityRole="radio" accessibilityLabel={`${name}, ${about}`} accessibilityState={{ checked: on }} aria-checked={on} onPress={() => pick(id)} style={({ pressed }) => [styles.voice, { backgroundColor: on ? t.tint : undefined, opacity: pressed ? 0.7 : 1 }]}>
+        <Icon name={id ? 'sound' : 'mute'} size={20} color={on ? t.ink : t.muted} />
+        <View style={{ flex: 1 }}>
+          <T v="strong">{name}</T>
+          <T v="small" tone="muted">{about}</T>
+        </View>
+        {on && <Icon name="check" size={20} color={t.ink} />}
+      </Pressable>
+    );
+  };
+  return (
+    <View style={{ gap: 4 }}>
+      <T v="small">Speaks with 10 seconds left and again with 1 second left. Tap a voice to hear it.</T>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Voice during rest">
+        {VOICES.map((v) => row(v.id, v.name, v.about))}
+        {row(null, 'Off', 'No voice')}
+      </View>
+    </View>
+  );
+}
+
 function ExportData() {
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -358,6 +392,7 @@ const styles = StyleSheet.create({
   tours: { flexDirection: 'row', gap: 12 },
   tour: { flex: 1, minHeight: 124, borderRadius: 24, borderWidth: 1, padding: 16, gap: 8 },
   dot: { width: 14, height: 14, borderRadius: 7 },
+  voice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 },
   line: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
   figure: { flex: 1, height: 152, borderRadius: 20, borderWidth: 2, overflow: 'hidden', backgroundColor: '#000' },
   front: { alignSelf: 'center', marginTop: 8, width: 112, height: 144, overflow: 'hidden' },

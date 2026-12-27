@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { linesFor, setsLeft } from './rest-lines';
+import { linesFor, setsLeft, voiceOf } from './rest-lines';
 import { hush, readyVoice, say } from './rest-voice';
 import { useStore } from './store';
 
@@ -12,17 +12,18 @@ export function speakRests(): () => void {
     timers = [];
   };
   const stop = useStore.subscribe((s, prev) => {
-    if (s.restEndsAt === prev.restEndsAt && s.profile?.muteRest === prev.profile?.muteRest) return;
+    if (s.restEndsAt === prev.restEndsAt && voiceOf(s.profile) === voiceOf(prev.profile)) return;
     clear();
     // Skipping the rest, or adding time to it, cuts off what was being said.
     hush();
     const now = Date.now();
-    if (!s.restEndsAt || s.restEndsAt <= now || s.profile?.muteRest) return;
-    readyVoice();
+    const voice = voiceOf(s.profile);
+    if (!s.restEndsAt || s.restEndsAt <= now || !voice) return;
+    readyVoice(voice.id);
     timers = linesFor(s.restEndsAt, now).map(({ line, at }) =>
       setTimeout(() => {
         // Held up while the phone was locked: the notification has already said it.
-        if (AppState.currentState !== 'background' && Date.now() - at < 1500 && setsLeft(useStore.getState().active)) say(line);
+        if (AppState.currentState !== 'background' && Date.now() - at < 1500 && setsLeft(useStore.getState().active)) say(voice.id, line);
       }, at - now),
     );
   });

@@ -36,6 +36,8 @@ export type Profile = {
   hideEffort?: boolean;
   /** Would rather not hear the voice that counts down the rest. */
   muteRest?: boolean;
+  /** Which voice that is, from VOICES in src/lib/rest-lines.ts. Missing means the default. */
+  restVoice?: string;
   /** Sorts the Routines tab by name instead of by weekday. */
   routinesByName?: boolean;
   updatedAt: number;

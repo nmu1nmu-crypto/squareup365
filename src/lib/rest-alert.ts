@@ -3,12 +3,23 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
-import { linesFor, REST_LINES, setsLeft } from './rest-lines';
+import { linesFor, setsLeft, soundOf, voiceOf } from './rest-lines';
 import { useStore } from './store';
 
 const CHANNEL = 'rest';
-/** On Android a sound belongs to its channel, so each spoken line has its own. */
-const channelFor = (sound: string) => `rest-${sound.replace('.wav', '')}`;
+/** On Android a sound belongs to its channel, so each spoken line has its own. They start with this. */
+const SPOKEN = 'rest-voice-';
+
+/** Makes the channel for a recording, and removes those of a voice no longer used, so the phone's settings don't fill up. */
+async function channelFor(name: string, voice: string, sound: string): Promise<string> {
+  const id = SPOKEN + sound.replace('.wav', '');
+  if (Platform.OS !== 'android') return id;
+  for (const old of await Notifications.getNotificationChannelsAsync()) {
+    if (old.id.startsWith(SPOKEN) && !old.id.startsWith(`${SPOKEN}rest_${voice}_`)) await Notifications.deleteNotificationChannelAsync(old.id);
+  }
+  await Notifications.setNotificationChannelAsync(id, { name: `Rest voice: ${name}`, importance: AndroidImportance.HIGH, sound });
+  return id;
+}
 
 // With the app open the countdown is already on screen, so only the sound plays. The spoken lines come from rest-speaker.ts then.
 Notifications.setNotificationHandler({
@@ -18,9 +29,6 @@ Notifications.setNotificationHandler({
 async function allowed(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Rest timer', importance: AndroidImportance.HIGH, sound: 'default' });
-    for (const { sound, title } of REST_LINES) {
-      await Notifications.setNotificationChannelAsync(channelFor(sound), { name: `Rest voice: ${title}`, importance: AndroidImportance.HIGH, sound });
-    }
   }
   const now = await Notifications.getPermissionsAsync();
   if (now.granted) return true;
@@ -48,11 +56,15 @@ export function useRestAlert() {
       }, Math.max(0, endsAt - Date.now()));
       if (!(await allowed()) || mine !== turn || endsAt - Date.now() < 1000) return;
       const { active, profile } = useStore.getState();
-      const alerts = profile?.muteRest || !setsLeft(active)
+      const voice = voiceOf(profile);
+      const alerts = !voice || !setsLeft(active)
         ? [{ at: endsAt, channelId: CHANNEL, content: { title: 'Rest over', body: 'Time for your next set.', sound: 'default' } }]
-        : linesFor(endsAt, Date.now() + 500).map(({ at, title, body, sound }) => ({ at, channelId: channelFor(sound), content: { title, body, sound, data: { spoken: true } } }));
+        : linesFor(endsAt, Date.now() + 500).map(({ line, at, title, body }) => {
+            const sound = soundOf(voice.id, line);
+            return { at, channelId: channelFor(title, voice.id, sound), content: { title, body, sound, data: { spoken: true } } };
+          });
       for (const { at, channelId, content } of alerts) {
-        const id = await Notifications.scheduleNotificationAsync({ content, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId } });
+        const id = await Notifications.scheduleNotificationAsync({ content, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: await channelId } });
         // Skipped, extended or finished while it was being scheduled.
         if (mine !== turn) return void Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
         scheduled.push(id);
@@ -62,7 +74,7 @@ export function useRestAlert() {
     // A timer left from before the app was closed no longer matters.
     void Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
     const stop = useStore.subscribe((s, prev) => {
-      if (s.restEndsAt === prev.restEndsAt && s.profile?.muteRest === prev.profile?.muteRest) return;
+      if (s.restEndsAt === prev.restEndsAt && voiceOf(s.profile) === voiceOf(prev.profile)) return;
       if (s.restEndsAt && s.restEndsAt > Date.now()) void plan(s.restEndsAt).catch(() => undefined);
       else {
         turn++;

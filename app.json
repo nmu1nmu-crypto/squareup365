@@ -68,8 +68,22 @@
         {
           "enableRemoteNotifications": false,
           "sounds": [
-            "./assets/voice/rest_ten.wav",
-            "./assets/voice/rest_next.wav"
+            "./assets/voice/rest_amelia_ten.wav",
+            "./assets/voice/rest_amelia_next.wav",
+            "./assets/voice/rest_samara_ten.wav",
+            "./assets/voice/rest_samara_next.wav",
+            "./assets/voice/rest_hope_ten.wav",
+            "./assets/voice/rest_hope_next.wav",
+            "./assets/voice/rest_jessica_ten.wav",
+            "./assets/voice/rest_jessica_next.wav",
+            "./assets/voice/rest_jamie_ten.wav",
+            "./assets/voice/rest_jamie_next.wav",
+            "./assets/voice/rest_archer_ten.wav",
+            "./assets/voice/rest_archer_next.wav",
+            "./assets/voice/rest_cap_ten.wav",
+            "./assets/voice/rest_cap_next.wav",
+            "./assets/voice/rest_akeem_ten.wav",
+            "./assets/voice/rest_akeem_next.wav"
           ],
           "color": "#6EE7B7"
         }

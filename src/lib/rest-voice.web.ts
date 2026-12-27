@@ -1,27 +1,28 @@
-import type { RestLine } from './rest-lines';
+import type { RestLine, RestVoice } from './rest-lines';
+import { SOURCES } from './rest-sources';
 
-type Source = string | { uri: string };
-const SOURCES: Record<RestLine, Source> = { ten: require('../../assets/voice/rest_ten.wav'), next: require('../../assets/voice/rest_next.wav') };
-const players: Partial<Record<RestLine, HTMLAudioElement>> = {};
+let loaded: { voice: RestVoice; players: Record<RestLine, HTMLAudioElement> } | null = null;
 
-const playerFor = (line: RestLine) => {
-  const source = SOURCES[line];
-  return (players[line] ??= new Audio(typeof source === 'string' ? source : source.uri));
+const load = (voice: RestVoice, line: RestLine) => {
+  const source = SOURCES[voice][line] as string | { uri: string };
+  return Object.assign(new Audio(typeof source === 'string' ? source : source.uri), { preload: 'auto' });
 };
 
-export function readyVoice() {
-  playerFor('ten').preload = 'auto';
-  playerFor('next').preload = 'auto';
+export function readyVoice(voice: RestVoice) {
+  if (loaded?.voice === voice) return loaded.players;
+  hush();
+  loaded = { voice, players: { ten: load(voice, 'ten'), next: load(voice, 'next') } };
+  return loaded.players;
 }
 
-export function say(line: RestLine) {
+export function say(voice: RestVoice, line: RestLine) {
   hush();
-  const player = playerFor(line);
+  const player = readyVoice(voice)[line];
   player.currentTime = 0;
   // Browsers refuse sound until the page has been tapped.
   void player.play().catch(() => undefined);
 }
 
 export function hush() {
-  for (const player of Object.values(players)) player.pause();
+  for (const player of Object.values(loaded?.players ?? {})) player.pause();
 }
