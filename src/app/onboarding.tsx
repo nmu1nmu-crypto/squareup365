@@ -72,7 +72,7 @@ export default function Onboarding() {
     level: <Button label="Continue" onPress={() => go(1)} />,
     kit: (
       <>
-        <EquipmentSummary place={place} value={kit} onChange={setKit} />
+        <EquipmentSummary place={place} value={kit} />
         <Button label={mode === 'own' ? 'Show my exercises' : 'Continue'} onPress={() => { setPicked(picked.filter((id) => usable.some((e) => e.id === id))); go(1); }} />
       </>
     ),

@@ -4,16 +4,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { EQUIPMENT_GROUPS, kitLabel, type Kit } from '@/data/equipment';
 import { EQUIPMENT_PICTURE } from '@/data/equipment-pictures';
 import { EXERCISES, type Place } from '@/data/exercises';
-import { plural, toUnit } from '@/lib/format';
+import { toUnit } from '@/lib/format';
 import { useLayout } from '@/lib/hooks';
 import { searchEquipment } from '@/lib/search';
-import { bestAddition, fits, hasExercises, kitFor } from '@/lib/setup';
+import { fits, hasExercises, kitFor } from '@/lib/setup';
 import { useTheme } from '@/lib/theme';
 import type { Profile, Unit } from '@/lib/types';
 import { AskForIt } from './feedback';
 import { Icon } from './icon';
 import { SearchBox } from './search-box';
-import { Button, Picks, Row, Switchy, T } from './ui';
+import { Picks, Row, Switchy, T } from './ui';
 
 type Value = Pick<Profile, 'equipment' | 'dumbbells'>;
 const LB = 2.2046226218;
@@ -78,27 +78,16 @@ function Tiles({ items, kit, onToggle }: { items: Kit[]; kit: Kit[]; onToggle: (
   );
 }
 
-/** How far the chosen equipment goes, and the one piece that would add the most. */
-export function EquipmentSummary({ place, value, onChange }: { place: Place; value: Value; onChange: (v: Value) => void }) {
-  const t = useTheme();
+/** How far the chosen equipment goes. */
+export function EquipmentSummary({ place, value }: { place: Place; value: Value }) {
   const setup = { place, equipment: value.equipment };
   const kit = kitFor(setup);
   const usable = EXERCISES.filter((e) => fits(e, setup)).length;
   const waiting = kit.filter((k) => !hasExercises(k)).length;
-  const best = bestAddition(setup);
   return (
-    <View style={{ gap: 10 }}>
-      {best && (
-        <View style={[styles.tip, { backgroundColor: t.card, borderColor: t.line }]}>
-          <View style={[styles.tipArt, { backgroundColor: '#4A505C' }]}><Image source={EQUIPMENT_PICTURE[best.kit]} contentFit="contain" style={{ flex: 1 }} accessible={false} /></View>
-          <T v="small" style={{ flex: 1 }}><T v="strong" style={{ fontSize: 14 }}>{kitLabel(best.kit)}</T> would add {best.adds.length === 1 ? `one exercise: ${best.adds[0].name.toLowerCase()}` : plural(best.adds.length, 'exercise')}.</T>
-          <Button kind="quiet" label="Add" onPress={() => onChange({ ...value, equipment: { ...value.equipment, [place]: [...kit, best.kit] } })} style={{ minHeight: 44, paddingHorizontal: 14, paddingVertical: 8 }} />
-        </View>
-      )}
-      <T v="small" tone="muted">
-        {kit.length} picked. {usable} of {EXERCISES.length} exercises fit.{waiting > 0 && ` We don’t have exercises for ${waiting} of these yet, but we’ll remember them.`}
-      </T>
-    </View>
+    <T v="small" tone="muted">
+      {kit.length} picked. {usable} of {EXERCISES.length} exercises fit.{waiting > 0 && ` We don’t have exercises for ${waiting} of these yet, but we’ll remember them.`}
+    </T>
   );
 }
 
@@ -144,6 +133,4 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', margin: -5 },
   tile: { aspectRatio: 1, borderRadius: 20, padding: 5, overflow: 'hidden' },
   tick: { position: 'absolute', right: 6, top: 6, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  tip: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, borderWidth: 1, padding: 10 },
-  tipArt: { width: 50, height: 50, borderRadius: 12, padding: 3 },
 });

@@ -9,7 +9,7 @@ export default function Equipment() {
   const [place, setPlace] = useState(profile.place);
   const change = useStore.getState().updateProfile;
   return (
-    <Screen footer={<EquipmentSummary place={place} value={profile} onChange={change} />}>
+    <Screen footer={<EquipmentSummary place={place} value={profile} />}>
       <T>New weeks and weight suggestions only use what you pick here. Routines you already have stay as they are.</T>
       <Segmented label="Place" options={PLACES} value={place} onChange={setPlace} />
       <EquipmentPicker key={`${place}/${profile.unit}`} place={place} unit={profile.unit} value={profile} onChange={change} canAsk />
