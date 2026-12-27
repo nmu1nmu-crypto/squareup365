@@ -64,6 +64,10 @@ export default function ProfileTab() {
               <Lines>
                 {choice('Units', profile.unit, UNITS, (unit) => updateProfile({ unit }))}
                 {choice('Rest between sets', profile.restSeconds ?? DEFAULT_REST, REST_OPTIONS, (restSeconds) => updateProfile({ restSeconds }))}
+                <Row style={styles.line}>
+                  <T v="strong" style={{ flex: 1 }}>Voice during rest</T>
+                  <Switchy label="Voice during rest" value={!profile.muteRest} onChange={(on) => updateProfile({ muteRest: !on })} />
+                </Row>
                 <Opens title="App colour" now={theme.label} dot={theme.accent} {...opener('App colour')}>
                   <Swatches value={profile.theme} onChange={(name) => updateProfile({ theme: name })} />
                 </Opens>

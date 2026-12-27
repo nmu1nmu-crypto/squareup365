@@ -67,6 +67,10 @@
         "expo-notifications",
         {
           "enableRemoteNotifications": false,
+          "sounds": [
+            "./assets/voice/rest_ten.wav",
+            "./assets/voice/rest_next.wav"
+          ],
           "color": "#6EE7B7"
         }
       ],

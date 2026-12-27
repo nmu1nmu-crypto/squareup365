@@ -34,6 +34,8 @@ export type Profile = {
   hideQuotes?: boolean;
   /** Would rather not rate each set. Ratings already given are kept. */
   hideEffort?: boolean;
+  /** Would rather not hear the voice that counts down the rest. */
+  muteRest?: boolean;
   /** Sorts the Routines tab by name instead of by weekday. */
   routinesByName?: boolean;
   updatedAt: number;

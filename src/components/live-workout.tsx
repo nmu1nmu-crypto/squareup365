@@ -208,6 +208,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
             <SheetRow first icon="plus" title="Add exercise" onPress={pick(() => router.push('/add-exercise'))} />
             {count > 0 && <SheetRow icon="list" title="Save as a new routine" detail="With the exercises you have now" onPress={pick(saveRoutine)} />}
             <SheetRow icon={profile.hideEffort ? 'eye' : 'hide'} title={profile.hideEffort ? 'Show effort' : 'Hide effort'} detail={profile.hideEffort ? 'Rate how hard each set was' : 'If you’d rather not rate your sets'} onPress={pick(() => updateProfile({ hideEffort: !profile.hideEffort }))} />
+            <SheetRow icon={profile.muteRest ? 'sound' : 'mute'} title={profile.muteRest ? 'Turn on rest voice' : 'Turn off rest voice'} detail="Speaks at 10 seconds and at 1 second" onPress={pick(() => updateProfile({ muteRest: !profile.muteRest }))} />
             <SheetRow icon="trash" title="Discard workout" onPress={() => setMenu('discard')} />
           </View>
         )}

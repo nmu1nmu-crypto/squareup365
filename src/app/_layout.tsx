@@ -9,6 +9,7 @@ import { useStore } from '@/lib/store';
 import { useHealthSync } from '@/lib/health-sync';
 import { useSaveAhead } from '@/lib/offline-media';
 import { useRestAlert } from '@/lib/rest-alert';
+import { useRestSpeaker } from '@/lib/rest-speaker';
 import { useAutoSync } from '@/lib/sync';
 import { useTheme } from '@/lib/theme';
 import { TOUR_TITLE } from '@/lib/tour';
@@ -21,6 +22,7 @@ export default function RootLayout() {
   const t = useTheme();
   useAutoSync();
   useRestAlert();
+  useRestSpeaker();
   useHealthSync();
   useSaveAhead();
 
