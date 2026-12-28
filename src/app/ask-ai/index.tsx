@@ -69,8 +69,8 @@ export default function AskAi() {
     }
   };
 
-  const off = !coachAvailable ? 'Ask AI isn’t switched on yet.' : !signedIn ? 'Sign in from your profile to use Ask AI.' : null;
-  if (off || !agreed) return <Screen>{off ? <Card><T>{off}</T></Card> : <Agree />}</Screen>;
+  const off = !coachAvailable ? 'Ask AI isn’t switched on yet.' : !signedIn ? 'Ask AI runs on our server, so it needs an account. The rest of the app works without one.' : null;
+  if (off || !agreed) return <Screen>{off ? <Card><T>{off}</T>{coachAvailable && <Button label="Sign in" onPress={() => router.push('/account')} />}</Card> : <Agree />}</Screen>;
   return (
     <Screen
       footer={

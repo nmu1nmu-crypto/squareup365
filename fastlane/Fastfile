@@ -20,6 +20,7 @@ APP_NAME = "SquareUp365"
 PROJECT = "ios/SquareUp365.xcodeproj"
 WORKSPACE = "ios/SquareUp365.xcworkspace"
 SIGNING_DIR = File.expand_path("~/ci-signing")
+TEMPORARY_CERT_FILE = File.join(SIGNING_DIR, "temporary-cert-id")
 
 platform :ios do
   before_all do
@@ -68,6 +69,24 @@ platform :ios do
     end
   end
 
+  # A cancelled run stops before it can tidy up, and Apple allows only a few certificates.
+  desc "Revoke a temporary certificate that a stopped run left behind"
+  lane :tidy do
+    id = ENV["LEFTOVER_CERT_ID"].to_s.strip
+    id = File.read(TEMPORARY_CERT_FILE).strip if id.empty? && File.exist?(TEMPORARY_CERT_FILE)
+    next UI.message("Nothing to tidy") if id.empty?
+
+    cert = Spaceship::ConnectAPI::Certificate.all.find { |c| c.id == id }
+    next UI.message("That certificate has already gone") unless cert
+
+    profiles = Spaceship::ConnectAPI::Profile.all(includes: "certificates,bundleId").select { |p| (p.certificates || []).any? { |c| c.id == id } }
+    others = profiles.reject { |p| p.bundle_id&.identifier == BUNDLE_ID }
+    UI.user_error!("Another app uses that certificate, so it was left alone.") unless others.empty?
+    profiles.each(&:delete!)
+    cert.delete!
+    UI.success("Revoked the leftover certificate")
+  end
+
   desc "Build a signed release and upload it to TestFlight"
   lane :beta do
     team_id = ENV.fetch("APPLE_TEAM_ID").strip
@@ -81,6 +100,7 @@ platform :ios do
     begin
       if ENV["IOS_DIST_CERT_P12"].to_s.empty?
         cert_id = temporary_cert_id = create_temporary_certificate(keychain_path, keychain_password)
+        File.write(TEMPORARY_CERT_FILE, cert_id)
       else
         cert_id = import_lasting_certificate(keychain, keychain_password)
       end

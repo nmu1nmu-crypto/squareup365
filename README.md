@@ -2,9 +2,9 @@
 
 Gym and home workout app for iPhone, iPad, iPhone Duo, Samsung Galaxy Z Fold and other Android phones. Built with Expo (React Native) and TypeScript.
 
-People sign in the first time they open the app, then stay signed in. After that everything works offline: plans, set logging, weight suggestions and stats all run on the device, and exercise clips are saved ahead of time (see Exercise media). Backup is a separate choice.
+The app works without an account. The first screen offers sign-in, and only backup, the AI features and feedback need it. Everything else works offline: plans, set logging, weight suggestions and stats all run on the device, and exercise clips are saved ahead of time (see Exercise media). Backup is a separate choice.
 
-The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. `placeFor` in `src/lib/account.ts` decides which screen comes next. To make sign-in optional, set `SIGN_IN_REQUIRED` to `false` in `src/lib/account.ts`, which shows "Not now". Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account, so a required sign-in may be questioned in review.
+The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. `placeFor` in `src/lib/account.ts` decides which screen comes next. Sign-in is optional ("Not now"), because Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account. `SIGN_IN_REQUIRED` in `src/lib/account.ts` would make it required again.
 
 What's in it:
 
@@ -81,6 +81,8 @@ Sign-in, backup, account deletion and the coach run on the Supabase project `squ
 
 On iPhone and iPad the main sign-in is Sign in with Apple (`src/lib/apple.ios.ts`), with an email code below it. It needs the Apple provider switched on in Supabase (Authentication > Sign In / Providers > Apple) with `com.squareup365.app` as the client ID. The secret key stays empty, because that is only for web sign-in. The TestFlight workflow turns the permission on for the app ID.
 
+Apple also asks apps to end that link when someone deletes their account (`supabase/functions/delete-account/apple.ts`). This needs a key: in the Apple Developer site, under Certificates, Identifiers & Profiles > Keys, make one with "Sign in with Apple" on for `com.squareup365.app` and download the .p8 file. Then add three secrets under Edge Functions > Secrets in Supabase: `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (the whole text of the file). Until then the account is still deleted, and the app tells the person how to unlink it in Settings.
+
 Before anyone outside the Supabase team can sign in by email:
 
 1. **Website.** The email shows the logo from squareupgym.com and links to its privacy and terms pages. Put the files in `site/` online there first.
@@ -107,7 +109,7 @@ The "iOS to TestFlight" workflow builds, signs and uploads the app. Run it from 
 
 If the build is cancelled after 15 minutes with no Mac assigned, GitHub had none free. Run it again and choose `macos-26-intel`.
 
-The first run registers `com.squareup365.app` with Apple, then stops until the app exists in App Store Connect. `IOS_DIST_CERT_P12` and `IOS_DIST_CERT_PASSWORD` are optional. Without them each run makes a temporary certificate and Apple emails when it is revoked.
+The first run registers `com.squareup365.app` with Apple, then stops until the app exists in App Store Connect. `IOS_DIST_CERT_P12` and `IOS_DIST_CERT_PASSWORD` are optional. Without them each run makes a temporary certificate and Apple emails when it is revoked. If a stopped run leaves one behind, run the workflow with its ID in the `tidy` box.
 
 ## Layout
 

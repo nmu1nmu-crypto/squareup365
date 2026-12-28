@@ -155,7 +155,7 @@ export default function ProfileTab() {
   );
 }
 
-/** The guided tours. There is no watch app yet, so its box says so and can't be tapped. */
+/** The guided tours. Add the watch's own once there is a watch app: Apple turns away apps that show unfinished features. */
 function Tours() {
   const t = useTheme();
   return (
@@ -165,11 +165,6 @@ function Tours() {
           <Icon name="phone" size={26} color={t.accent} />
           <T v="strong">{TOUR_TITLE}</T>
         </Pressable>
-        <View accessible accessibilityRole="button" accessibilityState={{ disabled: true }} aria-disabled style={[styles.tour, { borderColor: t.line }]}>
-          <Icon name="watch" size={26} color={t.muted} />
-          <T v="strong" tone="muted">How to use the Apple Watch app</T>
-          <T v="small" tone="muted">Coming later</T>
-        </View>
       </View>
     </Group>
   );
@@ -199,11 +194,13 @@ function Lines({ children }: { children: ReactNode }) {
 function Feedback() {
   const sent = useFeedback((s) => s.sent?.length);
   const owner = useFeedback((s) => s.owner);
+  const signedIn = useStore((s) => s.signedIn);
   // Without signal the rows stay as they were.
   useFocusEffect(useCallback(() => {
+    if (!signedIn) return;
     void loadSent().catch(() => undefined);
     void loadOwner().catch(() => undefined);
-  }, []));
+  }, [signedIn]));
   return (
     <Group title="Feedback">
       <Lines>
@@ -396,7 +393,7 @@ function Health() {
 const styles = StyleSheet.create({
   group: { gap: 10, marginBottom: 12 },
   tours: { flexDirection: 'row', gap: 12 },
-  tour: { flex: 1, minHeight: 124, borderRadius: 24, borderWidth: 1, padding: 16, gap: 8 },
+  tour: { flex: 1, borderRadius: 24, borderWidth: 1, padding: 16, gap: 8 },
   dot: { width: 14, height: 14, borderRadius: 7 },
   voice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 },
   line: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },

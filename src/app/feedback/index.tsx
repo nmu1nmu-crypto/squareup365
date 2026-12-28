@@ -1,9 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { FeedbackSignIn } from '@/components/feedback';
 import { Icon } from '@/components/icon';
 import { Button, Field, Screen, Segmented, T } from '@/components/ui';
 import { canSend, NAME_LENGTH, NOTE_LENGTH, sendFeedback, type FeedbackKind } from '@/lib/feedback';
+import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
 const KINDS: { value: FeedbackKind; label: string }[] = [{ value: 'exercise', label: 'Exercise' }, { value: 'equipment', label: 'Equipment' }, { value: 'app', label: 'The app' }];
@@ -22,6 +24,7 @@ export default function SendFeedback() {
   const [drafts, setDrafts] = useState({ exercise: BLANK, equipment: BLANK, app: BLANK, [kind]: { name: params.name ?? '', note: '' } });
   const [state, setState] = useState<'writing' | 'sending' | 'sent'>('writing');
   const [problem, setProblem] = useState<string | null>(null);
+  const signedIn = useStore((s) => s.signedIn);
   const { name, note } = drafts[kind];
   const write = (change: Partial<typeof BLANK>) => setDrafts({ ...drafts, [kind]: { ...drafts[kind], ...change } });
 
@@ -37,6 +40,7 @@ export default function SendFeedback() {
     }
   };
 
+  if (!signedIn) return <FeedbackSignIn />;
   if (state === 'sent')
     return (
       <Screen

@@ -1,9 +1,11 @@
 import { accountForTests } from './account-server';
-import { answerBackup, codeSignIn, deleteAccount, hasBackup, placeFor, sendCode, signOut } from '@/lib/account';
+import { answerBackup, codeSignIn, deleteAccount, hasBackup, placeFor, sendCode, signInRequired, signOut } from '@/lib/account';
+import { appleCode } from '@/lib/apple';
 import { useStore } from '@/lib/store';
 import { sync } from '@/lib/sync';
 
 jest.mock('@/lib/supabase', () => ({ supabase: jest.requireActual('./account-server').accountForTests.client }));
+jest.mock('@/lib/apple', () => ({ appleCode: jest.fn(async () => 'one-time'), signInWithApple: async () => true }));
 jest.mock('@/lib/health', () => ({ healthAvailable: () => false, connectHealth: async () => false }));
 jest.mock('@/lib/health-sync', () => ({ healthAnswered: () => undefined, pullMeasures: async () => undefined }));
 
@@ -96,4 +98,32 @@ test('deleting the account clears this device, but only once the server has done
   accountForTests.error = null;
   await deleteAccount();
   expect(useStore.getState()).toMatchObject({ signedIn: false, accountId: null, workouts: [], profile: null });
+});
+
+test('the app opens without an account, as Apple asks', () => {
+  expect(signInRequired).toBe(false);
+  expect(placeFor({ greeted: true, welcomed: true, signedIn: false, profile })).toBe('(tabs)');
+});
+
+test('an Apple account is unlinked too, and the person is told when it could not be', async () => {
+  await signIn();
+  expect(await deleteAccount()).toBe(true);
+  expect(accountForTests.deleted).toEqual({ appleCode: null });
+
+  accountForTests.providers = ['apple'];
+  await signIn();
+  expect(await deleteAccount()).toBe(false);
+  expect(accountForTests.deleted).toEqual({ appleCode: 'one-time' });
+  accountForTests.unlinked = true;
+  await signIn();
+  expect(await deleteAccount()).toBe(true);
+});
+
+test('closing Apple’s sheet stops the deletion', async () => {
+  accountForTests.providers = ['apple'];
+  await signIn();
+  jest.mocked(appleCode).mockRejectedValueOnce(new Error('closed'));
+  await expect(deleteAccount()).rejects.toThrow('closed');
+  expect(accountForTests.deleted).toBeNull();
+  expect(useStore.getState().signedIn).toBe(true);
 });

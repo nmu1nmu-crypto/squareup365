@@ -1,5 +1,5 @@
 import type { AuthError } from '@supabase/supabase-js';
-import { signInWithApple } from './apple';
+import { appleCode, signInWithApple } from './apple';
 import { cancelReminder } from './check-in-alert';
 import { forgetFeedback } from './feedback';
 import { connectHealth } from './health';
@@ -8,9 +8,13 @@ import { clearShared } from './share-file';
 import { useStore } from './store';
 import { supabase } from './supabase';
 import { ownedBy, sync, WrongAccountError } from './sync';
+import { usesApple } from './user';
 
-/** Whether people must sign in to use the app. Set it to false to show "Not now" on the welcome screen. */
-const SIGN_IN_REQUIRED = true;
+/**
+ * Whether people must sign in to use the app. With false the welcome screen offers "Not now", and only backup, AI and
+ * feedback ask for an account. Apple's rule 5.1.1(v) wants it this way, because everything else works without one.
+ */
+const SIGN_IN_REQUIRED: boolean = false;
 
 /** Never required in a build with no server, such as the browser preview, because nobody could get in. */
 export const signInRequired = SIGN_IN_REQUIRED && supabase !== null;
@@ -80,11 +84,17 @@ export async function eraseDevice(): Promise<void> {
   await supabase?.auth.signOut({ scope: 'local' });
 }
 
-/** Deletes the account and its backup for good, then clears this device. Nothing here is touched if the server says no. */
-export async function deleteAccount(): Promise<void> {
-  const { error } = await supabase!.functions.invoke('delete-account', { method: 'POST' });
+/**
+ * Deletes the account and its backup for good, then clears this device. Nothing here is touched if the server says no.
+ * False means the app is still listed under the person's Apple Account, and only they can take it off.
+ */
+export async function deleteAccount(): Promise<boolean> {
+  const byApple = usesApple((await supabase!.auth.getSession()).data.session?.user ?? null);
+  const code = byApple ? await appleCode() : null;
+  const { data, error } = await supabase!.functions.invoke('delete-account', { method: 'POST', body: { appleCode: code } });
   if (error) throw new Error('Couldn’t delete the account. Check your connection and try again.');
   await eraseDevice();
+  return !byApple || data?.unlinked === true;
 }
 
 /** Whether this account already has a backup, so people coming back get it before any questions. No answer in 5 seconds counts as no. */

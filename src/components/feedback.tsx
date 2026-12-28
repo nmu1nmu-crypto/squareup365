@@ -5,7 +5,7 @@ import { NAME_LENGTH, STATUS_LABEL, type FeedbackKind, type FeedbackStatus } fro
 import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import type { IconName } from './icon';
-import { Button, Card, T } from './ui';
+import { Button, Card, Screen, T } from './ui';
 
 export const KIND_ICON: Record<FeedbackKind, IconName> = { exercise: 'exercises', equipment: 'kettlebell', app: 'chat' };
 
@@ -32,6 +32,18 @@ export function FeedbackRows({ children }: { children: ReactNode }) {
     <Card style={{ paddingVertical: 2, gap: 0 }}>
       {Children.toArray(children).map((c, i) => <View key={i} style={i > 0 && { borderTopWidth: 1, borderColor: t.line }}>{c}</View>)}
     </Card>
+  );
+}
+
+/** Shown instead of the form to someone with no account, because the answer needs somewhere to go. */
+export function FeedbackSignIn() {
+  return (
+    <Screen>
+      <Card>
+        <T>Feedback needs an account, so you can see what happened to it. You can also email us from Contact support in Profile.</T>
+        <Button label="Sign in" onPress={() => router.push('/account')} />
+      </Card>
+    </Screen>
   );
 }
 

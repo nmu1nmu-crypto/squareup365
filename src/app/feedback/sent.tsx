@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { FeedbackRows, KIND_ICON, StatusChip } from '@/components/feedback';
+import { FeedbackRows, FeedbackSignIn, KIND_ICON, StatusChip } from '@/components/feedback';
 import { Icon } from '@/components/icon';
 import { Button, Screen, T } from '@/components/ui';
 import { dayOf, loadSent, useFeedback, type FeedbackKind } from '@/lib/feedback';
+import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
 const KIND_LABEL: Record<FeedbackKind, string> = { exercise: 'Exercise', equipment: 'Equipment', app: 'The app' };
@@ -13,10 +14,12 @@ const KIND_LABEL: Record<FeedbackKind, string> = { exercise: 'Exercise', equipme
 export default function SentFeedback() {
   const t = useTheme();
   const sent = useFeedback((s) => s.sent);
+  const signedIn = useStore((s) => s.signedIn);
   const [problem, setProblem] = useState<string | null>(null);
   useFocusEffect(useCallback(() => {
-    loadSent().then(() => setProblem(null), (e: Error) => setProblem(e.message));
-  }, []));
+    if (signedIn) loadSent().then(() => setProblem(null), (e: Error) => setProblem(e.message));
+  }, [signedIn]));
+  if (!signedIn) return <FeedbackSignIn />;
 
   return (
     <Screen footer={<Button icon="chat" label={sent?.length ? 'Send more feedback' : 'Send feedback'} onPress={() => router.dismissTo('/feedback')} style={styles.narrow} />}>

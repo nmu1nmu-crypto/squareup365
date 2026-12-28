@@ -1,7 +1,8 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppleButton } from '@/components/apple-button';
-import { Button, Card, Columns, IconButton, Row, Screen, T } from '@/components/ui';
+import { Button, Card, Columns, IconButton, LinkRow, Row, Screen, T } from '@/components/ui';
 import { appleSignIn } from '@/lib/account';
 import { askCoach, coachAvailable, coachNotes, refreshPlan, type ChatMessage } from '@/lib/coach';
 import { dayNames, nameOf } from '@/lib/routine';
@@ -45,6 +46,13 @@ export default function Coach() {
       setDraft('');
     });
 
+  /** Takes the agreement back. Nothing more is sent until they agree again. */
+  const stop = () => {
+    useStore.setState({ coachConsent: false });
+    setMessages([]);
+    setStatus(null);
+  };
+
   const signIn = () => run('chat', async () => void (await appleSignIn()));
 
   return (
@@ -81,9 +89,9 @@ export default function Coach() {
             <T>Chat isn’t switched on yet. Weight suggestions and plans already work without it.</T>
           ) : !signedIn ? (
             <>
-              <T>Sign in {AppleButton ? '' : 'from your profile '}to chat with {TRAINER_NAME}.</T>
+              <T>The chat runs on our server, so it needs an account. The rest of the app works without one.</T>
               {AppleButton && <AppleButton onPress={() => void signIn()} />}
-              {AppleButton && <T v="small" tone="muted">To use an email code instead, go to your profile.</T>}
+              <LinkRow title={AppleButton ? 'Use email instead' : 'Sign in'} onPress={() => router.push('/account')} />
             </>
           ) : !consent ? (
             <>
@@ -103,6 +111,9 @@ export default function Coach() {
                 <IconButton icon="send" label="Send" active onPress={() => draft.trim() && busy === null && void send()} />
               </Row>
               {busy === 'chat' && <T v="small" tone="muted">Thinking…</T>}
+              <Pressable accessibilityRole="button" disabled={busy !== null} onPress={stop} style={styles.stop}>
+                <T v="small" tone="muted">Stop sharing with {TRAINER_NAME}</T>
+              </Pressable>
             </>
           )}
           {status && <T v="small" tone="soft">{status}</T>}
@@ -114,6 +125,7 @@ export default function Coach() {
 }
 
 const styles = StyleSheet.create({
+  stop: { minHeight: 44, justifyContent: 'center' },
   bubble: { maxWidth: '88%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   input: { flex: 1, minHeight: 48, maxHeight: 140, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
 });

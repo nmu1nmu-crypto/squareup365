@@ -10,6 +10,9 @@ on:
         description: Which kind of Mac. Try Intel when GitHub has no Apple silicon Macs free. It is slower.
         type: choice
         options: [macos-26, macos-26-intel]
+      tidy:
+        description: Only revoke this leftover certificate (its ID is in the log of the run that was stopped). Builds nothing.
+        type: string
 
 permissions:
   contents: read
@@ -49,13 +52,16 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          LEFTOVER_CERT_ID: ${{ inputs.tidy }}
         run: |
           python3 scripts/check-asc-ids.py
           python3 scripts/write-asc-key.py
           bundle exec fastlane ios prepare
+          if [ -n "$LEFTOVER_CERT_ID" ]; then bundle exec fastlane ios tidy; fi
 
   testflight:
     needs: prepare
+    if: ${{ !inputs.tidy }}
     runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 100
     steps:
@@ -89,6 +95,11 @@ jobs:
         run: |
           python3 scripts/write-asc-key.py
           bundle exec fastlane ios beta
+      - name: Revoke the temporary certificate if the run was stopped
+        if: cancelled() || failure()
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+        run: if [ -f "$ASC_KEY_PATH" ]; then bundle exec fastlane ios tidy; fi
       - name: Remove the API key
         if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"

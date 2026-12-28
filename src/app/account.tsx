@@ -43,6 +43,8 @@ function Account() {
   const backup = useStore((s) => !!s.backup);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  // Someone who began without an account hasn't been asked about backup, so point it out once they have one.
+  const signedIn = () => (useStore.getState().backup ? null : 'You’re signed in. Turn on Backup to keep a copy of your workouts.');
   const [deleting, setDeleting] = useState(false);
 
   if (!supabase)
@@ -87,10 +89,10 @@ function Account() {
         </>
       ) : !sent ? (
         <>
-          <T v="small">Sign in to back up your workouts and use them on another device.</T>
+          <T v="small">An account is optional. It backs up your workouts for your next device, and lets you use the AI and send feedback.</T>
           {AppleButton && (
             <>
-              <AppleButton onPress={() => !busy && void run(async () => { await appleSignIn(); return null; })} />
+              <AppleButton onPress={() => !busy && void run(async () => ((await appleSignIn()) ? signedIn() : null))} />
               <T v="small" tone="muted">Or use your email</T>
             </>
           )}
@@ -101,7 +103,7 @@ function Account() {
         <>
           <T v="small">Enter the code sent to {email.trim()}.</T>
           <TextInput accessibilityLabel="Code" value={code} onChangeText={setCode} placeholder="Code" placeholderTextColor={t.muted} autoComplete="one-time-code" inputMode="numeric" style={input} />
-          <Button label="Sign in" disabled={busy || code.trim().length < 6} onPress={() => run(async () => { await codeSignIn(email, code); setSent(false); setCode(''); return null; })} />
+          <Button label="Sign in" disabled={busy || code.trim().length < 6} onPress={() => run(async () => { await codeSignIn(email, code); setSent(false); setCode(''); return signedIn(); })} />
           <Button kind="quiet" label="Use a different email" onPress={() => { setSent(false); setCode(''); }} />
         </>
       )}

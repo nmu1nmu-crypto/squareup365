@@ -21,4 +21,4 @@ export async function myNames(): Promise<string[]> {
   return [...new Set([...whole, ...whole.flatMap((n) => n.split(/\s+/)), user?.email ?? ''])].filter((n) => n.length > 2);
 }
 
-export const usesApple = (user: User | null) => !!user?.app_metadata.providers?.includes('apple');
+export const usesApple = (user: User | null) => !!user?.app_metadata?.providers?.includes('apple');

@@ -23,3 +23,16 @@ export async function signInWithApple(): Promise<boolean> {
   }
   return true;
 }
+
+/**
+ * Shows Apple's sheet once more before an account is deleted. The one-time code lets our server end the link with the
+ * person's Apple Account. Null when Apple can't give one, because that must never stop someone deleting their account.
+ */
+export async function appleCode(): Promise<string | null> {
+  try {
+    return (await signInAsync()).authorizationCode;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') throw new Error('Your account wasn’t deleted, because Apple’s sheet was closed.');
+    return null;
+  }
+}

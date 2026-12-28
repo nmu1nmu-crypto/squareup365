@@ -1,5 +1,5 @@
 import { signInAsync } from 'expo-apple-authentication';
-import { signInWithApple } from '@/lib/apple.ios';
+import { appleCode, signInWithApple } from '@/lib/apple.ios';
 import { supabase } from '@/lib/supabase';
 
 jest.mock('expo-apple-authentication', () => ({ AppleAuthenticationScope: { EMAIL: 1 }, signInAsync: jest.fn() }));
@@ -30,4 +30,13 @@ test('a failure at Apple or on the server is reported in plain words', async () 
   apple.mockResolvedValue({ identityToken: 'proof' } as never);
   server.mockResolvedValue({ error: new Error('Unacceptable audience in id_token') });
   await expect(signInWithApple()).rejects.toThrow('isn’t working right now');
+});
+
+test('deleting asks Apple for a one-time code, and only a closed sheet stops it', async () => {
+  apple.mockResolvedValueOnce({ authorizationCode: 'code' } as never);
+  expect(await appleCode()).toBe('code');
+  apple.mockRejectedValueOnce({ code: 'ERR_REQUEST_FAILED' });
+  expect(await appleCode()).toBeNull();
+  apple.mockRejectedValueOnce({ code: 'ERR_REQUEST_CANCELED' });
+  await expect(appleCode()).rejects.toThrow('wasn’t deleted');
 });
