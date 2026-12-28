@@ -96,7 +96,8 @@ type Actions = {
   finish(): Workout | null;
   discard(): void;
   /** Starts timing a set, which ends any rest. */
-  startSet(setId: string): void;
+  /** `at` is when it started, if that wasn't just now. */
+  startSet(setId: string, at?: number): void;
   setTimer(change: Partial<Pick<State, 'timerStyle' | 'timerShows' | 'timerSmall'>>): void;
   startRest(): void;
   setRest(endsAt: number | null): void;
@@ -263,7 +264,7 @@ export const useStore = create<State & Actions>()(
           return done;
         },
         discard: () => set({ active: null, ...IDLE }),
-        startSet: (setId) => set((s) => ({ ...IDLE, running: { setId, startedAt: Date.now() }, timerShows: follow(s.timerShows) })),
+        startSet: (setId, at = Date.now()) => set((s) => ({ ...IDLE, running: { setId, startedAt: at }, timerShows: follow(s.timerShows) })),
         setTimer: (change) => set(change),
         startRest: () =>
           set((s) => {

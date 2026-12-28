@@ -54,8 +54,8 @@ export function Demo({ exercise }: { exercise: Exercise }) {
   );
 }
 
-/** The clip on a loop, silent, while `on` is true and its screen is the one showing. Other apps' music carries on. */
-function useLoop(clip: string, on: boolean) {
+/** The clip on a loop, silent, while `on` is true and its screen is the one showing. Other apps' music carries on. `fromStart` takes it back to the beginning each time it stops. */
+function useLoop(clip: string, on: boolean, fromStart = false) {
   const showing = useIsFocused() && on;
   const player = useVideoPlayer(clip, (p) => {
     p.loop = true;
@@ -63,12 +63,16 @@ function useLoop(clip: string, on: boolean) {
     p.audioMixingMode = 'mixWithOthers';
   });
   useEffect(() => {
-    if (!showing) return player.pause();
+    if (!showing) {
+      player.pause();
+      if (fromStart) player.seekBy(-player.currentTime);
+      return;
+    }
     player.play();
     // The system pauses clips when the app is left or the phone is locked, and doesn't start them again.
     const sub = AppState.addEventListener('change', (state) => state === 'active' && player.play());
     return () => sub.remove();
-  }, [player, showing]);
+  }, [player, showing, fromStart]);
   return player;
 }
 
@@ -102,22 +106,22 @@ function Clip({ clip, label }: { clip: string; label: string }) {
 
 /**
  * The exercise moving by itself, for places where a tap does something else. It is the still picture until the clip is on
- * this device, and stays that way with Reduce Motion on.
+ * this device, and stays that way with Reduce Motion on. `paused` holds it at the start of the move.
  */
-export function MovingPoster({ exercise, compact, whole }: { exercise: Exercise; compact?: boolean; whole?: boolean }) {
+export function MovingPoster({ exercise, compact, whole, paused = false }: { exercise: Exercise; compact?: boolean; whole?: boolean; paused?: boolean }) {
   const { clip } = useMedia(exercise.id);
   const { uri } = useFile(clip);
   const reduced = useReducedMotion();
   return (
     <>
       <Poster exercise={exercise} compact={compact} whole={whole} />
-      {uri !== null && !reduced && <Loop key={uri} clip={uri} whole={whole} />}
+      {uri !== null && !reduced && <Loop key={uri} clip={uri} whole={whole} paused={paused} />}
     </>
   );
 }
 
-function Loop({ clip, whole }: { clip: string; whole?: boolean }) {
-  const player = useLoop(clip, true);
+function Loop({ clip, whole, paused }: { clip: string; whole?: boolean; paused: boolean }) {
+  const player = useLoop(clip, !paused, true);
   // Android's default surface ignores rounded corners and blending.
   return <VideoView player={player} nativeControls={false} contentFit={whole ? 'contain' : 'cover'} playsInline surfaceType="textureView" style={styles.video} pointerEvents="none" accessible={false} />;
 }

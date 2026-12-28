@@ -81,6 +81,15 @@ describe('the voice during rest', () => {
     after(60);
     expect(said()).toEqual(['ten']);
   });
+  it('is not cut off when the next set starts by itself as the rest runs out', () => {
+    store().startRest();
+    const endsAt = store().restEndsAt!;
+    after(60);
+    jest.mocked(hush).mockClear();
+    store().startSet('a', endsAt);
+    expect(hush).not.toHaveBeenCalled();
+    expect(store()).toMatchObject({ running: { setId: 'a', startedAt: endsAt }, restEndsAt: null });
+  });
   it('leaves out the first line when the rest is shorter than that', () => {
     store().setRest(Date.now() + 8000);
     after(8);

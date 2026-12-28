@@ -76,7 +76,8 @@ export function useRestAlert() {
     const stop = useStore.subscribe((s, prev) => {
       if (s.restEndsAt === prev.restEndsAt && voiceOf(s.profile) === voiceOf(prev.profile)) return;
       if (s.restEndsAt && s.restEndsAt > Date.now()) void plan(s.restEndsAt).catch(() => undefined);
-      else {
+      else if (!prev.restEndsAt || prev.restEndsAt > Date.now()) {
+        // Skipped. One that ran out is left alone, because its alert is only just arriving.
         turn++;
         cancel();
       }

@@ -93,6 +93,23 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   };
   const action = timed ? `Finish set ${timed.n + 1}` : up < 0 ? 'Finish workout' : upIn !== index ? 'Next exercise' : `Start set ${up + 1}`;
 
+  // When the rest runs out, as the voice says "Next set", that set starts by itself, in the next exercise if this one is done.
+  const startNext = useRef(() => {});
+  useEffect(() => {
+    startNext.current = () => {
+      // Back after a long time away: that rest is dropped instead (see stale).
+      if (up < 0 || restEndsAt === null || Date.now() - restEndsAt > REST_LAPSES) return;
+      setChosen(upIn);
+      // With the phone locked this runs on coming back, but the set began when the rest ended.
+      startSet(workout.exercises[upIn].sets[up].id, restEndsAt);
+    };
+  });
+  useEffect(() => {
+    if (restEndsAt === null) return;
+    const timer = setTimeout(() => startNext.current(), Math.max(0, restEndsAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [restEndsAt]);
+
   // Newly added exercises open straight away.
   const previousCount = useRef(count);
   const newest = workout.exercises[count - 1]?.sets[0].id;
@@ -150,7 +167,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
             <Card style={styles.current}>
               <View style={styles.top}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={openDemo} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }]}>
-                  <MovingPoster exercise={exercise} compact whole />
+                  <MovingPoster exercise={exercise} compact whole paused={restEndsAt !== null} />
                 </Pressable>
                 <View style={{ flex: 1, gap: 6, justifyContent: 'space-between' }}>
                   <View>
@@ -252,10 +269,11 @@ function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: 
   const t = useTheme();
   const { height } = useLayout();
   const unit = useStore((s) => s.profile!.unit);
+  const resting = useStore((s) => s.restEndsAt !== null);
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={[styles.hero, { height: Math.max(92, height * 0.6 - 308) }]}>
-        <MovingPoster exercise={exercise} whole />
+        <MovingPoster exercise={exercise} whole paused={resting} />
       </Pressable>
       <View>
         <T v="title" header style={{ fontSize: 26, lineHeight: 31 }}>{exercise.name}</T>

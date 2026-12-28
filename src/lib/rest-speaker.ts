@@ -14,9 +14,9 @@ export function speakRests(): () => void {
   const stop = useStore.subscribe((s, prev) => {
     if (s.restEndsAt === prev.restEndsAt && voiceOf(s.profile) === voiceOf(prev.profile)) return;
     clear();
-    // Skipping the rest, or adding time to it, cuts off what was being said.
-    hush();
     const now = Date.now();
+    // Skipping the rest, or adding time to it, cuts off what was being said. A rest that ran out may still be saying its last word.
+    if (!prev.restEndsAt || prev.restEndsAt > now) hush();
     const voice = voiceOf(s.profile);
     if (!s.restEndsAt || s.restEndsAt <= now || !voice) return;
     readyVoice(voice.id);
