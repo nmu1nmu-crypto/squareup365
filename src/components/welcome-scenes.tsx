@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
 import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import Svg, { Defs, Ellipse, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Ellipse, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { DashRing } from '@/components/charts';
-import { Barbell } from '@/components/lifter';
+import { Barbell, Figure as LogoFigure } from '@/components/lifter';
 import { T } from '@/components/ui';
 import { BODY_LAYERS } from '@/data/body.generated';
 import type { BodyPart } from '@/data/exercises';
@@ -49,15 +49,16 @@ export function LiftingLogo({ size, still }: { size: number; still: boolean }) {
   return (
     <View style={{ width: size, height: size }} aria-hidden>
       <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: size * 0.23, borderWidth: 2, borderColor: t.accent, opacity: track(v, [1.3, 1.5, 2.5], [0, 0.8, 0]), transform: [{ scale: track(v, [1.3, 2.5], [0.3, 1.25], settle) }] }]} />
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: track(v, [0, 0.3], [0, 1]), transform: [{ translateY: track(v, [0, 0.6], [26 * u, 0], settle) }] }]}>
-        {layer(<Path d="M36 34v31a14 14 0 0 0 28 0V34" fill="none" stroke={t.text} strokeWidth={9.5} strokeLinecap="round" />)}
-      </Animated.View>
-      {/* Turns about the middle of the head, which sits just below the middle of the logo. */}
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: track(v, [0.5, 0.6], [0, 1]), transform: [{ translateY: u }, { scale: track(v, [0.5, 0.8, 0.95], [0, 1.18, 1]) }, { rotate: track(v, [0.5, 0.9], ['-90deg', '0deg']) }] }]}>
-        {layer(<Rect x={43} y={43} width={14} height={14} rx={3.4} fill={t.accent} />)}
-      </Animated.View>
+      {/* Behind the hands, as in the logo. */}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: track(v, [0.85, 1.05], [0, 1]), transform: [{ translateY: track(v, [0.85, 1.25, 1.5, 1.95, 2.15, 2.45], [-40 * u, 5 * u, 4 * u, -8 * u, -8 * u, 0]) }] }]}>
-        {layer(<Barbell y={34} fill={t.accent} />)}
+        {layer(<Barbell />)}
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: track(v, [0, 0.3], [0, 1]), transform: [{ translateY: track(v, [0, 0.6], [26 * u, 0], settle) }] }]}>
+        {layer(<LogoFigure />)}
+      </Animated.View>
+      {/* Turns about the middle of the head, which sits a touch below the middle of the logo. */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: track(v, [0.5, 0.6], [0, 1]), transform: [{ translateY: 0.25 * u }, { scale: track(v, [0.5, 0.8, 0.95], [0, 1.18, 1]) }, { rotate: track(v, [0.5, 0.9], ['-90deg', '0deg']) }] }]}>
+        {layer(<Rect x={43.25} y={43.25} width={13.5} height={13.5} rx={3.6} fill={t.accent} />)}
       </Animated.View>
     </View>
   );

@@ -70,7 +70,7 @@ export default function TabLayout() {
                 accessibilityState={{ selected: on }}
                 aria-selected={on}
                 style={{ ...styles.tab, ...(two ? { ...styles.railTab, ...(on && { backgroundColor: t.raised }) } : { flex: 1 }) }}>
-                <View style={styles.icon}>{today ? <Lifter size={29} color={color} figure={color} /> : <Icon name={tab.icon} size={24} color={color} />}</View>
+                <View style={styles.icon}>{today ? <Lifter size={29} color={color} /> : <Icon name={tab.icon} size={24} color={color} />}</View>
                 {today && startedAt ? <Clock startedAt={startedAt} color={color} /> : <T v="label" numberOfLines={1} style={[styles.label, { color }]}>{tab.label}</T>}
               </TabTrigger>
             );
