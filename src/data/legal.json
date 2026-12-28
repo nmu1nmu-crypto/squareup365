@@ -1,6 +1,7 @@
 {
   "updated": "28 December 2026",
   "privacy": [
+    ["Who we are", "squareUpGym is run by High Holly Ltd, High Holly, Kings Hill, Loughton, Essex, IG10 1JE, United Kingdom. “We” on this page means High Holly Ltd, which is responsible for your personal data. Email contact@squareupgym.com or write to us at that address."],
     ["On your device", "Your workouts, routines, body measurements and settings are saved on this device, and work without internet. Exercise clips and muscle maps are downloaded from our server and kept on this device."],
     ["Your account", "You can use the app without an account. You need one for backup, the AI features and sending us feedback. You sign in with your Apple Account or an email code. We store your email address, or the private one Apple makes if you hide yours. Our server is hosted by Supabase in London. If you use an email code, Hostinger sends that email for us, so it receives your address and the message."],
     ["Backup", "If you agree to backup, we also store a copy of your workouts, routines, own exercises, measurements and settings, so you can use them on another device. Only you can read your records through the app. You can turn backup off under Manage data in your profile. That stops new copies. The copy already made stays until you delete your account."],
@@ -16,6 +17,7 @@
     ["Contact and complaints", "Email contact@squareupgym.com with any question about your data, or to ask for a copy of it or have it corrected or deleted. You can also use it to complain. We’ll reply within 30 days to say we have your complaint, look into it and tell you the outcome. In the UK you can also complain to the Information Commissioner’s Office at ico.org.uk."]
   ],
   "terms": [
+    ["Who we are", "squareUpGym is run by High Holly Ltd, High Holly, Kings Hill, Loughton, Essex, IG10 1JE, United Kingdom. These terms are between you and High Holly Ltd."],
     ["Training safely", "The app gives general fitness information. It isn’t medical advice. Talk to a doctor before you start if you are pregnant, injured or have a health condition, and stop if something hurts."],
     ["Suggestions", "Weights, plans, sessions and AI answers are suggestions based on what you log. AI can be wrong. You decide what is safe for you to do."],
     ["Using the app", "You can use the app for your own training. Don’t try to break it, copy it or get at other people’s data."],
