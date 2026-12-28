@@ -86,7 +86,7 @@ Apple also asks apps to end that link when someone deletes their account (`supab
 Before anyone outside the Supabase team can sign in by email:
 
 1. **Website.** The email shows the logo from squareupgym.com and links to its privacy and terms pages. Put the files in `site/` online there first.
-2. **Email sending.** Supabase's built-in sender only delivers to team members, and a free project can't change its email templates while using it. Add an SMTP provider such as Resend under Authentication > Emails > SMTP Settings.
+2. **Email sending.** Codes go out through the info@squareupgym.com mailbox on Hostinger (Authentication > Emails > SMTP Settings: `smtp.hostinger.com`, port 465, the address as the username). That plan allows 100 emails a day, so move to a bigger one before a busy launch.
 3. **Code in the email.** The app asks for a code, but the default emails send a link. Under Authentication > Emails, paste `supabase/templates/code.html` into both "Confirm sign up" (first sign-in) and "Magic link or OTP" (every one after), with the subject `Your squareUpGym code`. The app never triggers the other templates.
 
 ## Website
