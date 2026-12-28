@@ -46,13 +46,15 @@ export function Card({ children, style, tinted }: PropsWithChildren<{ style?: St
   return <View style={[styles.card, { backgroundColor: tinted ? t.tint : t.card, borderColor: tinted ? t.outline : t.line }, style]}>{children}</View>;
 }
 
-export function Button({ label, onPress, icon, kind = 'primary', disabled, style, color: fill, onColor }: { label: string; onPress: () => void; icon?: IconName; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; color?: string; onColor?: string }) {
+/** `spoken` is what a screen reader says when the label is too short to make sense on its own. */
+export function Button({ label, spoken, onPress, icon, kind = 'primary', disabled, style, color: fill, onColor }: { label: string; spoken?: string; onPress: () => void; icon?: IconName; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; color?: string; onColor?: string }) {
   const t = useTheme();
   const color = kind === 'primary' ? (onColor ?? t.onAccent) : kind === 'danger' ? t.danger : t.text;
   const type = useType('strong');
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}

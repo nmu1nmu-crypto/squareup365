@@ -64,7 +64,9 @@ function useReading({ setLabel, target, startedAt, restSeconds }: Props) {
 function Small(props: Props) {
   const t = useTheme();
   const r = useReading(props);
-  const { height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  // The rest buttons get their own row when they would squeeze out the time: small phones, large text or a long main button.
+  const stacked = r.resting && (width < 380 || fontScale > 1.15 || props.action.length > 12);
   const { setTimer } = useStore.getState();
   // It sits above the menu, which steps aside while the Android keyboard is open.
   const typing = useAndroidKeyboard();
@@ -74,30 +76,40 @@ function Small(props: Props) {
   return (
     <SafeAreaView edges={above ? ['left', 'right'] : ['left', 'right', 'bottom']} style={{ paddingBottom: above }}>
       <View style={[styles.small, { backgroundColor: t.card, borderColor: t.line }]}>
-        <View style={{ flex: 1 }}>
-          <T v="label" tone="body" numberOfLines={1}>{r.label}</T>
-          <T v="title" numberOfLines={1} style={{ fontSize: 24, lineHeight: 28 }}>{r.time}</T>
+        <View style={styles.smallRow}>
+          <View style={{ flex: 1 }}>
+            <T v="label" tone="body" numberOfLines={1}>{r.label}</T>
+            <T v="title" numberOfLines={1} style={{ fontSize: 24, lineHeight: 28 }}>{r.time}</T>
+          </View>
+          {r.resting && !stacked && <RestSteps size="compact" />}
+          <Button label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
+          {going && height >= SHORT && <IconButton icon="up" label="Show the full timer" onPress={() => setTimer({ timerSmall: false })} />}
         </View>
-        {r.resting && <AddRest compact />}
-        <Button label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
-        {going && height >= SHORT && <IconButton icon="up" label="Show the full timer" onPress={() => setTimer({ timerSmall: false })} />}
+        {stacked && <RestSteps size="row" />}
       </View>
     </SafeAreaView>
   );
 }
 
-function AddRest({ compact }: { compact?: boolean }) {
+/** Seconds the rest changes by with each tap. */
+const REST_STEP = 10;
+
+/** Takes time off this rest, or adds to it. The voice, the alerts and the next set follow the new end. */
+function RestSteps({ size }: { size: 'full' | 'compact' | 'row' }) {
+  const shape = { full: { width: 68, minHeight: 54 }, compact: { minWidth: 46, minHeight: 48 }, row: { flex: 1, minHeight: 44, paddingVertical: 8 } }[size];
   return (
-    <Button
-      kind="quiet"
-      label="+30s"
-      onPress={() => {
-        const { restEndsAt, setRest } = useStore.getState();
-        // After the rest has run out, this gives 30 seconds from now.
-        setRest(Math.max(restEndsAt ?? 0, Date.now()) + 30_000);
-      }}
-      style={compact ? { minHeight: 48, paddingHorizontal: 12 } : { width: 92, minHeight: 54 }}
-    />
+    <View style={{ flexDirection: 'row', gap: size === 'compact' ? 6 : 8 }}>
+      {[-REST_STEP, REST_STEP].map((step) => (
+        <Button
+          key={step}
+          kind="quiet"
+          label={`${step < 0 ? '−' : '+'}${REST_STEP}${size === 'compact' ? '' : 's'}`}
+          spoken={`${step < 0 ? 'Take off' : 'Add'} ${REST_STEP} seconds of rest`}
+          onPress={() => useStore.getState().adjustRest(step)}
+          style={[{ paddingHorizontal: 6 }, shape]}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -158,7 +170,7 @@ function Big(props: Props) {
           </View>
         </View>
         <View style={styles.row}>
-          {r.resting && <AddRest />}
+          {r.resting && <RestSteps size="full" />}
           <Button label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ flex: 1, minHeight: 54 }} />
         </View>
       </View>
@@ -250,7 +262,8 @@ function Digits({ time, size }: { time: string; size: number }) {
 }
 
 const styles = StyleSheet.create({
-  small: { width: '94%', maxWidth: 620, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6, paddingLeft: 18, paddingRight: 7, minHeight: 60, borderRadius: 20, borderWidth: 1 },
+  small: { width: '94%', maxWidth: 620, alignSelf: 'center', justifyContent: 'center', gap: 8, marginVertical: 6, paddingLeft: 18, paddingRight: 7, paddingVertical: 5, minHeight: 60, borderRadius: 20, borderWidth: 1 },
+  smallRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   big: { borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderBottomWidth: 0 },
   inside: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
