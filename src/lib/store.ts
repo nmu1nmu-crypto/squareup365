@@ -106,6 +106,8 @@ type Actions = {
   setTimer(change: Partial<Pick<State, 'timerStyle' | 'timerShows' | 'timerSmall'>>): void;
   startRest(): void;
   setRest(endsAt: number | null): void;
+  /** Makes this rest longer, or shorter with a minus. Taking off more than is left ends it. */
+  adjustRest(seconds: number): void;
   /** Edits the active workout, or a finished one when `workoutId` is given. */
   editSet(workoutId: string | null, exercise: number, set: number, change: Partial<SetEntry>): void;
   addSet(workoutId: string | null, exercise: number): void;
@@ -288,6 +290,13 @@ export const useStore = create<State & Actions>()(
             };
           }),
         setRest: (restEndsAt) => set(restEndsAt === null ? { restEndsAt, restStartedAt: null } : { restEndsAt }),
+        adjustRest: (seconds) =>
+          set((s) => {
+            if (s.restEndsAt === null) return s;
+            const now = Date.now();
+            // After the rest has run out, added time counts from now.
+            return { restEndsAt: Math.max(now, Math.max(now, s.restEndsAt) + seconds * 1000) };
+          }),
         editSet: (id, exercise, index, change) => editSets(id, exercise, (sets) => {
             const was = sets[index]?.kg;
             // In a live workout a new weight carries on to the sets still to do, unless they were given their own.

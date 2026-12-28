@@ -72,6 +72,21 @@ describe('the voice during rest', () => {
     after(9);
     expect(said()).toEqual(['ten', 'ten', 'next']);
   });
+  it('follows a rest made shorter', () => {
+    store().startRest();
+    after(20);
+    store().adjustRest(-10);
+    after(19);
+    expect(said()).toEqual([]);
+    after(1);
+    expect(said()).toEqual(['ten']);
+    // From 10 seconds left to 20, so it is said again.
+    store().adjustRest(10);
+    after(10);
+    expect(said()).toEqual(['ten', 'ten']);
+    after(9);
+    expect(said()).toEqual(['ten', 'ten', 'next']);
+  });
   it('stops when the rest is skipped', () => {
     store().startRest();
     after(50);

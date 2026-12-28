@@ -36,6 +36,22 @@ describe('the set timer', () => {
     store().setRest(null);
     expect(store()).toMatchObject({ restStartedAt: null, restEndsAt: null });
   });
+  it('makes the rest longer or shorter, and never ends it in the past', () => {
+    store().adjustRest(10);
+    expect(store().restEndsAt).toBeNull();
+    store().startRest();
+    store().adjustRest(10);
+    expect(store()).toMatchObject({ restStartedAt: T0, restEndsAt: T0 + 70_000 });
+    store().adjustRest(-10);
+    store().adjustRest(-10);
+    expect(store().restEndsAt).toBe(T0 + 50_000);
+    jest.setSystemTime(T0 + 45_000);
+    store().adjustRest(-10);
+    expect(store().restEndsAt).toBe(T0 + 45_000);
+    jest.setSystemTime(T0 + 48_000);
+    store().adjustRest(10);
+    expect(store().restEndsAt).toBe(T0 + 58_000);
+  });
   it('goes back to the time that matters at the next step, but keeps Total', () => {
     store().setTimer({ timerShows: 'rest' });
     store().startSet('a');
