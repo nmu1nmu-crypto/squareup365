@@ -1,9 +1,10 @@
 import { EQUIPMENT_GROUPS, FULL_GYM, type Kit } from '@/data/equipment';
 import { EXERCISES, type Exercise, type Place } from '@/data/exercises';
+import { isLeftOut } from './movements';
 import type { Experience, Goals, Profile } from './types';
 
 /** The parts of a profile that decide which exercises and weights you get. */
-export type Setup = Pick<Profile, 'place'> & Partial<Pick<Profile, 'experience' | 'equipment' | 'dumbbells'>>;
+export type Setup = Pick<Profile, 'place'> & Partial<Pick<Profile, 'experience' | 'equipment' | 'dumbbells' | 'leaveOut'>>;
 
 const DEFAULT_KIT: Record<Place, Kit[]> = {
   gym: FULL_GYM,
@@ -27,6 +28,9 @@ export function fits(ex: Exercise, s: Setup): boolean {
   const kit = kitFor(s);
   return ex.needs.every((group) => group.some((k) => kit.includes(k)));
 }
+
+/** Can be done here, and isn't a movement they asked to leave out. Everything the app or the AI picks goes through this. */
+export const suits = (ex: Exercise, s: Setup): boolean => fits(ex, s) && !isLeftOut(ex.id, s.leaveOut);
 
 /** True when all you need is a floor, a wall or a doorway. A mat is only for comfort, so it doesn't count as equipment. */
 export const noEquipment = (ex: Exercise): boolean => ex.load === 'bodyweight' && !ex.needs.length && !ex.prop;

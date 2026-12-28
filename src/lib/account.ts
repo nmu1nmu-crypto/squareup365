@@ -1,5 +1,6 @@
 import type { AuthError } from '@supabase/supabase-js';
 import { signInWithApple } from './apple';
+import { cancelReminder } from './check-in-alert';
 import { forgetFeedback } from './feedback';
 import { connectHealth } from './health';
 import { healthAnswered, pullMeasures } from './health-sync';
@@ -72,6 +73,7 @@ export async function signOut(): Promise<void> {
 
 /** Clears this device. Anything backed up stays in the account. */
 export async function eraseDevice(): Promise<void> {
+  for (const { reminderId } of useStore.getState().aims) if (reminderId) void cancelReminder(reminderId);
   useStore.getState().reset();
   clearShared();
   forgetFeedback();

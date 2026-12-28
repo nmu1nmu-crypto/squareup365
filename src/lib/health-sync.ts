@@ -77,6 +77,8 @@ function useHealthRead<X>(read: () => Promise<X | null>): X | null {
 
 const readToday = async () => readiness(await readRecovery());
 export const useReadiness = () => useHealthRead(readToday);
+const readRecent = () => readRecovery();
+export const useRecovery = () => useHealthRead(readRecent);
 export const useHeight = () => useHealthRead(readHeight);
 export const useWorkoutStats = (from: number, to: number) => useHealthRead(useCallback(() => readWorkoutStats(from, to), [from, to]));
 

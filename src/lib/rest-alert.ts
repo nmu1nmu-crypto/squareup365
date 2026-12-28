@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
+import { CHECK_IN } from './check-in-alert';
 import { linesFor, setsLeft, soundOf, voiceOf } from './rest-lines';
 import { useStore } from './store';
 
@@ -26,6 +27,8 @@ Notifications.setNotificationHandler({
   handleNotification: async (n) => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: !n.request.content.data?.spoken, shouldSetBadge: false }),
 });
 
+const cancelOne = (id: string) => void Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
+
 async function allowed(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Rest timer', importance: AndroidImportance.HIGH, sound: 'default' });
@@ -45,7 +48,7 @@ export function useRestAlert() {
 
     const cancel = () => {
       clearTimeout(buzz);
-      for (const id of scheduled) void Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
+      scheduled.forEach(cancelOne);
       scheduled = [];
     };
     const plan = async (endsAt: number) => {
@@ -66,13 +69,15 @@ export function useRestAlert() {
       for (const { at, channelId, content } of alerts) {
         const id = await Notifications.scheduleNotificationAsync({ content, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: await channelId } });
         // Skipped, extended or finished while it was being scheduled.
-        if (mine !== turn) return void Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined);
+        if (mine !== turn) return cancelOne(id);
         scheduled.push(id);
       }
     };
 
-    // A timer left from before the app was closed no longer matters.
-    void Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
+    // A timer left from before the app was closed no longer matters. A goal's check-in still does.
+    void Notifications.getAllScheduledNotificationsAsync()
+      .then((all) => all.forEach(({ identifier }) => !identifier.startsWith(CHECK_IN) && cancelOne(identifier)))
+      .catch(() => undefined);
     const stop = useStore.subscribe((s, prev) => {
       if (s.restEndsAt === prev.restEndsAt && voiceOf(s.profile) === voiceOf(prev.profile)) return;
       if (s.restEndsAt && s.restEndsAt > Date.now()) void plan(s.restEndsAt).catch(() => undefined);

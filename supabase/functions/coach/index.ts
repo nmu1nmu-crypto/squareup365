@@ -3,7 +3,8 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { answer, type Turn } from './ai.ts';
-import { CHAT, PLAN } from './prompts.ts';
+import { CHAT, PLAN, REVIEW } from './prompts.ts';
+import { redact } from './redact.ts';
 
 const DAILY_LIMIT = 40;
 const MAX_CONTEXT_CHARS = 40_000;
@@ -44,13 +45,44 @@ const PLAN_SCHEMA = {
   },
 };
 
+const REVIEW_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['summary', 'good', 'changes', 'habits', 'ask'],
+  properties: {
+    summary: { type: 'string' },
+    good: { type: 'array', items: { type: 'string' } },
+    changes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        // Every field is always there, because the backup model insists on it. Unused ones are "" or 0.
+        required: ['routine', 'kind', 'exerciseId', 'toId', 'sets', 'reps', 'restSeconds', 'why'],
+        properties: {
+          routine: { type: 'integer' },
+          kind: { type: 'string', enum: ['swap', 'add', 'remove', 'dose', 'rest'] },
+          exerciseId: { type: 'string' },
+          toId: { type: 'string' },
+          sets: { type: 'integer' },
+          reps: { type: 'integer' },
+          restSeconds: { type: 'integer' },
+          why: { type: 'string' },
+        },
+      },
+    },
+    habits: { type: 'array', items: { type: 'string' } },
+    ask: { type: 'string' },
+  },
+};
+
 /** Keeps only well-formed turns that start and end with the user. */
 function cleanMessages(raw: unknown): Turn[] | null {
   if (!Array.isArray(raw)) return null;
   const turns = raw.slice(-12).filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim() && m.content.length <= 4000);
   while (turns.length && turns[0].role !== 'user') turns.shift();
   if (!turns.length || turns[turns.length - 1].role !== 'user') return null;
-  return turns.map((m) => ({ role: m.role, content: m.content }));
+  return turns.map((m) => ({ role: m.role, content: m.role === 'user' ? redact(m.content).text : m.content }));
 }
 
 Deno.serve(async (req) => {
@@ -67,10 +99,12 @@ Deno.serve(async (req) => {
   if (!claudeKey && !backupKey) return fail(503, 'GymPal chat isn’t switched on yet.');
 
   const body = await req.json().catch(() => null);
+  // The app has already done this. Once more here covers older versions and anything that slipped through.
+  if (typeof body?.context?.aim?.words === 'string') body.context.aim.words = redact(body.context.aim.words.slice(0, 300)).text;
   const context = JSON.stringify(body?.context ?? null);
   if (!body?.context || context.length > MAX_CONTEXT_CHARS) return fail(400, 'That request couldn’t be read.');
   const messages = body.action === 'chat' ? cleanMessages(body.messages) : null;
-  if (body.action !== 'plan' && !messages) return fail(400, 'That request couldn’t be read.');
+  if (body.action !== 'plan' && body.action !== 'review' && !messages) return fail(400, 'That request couldn’t be read.');
 
   const { data: used, error } = await db.rpc('bump_coach_usage');
   if (error) return fail(500, 'GymPal is having trouble. Try again soon.');
@@ -86,13 +120,15 @@ Deno.serve(async (req) => {
       if (!res.text) return fail(502, 'GymPal couldn’t finish that answer. Try again.');
       return json({ reply: res.text });
     }
+    const review = body.action === 'review';
     const res = await answer(
-      { system: PLAN, messages: [{ role: 'user', content: `${data}\n\nWrite my next week.` }], maxTokens: 16000, effort: 'medium', schema: PLAN_SCHEMA },
+      { system: review ? REVIEW : PLAN, messages: [{ role: 'user', content: `${data}\n\n${review ? 'Review my routines for this goal.' : 'Write my next week.'}` }], maxTokens: 16000, effort: 'medium', schema: review ? REVIEW_SCHEMA : PLAN_SCHEMA },
       claude,
       backupKey,
     );
-    console.log('GymPal plan written by', res.by, res.end);
-    if (res.end !== 'done') return fail(502, 'GymPal couldn’t finish that plan. Try again.');
+    console.log(review ? 'Ask AI answered by' : 'GymPal plan written by', res.by, res.end);
+    if (res.end === 'refused') return fail(422, 'That goal is outside what we can help with. Try wording it as a training goal.');
+    if (res.end !== 'done') return fail(502, 'GymPal couldn’t finish that. Try again.');
     // The app checks this again against its library, equipment and volume limits before using it.
     return json(JSON.parse(res.text));
   } catch (e) {

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getExercise, setCustomExercises } from '@/data/exercises';
 import type { ReadyWeek } from '@/data/ready-weeks';
+import type { Aim } from './ask-types';
 import type { HealthMeasure } from './health';
 import { toExercise } from './library';
 import { splice } from './list';
@@ -64,6 +65,10 @@ type State = {
   backup: boolean | null;
   /** The user agreed to send training data to the AI coach. */
   coachConsent: boolean;
+  /** Agreed to Ask AI, which is also told body fat or weight. Apart from the chat's own agreement. */
+  askConsent: boolean;
+  /** Goals asked about with Ask AI. Never uploaded. */
+  aims: Aim[];
 };
 
 /** Only in data saved by earlier versions. */
@@ -130,6 +135,9 @@ type Actions = {
   /** Adds measurements read from Apple Health, skipping ones already here. */
   importMeasures(list: HealthMeasure[]): void;
   setHealth(on: boolean): void;
+  /** Adds a goal, or replaces the one with the same id. */
+  saveAim(a: Aim): void;
+  deleteAim(id: string): void;
   setWeekView(on: boolean): void;
   reset(): void;
 };
@@ -163,6 +171,8 @@ const initial: Omit<State, 'hydrated'> = {
   welcomed: false,
   backup: null,
   coachConsent: false,
+  askConsent: false,
+  aims: [],
 };
 
 /** Keeps exercise lookups in step with the user's own exercises. Subscribed before any screen, so screens always see the new list. */
@@ -353,6 +363,8 @@ export const useStore = create<State & Actions>()(
             return fresh.length ? { measures: [...s.measures, ...fresh] } : s;
           }),
         setHealth: (health) => set({ health }),
+        saveAim: (aim) => set((s) => ({ aims: s.aims.some((a) => a.id === aim.id) ? s.aims.map((a) => (a.id === aim.id ? aim : a)) : [aim, ...s.aims] })),
+        deleteAim: (id) => set((s) => ({ aims: s.aims.filter((a) => a.id !== id) })),
         reset: () => set({ ...initial }),
       };
     },

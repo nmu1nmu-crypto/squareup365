@@ -1,6 +1,6 @@
 import { BODY_PARTS, EXERCISES, getExercise, type BodyPart, type Exercise, type Place } from '@/data/exercises';
 import { duration, inRounds } from './format';
-import { DEFAULT_REST, experienceOf, fits, unloaded, weightsFor, type Setup } from './setup';
+import { DEFAULT_REST, experienceOf, suits, unloaded, weightsFor, type Setup } from './setup';
 import type { Goal, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout, WorkoutExercise } from './types';
 
 export function newId(): string {
@@ -161,7 +161,7 @@ const maxItems = (goal: Goal) => (goal === 'hiit' ? 7 : 8);
  */
 export function automatic(all: Exercise[], p: Setup): Exercise[] {
   const newcomer = experienceOf(p) === 'new';
-  const usable = all.filter((e) => !e.manual && fits(e, p));
+  const usable = all.filter((e) => !e.manual && suits(e, p));
   return usable.filter(
     (e) =>
       !(e.easierThan && !newcomer) &&
@@ -185,7 +185,7 @@ const INTERVALS = ['rowing-machine', 'exercise-bike', 'battle-ropes', 'ski-train
 export const INTERVAL = { work: 30, rest: 60 };
 
 /** The interval exercises someone can do here. New people get no sideways jumping. */
-export const intervalsFor = (p: Setup): Exercise[] => INTERVALS.map((id) => getExercise(id)!).filter((e) => fits(e, p) && !(experienceOf(p) === 'new' && e.level !== 'Beginner'));
+export const intervalsFor = (p: Setup): Exercise[] => INTERVALS.map((id) => getExercise(id)!).filter((e) => suits(e, p) && !(experienceOf(p) === 'new' && e.level !== 'Beginner'));
 
 /** Which sessions of a HIIT week end with intervals. Never more than three, and spaced out so there is time to recover. */
 const hasIntervals = (n: number, days: number) => days < 4 || n % 2 === 0;
@@ -273,7 +273,7 @@ export function validateCoachPlan(raw: unknown, p: PlanInput, now = Date.now()):
     const items: PlanItem[] = [];
     for (const i of s.items) {
       const ex = getExercise(String(i?.exerciseId));
-      if (!ex || ex.manual || !fits(ex, p) || items.some((x) => x.exerciseId === ex.id)) continue;
+      if (!ex || ex.manual || !suits(ex, p) || items.some((x) => x.exerciseId === ex.id)) continue;
       if (!Number.isFinite(i.sets) || !Number.isFinite(i.reps)) continue;
       items.push({ exerciseId: ex.id, sets: clamp(Math.round(i.sets), 2, experienceOf(p) === 'new' ? 3 : 5), reps: ex.timed || ex.steps ? targetReps(ex, p) : clamp(Math.round(i.reps), ex.small || ex.load === 'bodyweight' ? 8 : 5, 20) });
       if (items.length === 7) break;

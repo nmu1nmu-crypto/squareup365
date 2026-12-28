@@ -1,5 +1,6 @@
 import type { Kit } from '@/data/equipment';
 import type { BodyPart, Load, Place } from '@/data/exercises';
+import type { Movement } from './movements';
 import type { ThemeName } from './theme';
 
 export type Body = 'male' | 'female';
@@ -29,6 +30,8 @@ export type Profile = {
   own?: boolean;
   /** Which routine is on which day. Profiles from before December 2026 get one from their old plan (see settle in src/lib/week.ts). */
   week?: Week;
+  /** Kinds of movement they'd rather not be given, from MOVEMENTS in src/lib/movements.ts. We never ask why. */
+  leaveOut?: Movement[];
   goals?: Goals;
   restSeconds?: number;
   hideQuotes?: boolean;

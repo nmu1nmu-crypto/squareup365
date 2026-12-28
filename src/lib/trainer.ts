@@ -1,5 +1,5 @@
 import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type BodyPart, type Exercise } from '@/data/exercises';
-import { fits, unloaded, DEFAULT_REST } from './setup';
+import { suits, unloaded, DEFAULT_REST } from './setup';
 import { automatic, BIG, estimateMinutes, finished, historyFor, INTERVAL, intervalsFor, restFor, setsByPart, suitsGoal, targetReps } from './training';
 import type { Goal, PlanItem, Profile, Workout } from './types';
 
@@ -70,7 +70,7 @@ export function buildSession(req: TrainerRequest, profile: Profile, workouts: Wo
     const last = (e: Exercise) => historyFor(e.id, workouts)[0]?.at ?? 0;
     const chosen = suitsGoal(automatic([...EXERCISES, ...own], profile), goal);
     // Something you already do stays in, such as full push-ups when you’re new.
-    const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && !e.manual && fits(e, profile) && (chosen.includes(e) || last(e)));
+    const pool = [...EXERCISES, ...own].filter((e) => e.bodyPart === part && !e.manual && suits(e, profile) && (chosen.includes(e) || last(e)));
     const usual = pool.filter((e) => last(e) > now - 42 * DAY).sort((a, b) => last(b) - last(a)).slice(0, ROTATION);
     // Until there are enough usual ones, something new comes first.
     const rank = (e: Exercise) => (usual.length === ROTATION && !usual.includes(e) ? 1 : 0);

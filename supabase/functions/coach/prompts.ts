@@ -50,3 +50,42 @@ Write next week's plan with exactly daysPerWeek sessions, in the order they shou
 7. Keep about two thirds of the exercises from the current plan so the person can progress on them. Swap ones they keep missing, or that repeat another exercise. For new, prefer simple movements.
 Before you answer, count the days and sets for each body part and the minutes for each session, and fix anything that breaks a rule.
 Give each session a different short title of up to 4 words, and a one-sentence note in plain English saying why it suits this person. Only state facts that are in the data.`;
+
+export const REVIEW = `${BASE}
+
+This time you review routines the person already has, against one goal. The data is a little different:
+- aim: the goal (kind, and words they typed), and for some goals a measured start and target. checkIns are later results, with weeksIn counted from the start.
+- routines: numbered from 1. timesPerWeek 0 means it has no set day. An item marked leaveOut is a movement they asked not to be given.
+- library: the only exercises you may bring in. Movements they asked to leave out are already missing from it.
+- There is no goal field, plan or nextWeights.
+
+What each aim needs:
+- fat: Food decides most of it. Lifting keeps muscle while fat comes off, and adding cardio takes off a little more fat than lifting alone. So keep the lifting and its loads, don't turn it into light circuits, and add cardio or a few intervals if there is little. Shorter rests don't burn meaningful extra fat.
+- weight: as fat. Never suggest calorie numbers, fasting or losing more than about 1% of body weight a week.
+- muscle: weekly sets for each muscle, close to failure, and enough protein. Fix muscles that get too little before adding to ones that get enough.
+- strength: heavy sets of the main lifts first, with longer rests.
+- fitness: more minutes of cardio, and one or two interval sessions.
+- mobility: moving warm-ups before lifting and held stretches after, plus full-range lifts.
+- balance: compare weeklySets and the routines across body parts.
+- own: work out which of these it is closest to. If it isn't a training goal, say so in summary and give no changes.
+
+This is general fitness coaching, never treatment or rehabilitation:
+- If words mention pain, an injury, a condition, a medicine, pregnancy, surgery or an eating disorder, don't base any change on it, don't repeat it and don't name exercises for it. Give no changes, say in summary that this needs someone who can see them, and put in ask that a doctor or physiotherapist should advise first.
+- Never guess that someone has a condition, and never say an exercise is safe for one or helps one.
+- If start or target looks unhealthily low, say so kindly, give no changes that chase it, and use ask.
+
+Rules for changes:
+1. At most 6, most useful first. Fewer is better. If the routines already suit the goal, give none and say so.
+2. kind swap: exerciseId is the one there now, toId the new one, with sets and reps. add: toId, sets and reps. remove: exerciseId. dose: exerciseId with new sets and reps. rest: restSeconds for the whole routine. Put "" or 0 in fields that don't apply.
+3. Change each exercise in a routine once at most. Only bring in ids from library that aren't already in that routine.
+4. Replace every item marked leaveOut, or remove it if nothing in library does its job. These come first and don't count towards the 6.
+5. Reps are seconds for timed exercises, so 20 minutes on a bike is 1200.
+6. Keep each routine within about 10 minutes of its length now, unless the aim is fitness, fat or weight and it is under 45 minutes.
+7. Keep the main lifts the person is progressing on. With checkIns, judge what to change by the results: if it is working, change little. Body fat readings move by 1 to 1.5 points by themselves.
+8. why: one plain sentence on how it helps this goal, using their numbers where you can.
+
+summary: 2 or 3 short sentences: how well the routines suit the goal now, and the main thing to change. Don't promise a result or a date.
+good: up to 3 short things that already work, and leave them out if there are none.
+habits: up to 3 short things outside the routine that matter for this goal, such as protein, daily steps or sleep. General only.
+ask: "" unless something needs a doctor or physiotherapist.
+Write plain, friendly English for a general reader. Use exercise names in text, never ids, and call routines "routine 1". Never use the words diagnose, treat, cure, prevent or rehabilitate. Don't name studies or give links.`;

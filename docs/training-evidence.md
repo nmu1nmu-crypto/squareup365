@@ -150,3 +150,15 @@ Added 25 December 2026. The long ones from 27 December, with two Beginner weeks 
 18. [ACSM consensus statement on activity and body weight, 2024](https://experts.umn.edu/en/publications/physical-activity-and-excess-body-weight-and-adiposity-for-adults/)
 
 AI-written plans score better with experts when the prompt has more detail about the person ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11963122/)), and tend to be vague about effort ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12492345/)). That is why the prompt includes level, time, weekly sets and next weights.
+
+## Ask AI goals
+
+Added 28 December 2026. These are in `REVIEW` in `supabase/functions/coach/prompts.ts` and `src/lib/ask.ts`.
+
+| Rule | Based on | How sure |
+| --- | --- | --- |
+| For less body fat, keep lifting and add cardio | [36 studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC12107660/): cardio, alone or with lifting, took off more kilos of fat than lifting alone, and over 10 weeks or more lifting kept more muscle than cardio alone. The change in body fat percentage was no different between them | Fair. Diet wasn't controlled |
+| Body fat changes under 1.5 points may only be the scale | Readings moved by 1.2 to 1.6 points from [Monday to Friday](https://pmc.ncbi.nlm.nih.gov/articles/PMC4580369/) in 86 young men | Fair, for one group and two devices |
+| Check in after a month | Long enough to see a trend past that noise. The length is our choice | Practical choice |
+| No body fat target under 10%, and no weight target more than 10% away | Safety limits of our own. We don't know someone's sex or height | Our judgement |
+| At least 7 hours of sleep | General advice for adults | Good |

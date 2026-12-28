@@ -8,6 +8,7 @@ import { Sheet, SheetRow } from '@/components/sheet';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
 import { archive, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
+import { aimTitle, isDue } from '@/lib/ask';
 import { plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { leadOf } from '@/lib/lead';
@@ -35,6 +36,7 @@ export default function Routines() {
   const firstDay = (r: Routine) => daysOf(profile, r.id)[0] ?? 7;
   const mine = all.filter(listed).sort((a, b) => (byName ? nameOf(a).localeCompare(nameOf(b)) : firstDay(a) - firstDay(b)));
   const archived = all.filter((r) => r.archived && !r.deletedAt).length;
+  const due = useStore((s) => s.aims).filter((a) => isDue(a, now));
   const option = (act: () => void) => () => {
     setMenu(false);
     act();
@@ -45,12 +47,20 @@ export default function Routines() {
       <Row>
         <T v="title" header style={{ flex: 1 }}>Routines</T>
         <View style={{ flexDirection: 'row', gap: 10 }}>
+          <RoundButton icon="ai" label="Ask AI" onPress={() => router.push('/ask-ai')} />
           <RoundButton icon="more" label="Page options" onPress={() => setMenu(true)} />
           <RoundButton primary icon="plus" label="New routine" onPress={() => setMaking(true)} />
         </View>
       </Row>
       <Columns>
-        <UpNext now={now} week={week} />
+        <>
+          {due.map((a) => (
+            <Card key={a.id} tinted style={{ paddingVertical: 6 }}>
+              <LinkRow icon="ai" title="Time to check in" detail={aimTitle(a)} onPress={() => router.push({ pathname: '/ask-ai/[id]', params: { id: a.id } })} />
+            </Card>
+          ))}
+          <UpNext now={now} week={week} />
+        </>
         <>
           <T v="heading" header>My routines</T>
           {mine.length ? (

@@ -1,10 +1,11 @@
+import type { Aim } from './ask-types';
 import { getExercise } from '@/data/exercises';
 import { dateKey } from './week';
 import { weightNumber } from './format';
 import { finished } from './training';
 import type { CustomExercise, Measure, Profile, Routine, Unit, Workout } from './types';
 
-type Data = { profile: Profile | null; workouts: Workout[]; routines: Routine[]; customExercises: CustomExercise[]; measures: Measure[] };
+type Data = { profile: Profile | null; workouts: Workout[]; routines: Routine[]; customExercises: CustomExercise[]; measures: Measure[]; aims?: Aim[] };
 
 /** Quotes text for a spreadsheet. A leading = + - or @ would run as a formula, and names can come from a friend's shared routine. */
 const cell = (v: string | number): string => {
@@ -43,6 +44,7 @@ export function everythingJson(s: Data, now = Date.now()): string {
       routines: kept(s.routines).map((r) => ({ ...r, items: named(r.items) })),
       ownExercises: kept(s.customExercises),
       measures: kept(s.measures).filter((m) => !m.fromHealth),
+      goals: s.aims,
     },
     null,
     2,

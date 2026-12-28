@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Children, useCallback, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DeleteAccount } from '@/components/delete-account';
+import { LeaveOut } from '@/components/leave-out';
 import { HealthMore } from '@/components/health-more';
 import { Icon } from '@/components/icon';
 import { Swatches } from '@/components/swatches';
@@ -41,6 +42,7 @@ export default function ProfileTab() {
   const backup = useStore((s) => s.backup);
   const routines = useStore((s) => s.routines.filter(listed).length);
   const own = useStore((s) => s.customExercises.filter((c) => !c.deletedAt).length);
+  const aims = useStore((s) => s.aims.length);
   const alerts = useRestAlertsOn();
   const [noMail, setNoMail] = useState(false);
   const opener = (title: string) => ({ open: open === title, onToggle: () => setOpen(open === title ? null : title) });
@@ -97,6 +99,10 @@ export default function ProfileTab() {
                 {choice('Lifting experience', experienceOf(profile), EXPERIENCE, (experience) => updateProfile({ experience }))}
                 {choice('Where you train', profile.place, PLACES, (place) => updateProfile({ place }))}
                 <LinkRow title="Your equipment" onPress={() => router.push('/equipment')} />
+                <Opens title="Movements to leave out" now={profile.leaveOut?.length ? `${profile.leaveOut.length}` : 'None'} {...opener('Movements to leave out')}>
+                  <LeaveOut />
+                </Opens>
+                <LinkRow title="Ask AI about a goal" value={aims ? `${aims}` : undefined} onPress={() => router.push('/ask-ai')} />
                 <LinkRow title={`Ask ${TRAINER_NAME}`} onPress={() => router.push('/trainer')} />
               </Lines>
             </Group>
