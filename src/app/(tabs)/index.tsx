@@ -5,6 +5,7 @@ import { BodyMap } from '@/components/body-map';
 import { Poster } from '@/components/demo';
 import { Icon } from '@/components/icon';
 import { LiveWorkout } from '@/components/live-workout';
+import { Joined } from '@/components/superset';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
 import { WeekList } from '@/components/week-list';
@@ -21,6 +22,7 @@ import { minutesOf } from '@/lib/progress';
 import { copyAt, infoOf, nameOf, sessionOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
+import { opensRun } from '@/lib/superset';
 import { useTheme } from '@/lib/theme';
 import { partLevels } from '@/lib/trainer';
 import { nextRoutine, opening } from '@/lib/training';
@@ -188,7 +190,7 @@ function Today() {
               <SwipeList>
                 {list.map((item, i) => (
                   <SwipeRow key={`${item.exerciseId}-${i}`} actions={editable ? [{ icon: 'trash', label: 'Remove', danger: true, onPress: () => removeOnce(item, i) }] : []}>
-                    <ItemRow item={item} routineId={day.routine?.id} first={i === 0} onMore={editable ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} />
+                    <Joined list={list} index={i}><ItemRow item={item} routineId={day.routine?.id} first={i === 0 || opensRun(list, i)} onMore={editable ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} /></Joined>
                   </SwipeRow>
                 ))}
               </SwipeList>

@@ -203,7 +203,7 @@ export function withChanges(routine: Pick<Routine, 'items' | 'restSeconds'>, cha
     if (c.kind === 'rest') restSeconds = c.restSeconds!;
     else if (c.kind === 'add' && fresh) items = addInOrder(items, fresh);
     else if (at < 0) continue;
-    else if (c.kind === 'swap' && fresh) items = splice(items, at, 1, fresh);
+    else if (c.kind === 'swap' && fresh) items = splice(items, at, 1, { ...fresh, ...(items[at].group && { group: items[at].group }) });
     else if (c.kind === 'remove') items = splice(items, at, 1);
     else if (c.kind === 'dose') items = splice(items, at, 1, { ...items[at], sets: c.sets!, reps: c.reps! });
   }

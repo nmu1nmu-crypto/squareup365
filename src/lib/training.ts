@@ -1,6 +1,7 @@
 import { BODY_PARTS, EXERCISES, getExercise, type BodyPart, type Exercise, type Place } from '@/data/exercises';
 import { duration, inRounds } from './format';
 import { DEFAULT_REST, experienceOf, suits, unloaded, weightsFor, type Setup } from './setup';
+import { runsOf } from './superset';
 import type { Goal, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout, WorkoutExercise } from './types';
 
 export function newId(): string {
@@ -84,11 +85,19 @@ function workSeconds(ex: Exercise | undefined, reps: number): number {
 
 /** Rough length in seconds: 40 for a set, or longer for long, slow or one-sided ones, plus the rest, plus time to set up each exercise: a minute, or `bare` seconds when it needs nothing. */
 function secondsOf(items: PlanItem[], rest: number, bare = 60): number {
-  return items.reduce((t, i) => {
+  const alone = items.reduce((t, i) => {
     const ex = getExercise(i.exerciseId);
     return t + i.sets * (Math.max(40, workSeconds(ex, i.reps)) + rest) + (ex && !ex.custom && !ex.needs.length ? bare : 60);
   }, 0);
+  // A superset rests once a round. Going from one exercise to the next takes a moment instead.
+  const saved = runsOf(items).reduce((t, run) => {
+    const sets = run.map((i) => items[i].sets);
+    return t + (sets.reduce((a, b) => a + b, 0) - Math.max(...sets)) * Math.max(0, rest - SWITCH);
+  }, 0);
+  return alone - saved;
 }
+/** Seconds to get to the next exercise of a superset. */
+const SWITCH = 15;
 
 /** Minutes a session takes, without rounding. */
 const minutesOf = (items: PlanItem[], rest: number) => secondsOf(items, rest) / 60;
@@ -297,7 +306,7 @@ export function estimateMinutes(items: PlanItem[], restSeconds = 80): number {
 export function minutesLeft(w: Workout, restSeconds: number): number {
   const left = w.exercises.flatMap((e) => {
     const open = e.sets.filter((s) => !s.done);
-    return open.length ? [{ exerciseId: e.exerciseId, sets: open.length, reps: open[0].reps }] : [];
+    return open.length ? [{ exerciseId: e.exerciseId, sets: open.length, reps: open[0].reps, group: e.group }] : [];
   });
   if (!left.length) return 0;
   const minutes = secondsOf(left, restSeconds, 30) / 60;
@@ -506,7 +515,7 @@ export function startWorkout(session: Session, setup: Setup, workouts: Workout[]
     exercises: session.items.flatMap((i) => {
       const ex = getExercise(i.exerciseId);
       if (!ex) return [];
-      return [opening(ex, i, workouts, setup, (from) => !!from && from === session.routineId)];
+      return [{ ...opening(ex, i, workouts, setup, (from) => !!from && from === session.routineId), ...(i.group && { group: i.group }) }];
     }),
   };
 }

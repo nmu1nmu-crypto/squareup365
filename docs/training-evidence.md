@@ -102,6 +102,18 @@ Added 27 December 2026. These cover the same ground as the long workouts in othe
 | Beginner: still easier exercises and no more than 3 sets of each, and the page says to do 2 sets for the first two weeks | More than a new person needs, so they start lower | Practical choice |
 | Big moves before small ones, and lifting before cardio, whatever order other apps use | As above | Good for strength |
 
+## Supersets
+
+Added 29 December 2026. Exercises joined as a superset are done back to back, with one rest after each round (`src/lib/superset.ts`). Four Lose weight cards use them, matching the same workouts in other gym apps: Lift, Then Ride, Strong Finish, Lift and Move, and Lift and Run Four.
+
+| Rule | Based on | How sure |
+| --- | --- | --- |
+| Supersets are for saving time, not better results | [19 studies, 313 people](https://pmc.ncbi.nlm.nih.gov/articles/PMC12011898/): about 37% shorter sessions for the same total work. Strength and muscle gains were alike, but only 2 or 3 studies looked at that. They felt harder | Good for time, fair for results |
+| Two exercises for the same muscles can share a superset, but not on heavy strength cards | The same review: less total work that way | Fair |
+| A small move can ride along with a big one. Otherwise big moves still come first | As above | Practical choice |
+| Core comes last in each superset, so it isn't tired just before the first squat or deadlift | Our judgement | Practical choice |
+| Minutes count one rest a round, and 15 seconds to get to the next exercise | Our estimate | Practical choice |
+
 ## Sports
 
 | Rule | Based on | How sure |

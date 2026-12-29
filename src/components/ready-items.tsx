@@ -9,6 +9,7 @@ import { useTheme } from '@/lib/theme';
 import type { PlanItem } from '@/lib/types';
 import { Figure } from './figure';
 import { Facts, LevelBars } from './routine-hero';
+import { Joined } from './superset';
 import { LinkRow, T } from './ui';
 
 /** What something on Explore is, under its figure. */
@@ -37,15 +38,17 @@ export function ReadyWords({ card, facts, kit }: { card: ReadyRoutine | ReadyWee
 
 /** The exercises of something on Explore. Each opens its own page. */
 export function ReadyItems({ items }: { items: PlanItem[] }) {
-  return items.map((i) => {
+  return items.map((i, n) => {
     const ex = getExercise(i.exerciseId)!;
     return (
-      <View key={i.exerciseId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Joined key={i.exerciseId} list={items} index={n}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ borderRadius: 14, overflow: 'hidden' }}><Figure exerciseId={ex.id} width={72} height={64} /></View>
         <View style={{ flex: 1 }}>
           <LinkRow title={ex.name} detail={`${dose(ex, i.sets, i.reps)}${ex.perSide ? ' a side' : ''}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: i.exerciseId } })} />
         </View>
       </View>
+      </Joined>
     );
   });
 }

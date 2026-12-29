@@ -112,10 +112,10 @@ export const READY_WEEKS: ReadyWeek[] = [
     ],
   },
   {
-    id: 'week-move', category: 'lose', goal: 'muscle', level: 'Intermediate', title: 'Lift and Move', note: 'Weights, two fast minutes, then fifteen on the treadmill every time.', restSeconds: 60,
+    id: 'week-move', category: 'lose', goal: 'muscle', level: 'Intermediate', title: 'Lift and Move', note: 'Supersets, two fast minutes, then fifteen on the treadmill every time.', restSeconds: 60,
     workouts: [
-      { title: 'Legs, back and biceps', items: items(['walking-lunge', 3, 12], ['barbell-rdl', 3, 12], ['seated-cable-row', 3, 12], ['glute-bridge', 3, 15], ['leg-extension', 3, 12], ['dumbbell-curl', 3, 12], ['crunch', 3, 20], ['high-knees', 2, 60], ['treadmill-run', 1, 900]) },
-      { title: 'Chest, shoulders and triceps', items: items(['push-up', 3, 12], ['close-grip-push-up', 3, 12], ['dumbbell-fly', 3, 12], ['lateral-raise', 3, 12], ['front-raise', 3, 12], ['lying-leg-raise', 3, 15], ['plank', 3, 30], ['high-knees', 2, 60], ['treadmill-run', 1, 900]) },
+      { title: 'Legs, back and biceps', items: items([['walking-lunge', 3, 12], ['leg-extension', 3, 12]], [['seated-cable-row', 3, 12], ['dumbbell-curl', 3, 12]], [['barbell-rdl', 3, 12], ['glute-bridge', 3, 15]], ['crunch', 3, 20], ['high-knees', 2, 60], ['treadmill-run', 1, 900]) },
+      { title: 'Chest, shoulders and triceps', items: items([['dumbbell-fly', 3, 12], ['push-up', 3, 12]], [['close-grip-push-up', 3, 12], ['front-raise', 3, 12]], [['lateral-raise', 3, 12], ['plank', 3, 30]], ['lying-leg-raise', 3, 15], ['high-knees', 2, 60], ['treadmill-run', 1, 900]) },
     ],
   },
   {
@@ -128,10 +128,10 @@ export const READY_WEEKS: ReadyWeek[] = [
     ],
   },
   {
-    id: 'week-run', category: 'lose', goal: 'muscle', level: 'Advanced', title: 'Lift and Run Four', note: 'Nine lifts and at least twenty minutes on the treadmill, four days a week.', restSeconds: 45,
+    id: 'week-run', category: 'lose', goal: 'muscle', level: 'Advanced', title: 'Lift and Run Four', note: 'Three rounds of three supersets and at least twenty minutes on the treadmill, four days a week.', restSeconds: 45,
     workouts: [
-      { title: 'Legs, chest and shoulders', items: items(['back-squat', 3, 12], ['incline-bench-press', 3, 12], ['bodyweight-lunge', 3, 10], ['dumbbell-fly', 3, 12], ['lateral-raise', 3, 12], ['triceps-pushdown', 3, 15], ['calf-raise', 3, 20], ['hanging-leg-raise', 3, 10], ['crunch', 3, 20], ['treadmill-run', 1, 1200]) },
-      { title: 'Hips, back and biceps', items: items(['deadlift', 3, 10], ['barbell-rdl', 3, 12], ['lat-pulldown', 3, 12], ['glute-bridge', 3, 15], ['machine-pullover', 3, 12], ['dumbbell-curl', 3, 12], ['reverse-hyper', 3, 12], ['lying-leg-raise', 3, 15], ['bicycle-crunch', 3, 20], ['treadmill-run', 1, 1500]) },
+      { title: 'Legs, chest and shoulders', items: items([['back-squat', 3, 12], ['dumbbell-fly', 3, 12], ['hanging-leg-raise', 3, 10]], [['incline-bench-press', 3, 12], ['bodyweight-lunge', 3, 10], ['crunch', 3, 20]], [['lateral-raise', 3, 12], ['triceps-pushdown', 3, 15], ['calf-raise', 3, 20]], ['treadmill-run', 1, 1200]) },
+      { title: 'Hips, back and biceps', items: items([['barbell-rdl', 3, 12], ['machine-pullover', 3, 12], ['lying-leg-raise', 3, 15]], [['deadlift', 3, 10], ['lat-pulldown', 3, 12], ['bicycle-crunch', 3, 20]], [['reverse-hyper', 3, 12], ['dumbbell-curl', 3, 12], ['glute-bridge', 3, 15]], ['treadmill-run', 1, 1500]) },
     ],
   },
 ];

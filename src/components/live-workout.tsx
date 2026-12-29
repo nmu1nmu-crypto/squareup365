@@ -10,6 +10,7 @@ import { useLayout, useNow } from '@/lib/hooks';
 import { DEFAULT_REST } from '@/lib/setup';
 import { EMPTY_TITLE, itemsOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
+import { endsRound, nextInRun, runAt } from '@/lib/superset';
 import { useTheme } from '@/lib/theme';
 import { minutesLeft, timedReps } from '@/lib/training';
 import type { SetEntry, Workout, WorkoutExercise } from '@/lib/types';
@@ -17,6 +18,7 @@ import { offerUndo } from '@/lib/undo';
 import { MovingPoster, Poster } from './demo';
 import { removeWithUndo, SetRows } from './set-table';
 import { Sheet, SheetRow } from './sheet';
+import { Joined } from './superset';
 import { Icon } from './icon';
 import { SetTimer, useBigTimer } from './set-timer';
 import { SwipeList, SwipeRow } from './swipe-row';
@@ -39,6 +41,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const narrow = two && !wide;
   const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer, updateProfile } = useStore.getState();
   const [chosen, setChosen] = useState<number | null>(null);
+  // After a set the workout leads the way through a superset, until you pick an exercise yourself.
+  const [leading, setLeading] = useState(true);
   const [asking, setAsking] = useState(false);
   const [menu, setMenu] = useState<'workout' | 'exercise' | 'discard' | null>(null);
 
@@ -46,18 +50,21 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const doneSets = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   const allSets = workout.exercises.reduce((n, e) => n + e.sets.length, 0);
   const firstOpen = workout.exercises.findIndex((e) => e.sets.some((s) => !s.done));
-  const index = Math.min(chosen ?? Math.max(0, firstOpen), count - 1);
+  const index = Math.min(chosen ?? nextInRun(workout.exercises, firstOpen) ?? 0, count - 1);
   const entry = workout.exercises[index];
   const exercise = entry && getExercise(entry.exerciseId)!;
   const complete = entry?.sets.every((s) => s.done);
 
   // The set being timed, wherever it is. It goes stale if you tick or remove that set in the table.
   const timed = workout.exercises.flatMap((e, x) => e.sets.map((s, n) => ({ x, n, s, of: e.sets.length }))).find((p) => p.s.id === running?.setId && !p.s.done);
-  // Otherwise the next set to do: in this exercise, or the first one still open.
-  const upIn = complete ? firstOpen : index;
+  const run = entry ? runAt(workout.exercises, index) : [];
+  // Otherwise the next set to do: in this exercise or its superset, or the first one still open.
+  const turn = nextInRun(workout.exercises, index);
+  const upIn = (complete || leading) && turn !== null ? turn : complete ? (nextInRun(workout.exercises, firstOpen) ?? firstOpen) : index;
   const up = workout.exercises[upIn]?.sets.findIndex((s) => !s.done) ?? -1;
   // Where "Next exercise" goes once this one is finished.
-  const nextIn = workout.exercises.findIndex((e, i) => i !== index && e.sets.some((s) => !s.done));
+  const then = run.length > 1 ? nextInRun(withOneMore(workout.exercises, index), index) : null;
+  const nextIn = upIn !== index ? upIn : then !== null && then !== index ? then : workout.exercises.findIndex((e, i) => i !== index && !run.includes(i) && e.sets.some((s) => !s.done));
   const rest = workout.restSeconds ?? profile.restSeconds ?? DEFAULT_REST;
   const stale = (running !== null && !timed) || (restEndsAt !== null && now - restEndsAt > REST_LAPSES);
   useEffect(() => {
@@ -74,24 +81,39 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   }, [passed, timing?.perSide]);
   const goal = !target ? '' : target && passed >= (timing!.perSide ? 2 : 1) ? ', time reached' : timing!.perSide ? (passed ? ', other side' : `, ${amount(timing!, timed!.s.reps)} a side`) : `, aim for ${amount(timing!, timed!.s.reps)}`;
 
+  /** In the middle of a superset's round the next exercise comes straight away. Otherwise it's time to rest. */
+  const afterSet = (x: number) => {
+    const list = useStore.getState().active!.exercises;
+    setLeading(true);
+    const straightOn = !endsRound(list, x);
+    // With a rest, stay on this exercise, so its effort can be rated.
+    setChosen(straightOn ? nextInRun(list, x) : x);
+    if (!straightOn && list.some((e) => e.sets.some((s) => !s.done))) return startRest();
+    useStore.setState({ running: null });
+    setRest(null);
+  };
+  const choose = (i: number) => {
+    setLeading(false);
+    setChosen(i);
+  };
   const advance = () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (timed) {
       editSet(null, timed.x, timed.n, { done: true, ...(timing?.timed && running && { reps: timedReps(timing, running.startedAt) }) });
-      // Stay on this exercise, so its effort can be rated.
-      setChosen(timed.x);
-      if (doneSets + 1 < allSets) startRest();
-      else setRest(null);
-      return;
+      return afterSet(timed.x);
     }
     if (up < 0) return end();
     if (upIn !== index) {
+      if (run.includes(upIn)) {
+        setChosen(upIn);
+        return startSet(workout.exercises[upIn].sets[up].id);
+      }
       setRest(null);
       return setChosen(upIn);
     }
     startSet(workout.exercises[index].sets[up].id);
   };
-  const action = timed ? `Finish set ${timed.n + 1}` : up < 0 ? 'Finish workout' : upIn !== index ? 'Next exercise' : `Start set ${up + 1}`;
+  const action = timed ? `Finish set ${timed.n + 1}` : up < 0 ? 'Finish workout' : upIn !== index && !run.includes(upIn) ? 'Next exercise' : `Start set ${up + 1}`;
 
   // When the rest runs out, as the voice says "Next set", that set starts by itself, in the next exercise if this one is done.
   const startNext = useRef(() => {});
@@ -152,7 +174,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
       <Row>
         <View style={{ flex: 1 }}>
           <T v="strong" tone="text" header={!focus} numberOfLines={focus ? undefined : 1} style={!focus && { fontSize: 17, lineHeight: 22 }}>{workout.title}</T>
-          {focus ? <T v="small">Exercise {index + 1} of {count}</T> : count > 0 && <T v="small" numberOfLines={1}>{doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
+          {focus ? <T v="small">Exercise {index + 1} of {count}{run.length > 1 && (upIn !== index && restEndsAt !== null ? `, next ${getExercise(workout.exercises[upIn].exerciseId)!.name}` : `, superset ${run.indexOf(index) + 1} of ${run.length}`)}</T> : count > 0 && <T v="small" numberOfLines={1}>{doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
         </View>
         <IconButton icon="more" label="Workout options" onPress={() => setMenu('workout')} />
         <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />
@@ -182,7 +204,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
                   <Stepper label="sets" value={entry.sets.length} suffix={entry.sets.length === 1 ? ' set' : ' sets'} min={1} max={20} onChange={(n) => (n > entry.sets.length ? addSet(null, index) : removeWithUndo(null, index, entry.sets, entry.sets.length - 1))} style={styles.sets} />
                 </View>
               </View>
-              <SetRows workoutId={null} index={index} exercise={exercise} sets={entry.sets} />
+              <SetRows workoutId={null} index={index} exercise={exercise} sets={entry.sets} onDone={() => afterSet(index)} />
+              {run.length > 1 && <T v="small" tone="soft" style={{ paddingHorizontal: 4 }}>{`Superset with ${run.filter((i) => i !== index).map((i) => getExercise(workout.exercises[i].exerciseId)!.name).join(' and ')}. Rest after each round.`}</T>}
             </Card>
           )}
         </>
@@ -199,7 +222,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           <SwipeList>
             {workout.exercises.map((e, i) => (
               <SwipeRow compact key={`${e.exerciseId}-${i}`} actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
-                <Pick entry={e} chosen={i === index} next={i === nextIn} narrow={narrow} onPress={() => setChosen(i)} />
+                <Joined list={workout.exercises} index={i}><Pick entry={e} chosen={i === index} next={i === nextIn} narrow={narrow} onPress={() => choose(i)} /></Joined>
               </SwipeRow>
             ))}
           </SwipeList>
@@ -234,6 +257,13 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     </Screen>
   );
 }
+
+/** The list as it will be once this exercise's next set is done. */
+const withOneMore = (list: WorkoutExercise[], index: number) =>
+  list.map((e, i) => {
+    const next = e.sets.findIndex((s) => !s.done);
+    return i === index ? { ...e, sets: e.sets.map((s, n) => (n === next ? { ...s, done: true } : s)) } : e;
+  });
 
 /** One exercise in the list: its picture, what to aim for, and how far you are. */
 function Pick({ entry, chosen, next, narrow, onPress }: { narrow: boolean; entry: WorkoutExercise; chosen: boolean; next: boolean; onPress: () => void }) {

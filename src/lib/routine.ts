@@ -5,6 +5,7 @@ import { READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
 import { CATEGORIES, READY_ROUTINES, type ReadyRoutine } from '@/data/routines';
 import { plural } from './format';
 import { goalOf, WEEKDAYS } from './options';
+import { runsOf } from './superset';
 import { estimateMinutes } from './training';
 import type { Goal, PlanItem, Routine, Workout } from './types';
 
@@ -42,7 +43,7 @@ export const sessionOf = (r: Routine, items = r.items) => ({ title: nameOf(r), i
 export const EMPTY_TITLE = 'Workout';
 
 /** A workout's exercises, as a routine would list them. */
-export const itemsOf = (w: Pick<Workout, 'exercises'>): PlanItem[] => w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }));
+export const itemsOf = (w: Pick<Workout, 'exercises'>): PlanItem[] => w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps, ...(e.group && { group: e.group }) }));
 
 /** The ready-made routine that always comes with the back care advice. */
 export const BACK_CARE = 'mobility-back';
@@ -131,6 +132,7 @@ export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal
   const lifts = r.items.some((i) => getExercise(i.exerciseId)?.timed !== 'cardio');
   return [
     `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${steady && !lifts ? 'exercises' : steady ? 'sets' : r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
+    ...(runsOf(r.items).some((run) => run.length > 1) ? ['Exercises joined as a superset go one after the other. Rest once you’ve done one set of each.'] : []),
     // The long ones are more than a new person needs at first.
     ...(r.level === 'Beginner' && r.items.length >= 8 && lifts && !steady ? ['If you’re new, do 2 sets of each for the first two weeks, then build up.'] : []),
     ...(r.items.some(isHeavy) ? ['Before each heavy lift, do two lighter sets of about 6: one at 40% of your weight for the day, then one at 80%.'] : []),

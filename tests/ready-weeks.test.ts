@@ -3,6 +3,7 @@ import { READY_WEEKS, usualDays } from '@/data/ready-weeks';
 import { READY_ROUTINES } from '@/data/routines';
 import { copiesOf, turnsOf, weekOfCopy } from '@/lib/routine';
 import { useStore } from '@/lib/store';
+import { runAt } from '@/lib/superset';
 import { estimateMinutes, setsByPart } from '@/lib/training';
 
 const MOST = { Beginner: 18, Intermediate: 18, Advanced: 22 };
@@ -79,13 +80,14 @@ test.each(READY_WEEKS.filter((w) => LONG.includes(w.id)).map((w) => [w.title, w]
     expect(estimateMinutes(x.items, w.restSeconds)).toBeLessThanOrEqual(w.level === 'Beginner' ? 60 : 90);
     expect(x.items.some((i) => getExercise(i.exerciseId)!.timed === 'cardio') || w.category !== 'lose').toBe(true);
     let small = false;
-    for (const i of x.items) {
+    for (const [n, i] of x.items.entries()) {
       const ex = getExercise(i.exerciseId)!;
       if (w.level === 'Beginner') expect({ id: ex.id, level: ex.level, ok: i.sets <= 3 }).toEqual({ id: ex.id, level: 'Beginner', ok: true });
       if (ex.timed === 'cardio' && i.reps <= 60) expect(w.restSeconds).toBeGreaterThanOrEqual(i.reps);
       if (ex.timed) continue;
       expect({ id: ex.id, ok: i.reps >= 10 }).toEqual({ id: ex.id, ok: true });
-      if (ex.small) small = true;
+      // A small move beside a big one in a superset rides along.
+      if (ex.small) small ||= runAt(x.items, n).every((m) => getExercise(x.items[m].exerciseId)!.small || getExercise(x.items[m].exerciseId)!.bodyPart === 'core');
       else if (ex.bodyPart !== 'core') expect({ id: ex.id, afterSmall: small }).toEqual({ id: ex.id, afterSmall: false });
     }
   }

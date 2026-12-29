@@ -3,6 +3,8 @@ import { CATEGORIES as ALL_CATEGORIES, LEVELS, READY_ROUTINES as ALL_ROUTINES } 
 import { ON_EXPLORE } from '@/lib/explore';
 import { aimOf, BACK_CARE, copyOf, isSteady, kitFor, needsNothing, tipsFor } from '@/lib/routine';
 import { useStore } from '@/lib/store';
+import { runAt } from '@/lib/superset';
+import type { PlanItem } from '@/lib/types';
 import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
 
 // Mobility isn't training for a goal, so it has rules of its own at the end.
@@ -23,6 +25,9 @@ test('every category has two or more routines at each level', () => {
   for (const r of READY_ROUTINES.filter((x) => x.category === 'ten')) expect(estimateMinutes(r.items, r.restSeconds)).toBeLessThanOrEqual(10);
 });
 
+/** A small move beside a big one in a superset rides along, so it doesn’t count as coming first. */
+const alone = (items: PlanItem[], i: number) => runAt(items, i).every((n) => getExercise(items[n].exerciseId)!.small || getExercise(items[n].exerciseId)!.bodyPart === 'core');
+
 // The rules under "Ready-made routines" in docs/training-evidence.md.
 test.each(READY_ROUTINES.map((r) => [r.title, r] as const))('%s follows the training rules', (_, r) => {
   const list = r.items.map((i) => ({ ...i, ex: getExercise(i.exerciseId)! }));
@@ -41,13 +46,13 @@ test.each(READY_ROUTINES.map((r) => [r.title, r] as const))('%s follows the trai
   expect(new Set(r.items.map((i) => i.exerciseId)).size).toBe(r.items.length);
 
   let small = false;
-  for (const { ex, reps, sets: n } of list) {
+  for (const [index, { ex, reps, sets: n }] of list.entries()) {
     if (r.level === 'Beginner') {
       expect(ex.level).toBe('Beginner');
       expect(n).toBeLessThanOrEqual(ex.timed === 'cardio' ? 10 : 3);
     }
     if (ex.small && !ex.timed) expect(reps).toBeGreaterThanOrEqual(10);
-    if (ex.small) small = true;
+    if (ex.small) small ||= alone(r.items, index);
     else if (ex.bodyPart !== 'core' && !ex.timed) expect({ id: ex.id, afterSmall: small }).toEqual({ id: ex.id, afterSmall: false });
     if (!ex.timed && !ex.steps && ex.load !== 'bodyweight' && reps <= 8) expect(r.restSeconds).toBeGreaterThanOrEqual(120);
     // Longer cardio is steady, not an interval.

@@ -7,6 +7,7 @@ import { Dose } from '@/components/dose';
 import { DragList } from '@/components/drag-list';
 import { RoutineHero, STAGE } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
+import { Joined } from '@/components/superset';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, Field, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
 import { RoutineDays, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
@@ -21,6 +22,7 @@ import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { listed } from '@/lib/training';
+import { joinNext, leaveRun, moveItem, opensRun, runAt } from '@/lib/superset';
 import type { PlanItem, Routine } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 
@@ -47,7 +49,7 @@ function Editor({ routine }: { routine: Routine }) {
 
   const save = (next: PlanItem[]) => updateRoutine(id, { items: next });
   const change = (index: number, c: Partial<PlanItem>) => save(items.map((x, i) => (i === index ? { ...x, ...c } : x)));
-  const move = (from: number, to: number) => save(splice(splice(items, from, 1), to, 0, items[from]));
+  const move = (from: number, to: number) => save(moveItem(items, from, to));
   const step = (by: number) => {
     move(at, at + by);
     setAt(at + by);
@@ -61,6 +63,8 @@ function Editor({ routine }: { routine: Routine }) {
     });
   };
   const picked = getExercise(items[at]?.exerciseId ?? '');
+  const run = runAt(items, at);
+  const below = getExercise(items[at + 1]?.exerciseId ?? '');
   const title = nameOf(routine);
   const source = sourceOf(routine);
   const share = async () => {
@@ -122,7 +126,8 @@ function Editor({ routine }: { routine: Routine }) {
                     };
                     return (
                       <SwipeRow actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
-                        <View style={[styles.item, { borderColor: t.line, borderTopWidth: i ? 1 : 0 }]}>
+                        <Joined list={items} index={i}>
+                        <View style={[styles.item, { borderColor: t.line, borderTopWidth: i && !opensRun(items, i) ? 1 : 0 }]}>
                           {handle}
                           <Pressable accessibilityRole="button" accessibilityLabel={`${ex.name}, ${dose(ex, item.sets, item.reps)}. Change`} onPress={open} style={({ pressed }) => [styles.open, { opacity: pressed ? 0.7 : 1 }]}>
                             <View style={styles.thumb}><Poster exercise={ex} compact /></View>
@@ -134,6 +139,7 @@ function Editor({ routine }: { routine: Routine }) {
                           </Pressable>
                           <IconButton icon="more" label={`Change ${ex.name}`} onPress={open} />
                         </View>
+                        </Joined>
                       </SwipeRow>
                     );
                   }}
@@ -141,7 +147,7 @@ function Editor({ routine }: { routine: Routine }) {
               </SwipeList>
             </Card>
           )}
-          {items.length > 1 && <T v="small" tone="muted">Drag the lines on the left to change the order.</T>}
+          {items.length > 1 && <T v="small" tone="muted">Drag the lines on the left to change the order. To do exercises back to back, open one and join it as a superset.</T>}
         </>
         <>
           <Card>
@@ -158,10 +164,12 @@ function Editor({ routine }: { routine: Routine }) {
       </Columns>
       <RoutineSheet editing choice={choice} onClose={() => setChoice(null)} />
       {/* Stays open while moving, so an exercise can go up several places. */}
-      <Sheet open={changing} onClose={() => setChanging(false)} title={picked?.name ?? ''} detail={`Number ${at + 1} of ${items.length}`}>
+      <Sheet open={changing} onClose={() => setChanging(false)} title={picked?.name ?? ''} detail={`Number ${at + 1} of ${items.length}${run.length > 1 ? `, in a superset of ${run.length}` : ''}`}>
         {picked && items[at] && <Dose exercise={picked} value={items[at]} onChange={(c) => change(at, c)} />}
         <View>
           <SheetRow first icon="swap" title="Swap for another exercise" onPress={() => { setChanging(false); router.push({ pathname: '/add-exercise', params: { routine: id, swap: items[at].exerciseId, copy: String(copyAt(items, at)) } }); }} />
+          {below && !run.includes(at + 1) && <SheetRow icon="link" title={`Superset with ${below.name}`} detail="Back to back, then one rest" onPress={() => save(joinNext(items, at))} />}
+          {run.length > 1 && <SheetRow icon="unlink" title="Take out of the superset" onPress={() => save(leaveRun(items, at))} />}
           {at > 0 && <SheetRow icon="up" title="Move up" onPress={() => step(-1)} />}
           {at < items.length - 1 && <SheetRow icon="down" title="Move down" onPress={() => step(1)} />}
           <SheetRow icon="trash" title="Remove" onPress={() => { setChanging(false); remove(at); }} />

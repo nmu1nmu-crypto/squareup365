@@ -69,7 +69,8 @@ export type SetEntry = {
   old?: { kg?: boolean; reps?: boolean };
 };
 
-export type WorkoutExercise = { exerciseId: string; targetReps: number; sets: SetEntry[] };
+/** `group` ties it into a superset, as in a routine. */
+export type WorkoutExercise = { exerciseId: string; targetReps: number; sets: SetEntry[]; group?: number };
 
 export type Workout = {
   id: string;
@@ -88,7 +89,8 @@ export type Workout = {
   deletedAt?: number | null;
 };
 
-export type PlanItem = { exerciseId: string; sets: number; reps: number };
+/** Neighbours with the same `group` are a superset: see superset.ts. */
+export type PlanItem = { exerciseId: string; sets: number; reps: number; group?: number };
 /** `restSeconds` is missing when the person's usual rest will do. */
 export type PlanSession = { title: string; note: string; items: PlanItem[]; restSeconds?: number };
 /** A suggested week, before it is turned into routines. */

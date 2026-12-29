@@ -14,7 +14,7 @@ import { Sheet } from './sheet';
 import { SwipeList, SwipeRow } from './swipe-row';
 import { Button, Card, Row, T } from './ui';
 
-type Props = { workoutId: string | null; index: number; exercise: Exercise; sets: SetEntry[] };
+type Props = { workoutId: string | null; index: number; exercise: Exercise; sets: SetEntry[]; /** After ticking a set in the live workout. */ onDone?: () => void };
 
 /** The sets of a finished workout, with buttons to add and remove them. */
 export function SetTable(props: Props) {
@@ -38,9 +38,9 @@ export function removeWithUndo(workoutId: string | null, index: number, sets: Se
 }
 
 /** Edits the sets of the live workout, or of a finished one when `workoutId` is set. */
-export function SetRows({ workoutId, index, exercise, sets }: Props) {
+export function SetRows({ workoutId, index, exercise, sets, onDone }: Props) {
   const t = useTheme();
-  const { editSet, setRest, startRest } = useStore.getState();
+  const { editSet, setRest } = useStore.getState();
   const unit = useStore((s) => s.profile?.unit ?? 'kg');
   // A finished workout still shows the ratings it has.
   const rates = useStore((s) => !s.profile?.hideEffort) || (workoutId !== null && sets.some((s) => s.rpe !== null));
@@ -51,7 +51,7 @@ export function SetRows({ workoutId, index, exercise, sets }: Props) {
     editSet(workoutId, index, i, { done: !s.done });
     if (workoutId !== null) return;
     if (!s.done) {
-      startRest();
+      onDone?.();
       if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     } else setRest(null);
   };

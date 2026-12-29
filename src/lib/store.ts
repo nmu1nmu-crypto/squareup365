@@ -264,7 +264,7 @@ export const useStore = create<State & Actions>()(
           // Sets already done stay logged, and the new exercise takes the ones that were left.
           const done = old.sets.filter((x) => x.done);
           const left = old.sets.length - done.length || startSets(ex);
-          edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 1, ...(done.length ? [{ ...old, sets: done }] : []), opening(ex, { sets: left, reps: targetReps(ex, profile) }, workouts, { ...profile, place: active.place })) }));
+          edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 1, ...(done.length ? [{ ...old, sets: done }] : []), { ...opening(ex, { sets: left, reps: targetReps(ex, profile) }, workouts, { ...profile, place: active.place }), ...(old.group && { group: old.group }) }) }));
         },
         finish: () => {
           const { active } = get();
