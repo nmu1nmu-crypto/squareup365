@@ -72,33 +72,39 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
   );
 }
 
-/** Chooses the days, says what goes where, and what it takes the place of. */
 function AddWeekSheet({ week: w, open, onClose }: { week: ReadyWeek; open: boolean; onClose: () => void }) {
+  return <WeekSheet usual={usualDays(w)} titles={usualDays(w).map((_, i) => w.workouts[i % w.workouts.length].title)} routines={w.workouts.length} open={open} onClose={onClose} onAdd={(on) => useStore.getState().addWeek(w, on)} />;
+}
+
+const COUNT = ['No', 'one', 'two', 'three', 'four', 'five', 'six'];
+
+/** Chooses the days, says what goes where, and what it takes the place of. `titles` has one for each day. */
+export function WeekSheet({ usual, titles, routines: made, open, onClose, onAdd }: { usual: number[]; titles: string[]; routines: number; open: boolean; onClose: () => void; onAdd: (days: number[] | null) => void }) {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
-  const count = usualDays(w).length;
-  const [days, setDays] = useState(usualDays(w));
+  const count = usual.length;
+  const [days, setDays] = useState(usual);
   const now = weekRoutines(profile, routines);
   const add = (on: number[] | null) => {
-    useStore.getState().addWeek(w, on);
+    onAdd(on);
     onClose();
     router.navigate('/routines');
   };
   return (
-    <Sheet open={open} onClose={onClose} title={`Pick your ${count === 6 ? 'six' : 'four'} days`}>
+    <Sheet open={open} onClose={onClose} title={count === 1 ? 'Pick your day' : `Pick your ${COUNT[count]} days`}>
       <DayPicker value={days} max={count} onChange={setDays} />
       <View style={{ gap: 6 }}>
-        {turnsOf(w, days).map((d) => (
-          <View key={d.day} style={{ flexDirection: 'row', gap: 12 }}>
-            <T v="strong" style={{ width: 104 }}>{WEEKDAYS[d.day]}</T>
-            <T style={{ flex: 1 }}>{w.workouts[d.workout].title}</T>
+        {days.map((day, i) => (
+          <View key={day} style={{ flexDirection: 'row', gap: 12 }}>
+            <T v="strong" style={{ width: 104 }}>{WEEKDAYS[day]}</T>
+            <T style={{ flex: 1 }}>{titles[i]}</T>
           </View>
         ))}
         {days.length < count && <T tone="soft">Tap a day to add it. You need {count - days.length} more.</T>}
       </View>
       {now.length > 0 && <T v="small" tone="soft">This takes the place of your week now: {now.map(nameOf).join(', ')}. {now.length === 1 ? 'It stays' : 'They stay'} in your routines, without a day.</T>}
       <Button label="Make this my week" disabled={days.length !== count} onPress={() => add(days)} />
-      <Button kind="quiet" label={`Just add the ${w.workouts.length} routines`} onPress={() => add(null)} />
+      <Button kind="quiet" label={made === 1 ? 'Just add the routine' : `Just add the ${made} routines`} onPress={() => add(null)} />
     </Sheet>
   );
 }

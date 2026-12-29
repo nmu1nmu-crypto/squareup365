@@ -108,6 +108,23 @@ Added 27 December 2026. These cover the same ground as the long workouts in othe
 | --- | --- | --- |
 | Cycling: squats, single-leg work, hinges, calves and core, twice a week, heavier for Advanced | Ten weeks of heavy strength work next to normal riding improved squat strength and 30-second sprint power in [trained cyclists](https://pubmed.ncbi.nlm.nih.gov/27486014/). A 40-minute time trial didn't clearly improve. The exercises, sets and reps are our choice | Fair for sprinting, weak for longer rides |
 
+## A week for each goal
+
+Added 29 December 2026. "Find a routine" under My goal suggests a whole week, put together from the routines on Explore, plus one simpler choice. The weeks are in `src/data/goal-weeks.ts`, `src/lib/goal-match.ts` fills them for someone's days, level and equipment, and `tests/goal-weeks.test.ts` checks every combination.
+
+| Goal | With 2, 3, 4 and 5 days | Based on | How sure |
+| --- | --- | --- | --- |
+| Reduce body fat, lose weight | Two full-body lifting days that differ, each ending in cardio. A cardio day in between from 3 days, a second from 4 and a third lifting day at 5 | [UK guidance](https://www.gov.uk/government/publications/physical-activity-guidelines-adults-and-older-adults/physical-activity-for-adults-and-older-adults-19-and-over-text-of-the-infographic): 150 minutes a week and strength on at least 2 days. In [116 trials](https://pmc.ncbi.nlm.nih.gov/articles/PMC11672165/), about 150 minutes of cardio a week went with a useful drop in waist and body fat. Lifting keeps muscle, see "Lose weight" above | Good |
+| Gain muscle, even out training | Full body on 2 or 3 days. Upper and lower, or two halves, on 4 days with equipment, and one cardio day at 5 | Each muscle twice a week [1, 2]. Splits and full body do equally well, see below | Good |
+| Get stronger | The same, with big lifts for 5 to 8 reps. New people stay on full body and get cardio days instead of more lifting | [1, 2] | Good |
+| Get fitter | One day of hard intervals and one of steadier cardio, with 1 or 2 lifting days from 3 days | Intervals raised fitness a little more than steady cardio in [28 trials](https://link.springer.com/10.1007/s40279-015-0365-0), and both worked. Two strength days as in the UK guidance, which 2 or 3 days a week can’t fully fit | Good that both work, practical choice for the mix |
+| Move more freely | Stretching days, with lifting on the days between | Strength training and stretching did about equally well for range of motion in [11 studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC8067745/) | Fair: small and very different studies |
+
+- Cardio next to lifting didn’t hold back muscle or strength in [43 studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC8891239/). It took a little off explosive strength, more so in the same session.
+- Without a cardio machine, the cardio days are short intervals. The app says a walk, run or ride outside can replace them, and to build up to 150 minutes.
+- When nothing at someone’s level fits their equipment, an easier level is used.
+- Which routines pair up is our choice. No trainer has checked it yet.
+
 ## Ready-made weeks
 
 Added 25 December 2026. The long ones from 27 December, with two Beginner weeks and two of six days, follow "Long sessions" above instead of this table. In those, no big muscle has its own main lift two days running. `src/data/ready-weeks.ts` holds cards with 2 or 4 different workouts, and `tests/ready-weeks.test.ts` checks them.

@@ -11,8 +11,8 @@ import { DEFAULT_REST } from './setup';
 import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
-import { newId, opening, startSets, startWorkout, targetReps, type Session } from './training';
-import { copiesOf, sessionOf, turnsOf } from './routine';
+import { listed, newId, opening, type Session, startSets, startWorkout, targetReps } from './training';
+import { copiesOf, sessionOf, turnsOf, type ReadyCopy } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
 import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, restore, setRoutineDays, settle, setWeek, thisWeek, untouched } from './week';
 
@@ -121,6 +121,8 @@ type Actions = {
   createRoutine(from?: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds' | 'from' | 'readyId'>>): string;
   /** Saves each workout of a ready-made week as a routine. With `days`, they become the person's week. */
   addWeek(w: ReadyWeek, days: number[] | null): void;
+  /** Adds the routines of a goal's week, one entry for each training day. Ones already in the list are used again. */
+  addGoalWeek(list: ReadyCopy[], days: number[] | null): void;
   updateRoutine(id: string, change: Partial<Pick<Routine, 'title' | 'items' | 'restSeconds'>>): void;
   deleteRoutine(id: string): void;
   /** Hides a routine from the lists and the week until it is restored. */
@@ -325,6 +327,19 @@ export const useStore = create<State & Actions>()(
             const made = copiesOf(w).map((c): Routine => ({ id: newId(), ...c, updatedAt: now }));
             const profile = days && s.profile ? setWeek(s.profile, turnsOf(w, days).map((d) => ({ day: d.day, routineId: made[d.workout].id })), now) : s.profile;
             return { routines: [...made, ...s.routines], profile };
+          }),
+        addGoalWeek: (list, days) =>
+          set((s) => {
+            const now = Date.now();
+            const all = [...s.routines];
+            const ids = list.map((c) => {
+              const mine = all.find((r) => r.readyId === c.readyId && listed(r));
+              if (mine) return mine.id;
+              const made: Routine = { id: newId(), ...c, updatedAt: now };
+              all.unshift(made);
+              return made.id;
+            });
+            return { routines: all, profile: days && s.profile ? setWeek(s.profile, days.map((day, i) => ({ day, routineId: ids[i] })), now) : s.profile };
           }),
         updateRoutine: (id, change) => set((s) => ({ routines: patch<Routine>(s.routines, id, change) })),
         deleteRoutine: (id) => set((s) => ({ routines: patch(s.routines, id, { deletedAt: Date.now() }), profile: s.profile && dropRoutine(s.profile, id) })),

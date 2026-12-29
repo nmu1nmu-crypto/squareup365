@@ -2,7 +2,7 @@ import type { IconName } from '@/components/icon';
 import { kitLabel, type Kit } from '@/data/equipment';
 import { getExercise } from '@/data/exercises';
 import { READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
-import { CATEGORIES, type ReadyRoutine } from '@/data/routines';
+import { CATEGORIES, READY_ROUTINES, type ReadyRoutine } from '@/data/routines';
 import { plural } from './format';
 import { goalOf, WEEKDAYS } from './options';
 import { estimateMinutes } from './training';
@@ -58,6 +58,17 @@ export const weekOfCopy = (readyId: string | undefined): ReadyWeek | undefined =
 
 /** The things to save when a week is copied: one routine for each of its workouts. */
 export const copiesOf = (w: ReadyWeek) => w.workouts.map((x, i) => ({ title: `${w.title}: ${x.title}`, items: x.items, restSeconds: w.restSeconds, from: 'ready' as const, readyId: weekCopyId(w, i) }));
+
+/** What gets saved when something from Explore is copied. */
+export type ReadyCopy = ReturnType<typeof copyOf>;
+
+/** The copy for a routine's id, or for one workout of a ready-made week, such as "week-grow:1". */
+export function readyCopy(id: string): ReadyCopy | undefined {
+  const week = weekOfCopy(id);
+  if (week) return copiesOf(week).find((c) => c.readyId === id);
+  const r = READY_ROUTINES.find((x) => x.id === id);
+  return r && copyOf(r);
+}
 
 /** Which workout falls on which of the chosen days: they take turns. */
 export const turnsOf = (w: ReadyWeek, days: number[]): { day: number; workout: number }[] => days.map((day, i) => ({ day, workout: i % w.workouts.length }));

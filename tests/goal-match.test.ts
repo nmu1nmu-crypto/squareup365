@@ -1,7 +1,7 @@
 import { getExercise } from '@/data/exercises';
 import { aimOf, AIMS, keepGoal, soundsLikeGoal } from '@/lib/ask';
 import type { Aim } from '@/lib/ask-types';
-import { daysAWeek, routinesFor } from '@/lib/goal-match';
+import { longest, routinesFor } from '@/lib/goal-match';
 import { suits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import type { Experience, Profile } from '@/lib/types';
@@ -17,10 +17,13 @@ describe('routines for a goal', () => {
     const home: Profile = { ...profile, place: 'home', equipment: { home: ['dumbbells'] } };
     for (const { kind } of AIMS) for (const r of routinesFor(kind, home)) for (const i of items(r)) expect(suits(getExercise(i.exerciseId)!, home)).toBe(true);
   });
-  it('puts the closest number of days first', () => {
-    const [first] = routinesFor('fat', profile);
-    expect(['lose', 'define']).toContain(first.category);
-    expect(daysAWeek(first)).toBe(4);
+  it('puts lifting with cardio, in sessions of an hour or less, first for losing weight', () => {
+    for (const experience of ['new', 'some', 'experienced'] as Experience[]) for (const daysPerWeek of [2, 3, 4, 5] as const) {
+      const [first] = routinesFor('weight', { ...profile, experience, daysPerWeek });
+      expect(first.category).toBe('lose');
+      expect(longest(first)).toBeLessThanOrEqual(65);
+      expect(first.id).not.toBe('lose-long');
+    }
   });
 });
 
