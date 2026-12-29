@@ -20,10 +20,10 @@ ON_EXPLORE.forEach((r, i) => {
 });
 
 /** The colour of something on Explore. */
-export const readyTint = (id: string): ThemeName | null => READY.get(id) ?? null;
+export const readyTint = (id: string): ThemeName | null => READY.get(weekOfCopy(id)?.id ?? id) ?? null;
 
 /** The colour of one of your routines. A copy keeps the one it had on Explore. */
 export function tintOf(r: Pick<Routine, 'id' | 'readyId'>): ThemeName {
-  const ready = r.readyId && readyTint(weekOfCopy(r.readyId)?.id ?? r.readyId);
+  const ready = r.readyId && readyTint(r.readyId);
   return ready || ORDER[[...r.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % ORDER.length];
 }

@@ -5,7 +5,7 @@ import { getExercise } from '@/data/exercises';
 import { usualDays, type ReadyWeek } from '@/data/ready-weeks';
 import { readyLead } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
-import { dayNames, infoOf, kitFor, nameOf, tipsFor, turnsOf, weekCopyId, weekOfCopy } from '@/lib/routine';
+import { cardsOf, copiesOf, dayNames, infoOf, kitFor, nameOf, tipsFor, turnsOf, weekCopyId, weekTitle } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -23,7 +23,7 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
   const t = useTheme();
   const profile = useStore((s) => s.profile)!;
   const active = useStore((s) => s.active);
-  const mine = useStore((s) => s.routines.some((r) => listed(r) && weekOfCopy(r.readyId) === w));
+  const mine = useStore((s) => cardsOf(s.routines.filter(listed).map((r) => r.readyId)).has(w.id));
   const [shut, setShut] = useState<number[]>(w.workouts.map((_, i) => i).slice(1));
   const [adding, setAdding] = useState(false);
 
@@ -55,14 +55,14 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
                   <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={20} color={t.muted} /></View>
                 </Pressable>
                 {open && <ReadyItems items={x.items} />}
-                {open && <Button kind="quiet" icon="play" label={active ? 'Workout in progress' : 'Try this one now'} disabled={!!active} onPress={() => { useStore.getState().start({ title: `${w.title}: ${x.title}`, items: x.items, restSeconds: w.restSeconds, routineId: weekCopyId(w, i) }); router.dismissTo('/'); }} />}
+                {open && <Button kind="quiet" icon="play" label={active ? 'Workout in progress' : 'Try this one now'} disabled={!!active} onPress={() => { useStore.getState().start({ title: weekTitle(w, i), items: x.items, restSeconds: w.restSeconds, routineId: weekCopyId(w, i) }); router.dismissTo('/'); }} />}
               </Card>
             );
           })}
         </View>
         <Card>
           <T v="heading" header>How to do it</T>
-          {tipsFor({ ...w, items: all }, true).map((tip) => <T key={tip}>{tip}</T>)}
+          {tipsFor({ ...w, items: all }, w).map((tip) => <T key={tip}>{tip}</T>)}
           {missing.length > 0 && <T v="small" tone="soft">Your equipment here doesn’t cover {missing.map((m) => m.name.toLowerCase()).join(', ')}. Add the week to swap {missing.length === 1 ? 'it' : 'them'}.</T>}
           <T v="small" tone="muted">Each workout is saved as its own routine, so you can change anything.</T>
         </Card>
@@ -73,7 +73,7 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
 }
 
 function AddWeekSheet({ week: w, open, onClose }: { week: ReadyWeek; open: boolean; onClose: () => void }) {
-  return <WeekSheet usual={usualDays(w)} titles={usualDays(w).map((_, i) => w.workouts[i % w.workouts.length].title)} routines={w.workouts.length} open={open} onClose={onClose} onAdd={(on) => useStore.getState().addWeek(w, on)} />;
+  return <WeekSheet usual={usualDays(w)} titles={usualDays(w).map((_, i) => w.workouts[i % w.workouts.length].title)} routines={w.workouts.length} open={open} onClose={onClose} onAdd={(on) => (w.days === 2 ? useStore.getState().addGoalWeek(copiesOf(w), on) : useStore.getState().addWeek(w, on))} />;
 }
 
 const COUNT = ['No', 'one', 'two', 'three', 'four', 'five', 'six'];

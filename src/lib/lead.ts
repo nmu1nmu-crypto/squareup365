@@ -1,6 +1,6 @@
 import { getExercise } from '@/data/exercises';
 import { FIGURES, POSTER } from '@/data/figures.generated';
-import { READY_WEEKS } from '@/data/ready-weeks';
+import { READY_PAIRS, READY_WEEKS } from '@/data/ready-weeks';
 import { READY_ROUTINES } from '@/data/routines';
 import type { PlanItem, Routine } from './types';
 
@@ -27,7 +27,7 @@ function pick(items: PlanItem[], less: (id: string) => number = () => 0): string
 /** For everything on Explore, chosen together so that the same picture seldom comes up twice in a category. */
 const READY_LEAD: Record<string, string> = {};
 const shown = new Map<string, number>();
-for (const r of [...READY_ROUTINES, ...READY_WEEKS]) {
+for (const r of [...READY_ROUTINES, ...READY_WEEKS, ...READY_PAIRS]) {
   const seen = (key: string) => shown.get(key) ?? 0;
   const id = pick('workouts' in r ? r.workouts.flatMap((w) => w.items) : r.items, (x) => seen(`${r.category}/${x}`) * 0.25 + seen(x) * 0.03)!;
   READY_LEAD[r.id] = id;

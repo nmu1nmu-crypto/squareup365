@@ -22,7 +22,6 @@ describe('routines for a goal', () => {
       const [first] = routinesFor('weight', { ...profile, experience, daysPerWeek });
       expect(first.category).toBe('lose');
       expect(longest(first)).toBeLessThanOrEqual(65);
-      expect(first.id).not.toBe('lose-long');
     }
   });
 });

@@ -137,6 +137,10 @@ Added 29 December 2026. "Find a routine" under My goal suggests a whole week, pu
 - When nothing at someone’s level fits their equipment, an easier level is used.
 - Which routines pair up is our choice. No trainer has checked it yet.
 
+## Pairs
+
+Added 29 December 2026. Lose weight had grown to 28 cards. Nine pairs of full-body routines that already took turns in the weeks above are now one card each (`READY_PAIRS` in `src/data/ready-weeks.ts`), on Monday and Thursday unless someone picks other days. Each half keeps its id and its own page. Three cards went because others covered them: Lift and Row, The Long One and Four-Day Mix. Don't reuse their ids (`lose-row`, `lose-long`, `week-mix`): people's copies still have them. `tests/ready-pairs.test.ts` checks this.
+
 ## Ready-made weeks
 
 Added 25 December 2026. The long ones from 27 December, with two Beginner weeks and two of six days, follow "Long sessions" above instead of this table. In those, no big muscle has its own main lift two days running. `src/data/ready-weeks.ts` holds cards with 2 or 4 different workouts, and `tests/ready-weeks.test.ts` checks them.

@@ -96,7 +96,7 @@ test('heavy lifts come with lighter sets first, and nothing else does', () => {
 });
 
 test('cardio at one pace is called cardio, not HIIT', () => {
-  expect(READY_ROUTINES.filter(isSteady).map((r) => r.id).sort()).toEqual(['cardio-easy', 'cardio-machines', 'cardio-steady', 'cardio-three', 'lose-bike', 'lose-long']);
+  expect(READY_ROUTINES.filter(isSteady).map((r) => r.id).sort()).toEqual(['cardio-easy', 'cardio-machines', 'cardio-steady', 'cardio-three', 'lose-bike']);
   const aim = (id: string) => aimOf(READY_ROUTINES.find((r) => r.id === id)!);
   expect(['cardio-easy', 'cardio-long', 'cardio-row', 'legs-heavy'].map(aim)).toEqual(['cardio', 'HIIT', 'HIIT', 'strength']);
 });

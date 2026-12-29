@@ -12,7 +12,7 @@ import { ON_EXPLORE, type ReadyCard } from '@/lib/explore';
 import { useLayout } from '@/lib/hooks';
 import { readyLead } from '@/lib/lead';
 import { GOALS, goalOf } from '@/lib/options';
-import { aimOf, needsNothing, weekOfCopy } from '@/lib/routine';
+import { aimOf, cardsOf, needsNothing } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { Tint, useTheme } from '@/lib/theme';
 import { readyTint } from '@/lib/tint';
@@ -48,7 +48,7 @@ export default function Explore() {
   const other = cards.length ? undefined : [...CATEGORIES].filter((c) => of(c.id).length).sort((a, b) => Number(a.id === 'mobility') - Number(b.id === 'mobility') || of(b.id).length - of(a.id).length)[0];
   // Nothing to choose from when every card in this kind suits everyone.
   const allLevels = !ON_EXPLORE.some((r) => r.level && r.category === kind);
-  const mine = new Set(routines.filter(listed).map((r) => weekOfCopy(r.readyId)?.id ?? r.readyId));
+  const mine = cardsOf(routines.filter(listed).map((r) => r.readyId));
   const filters = [goal && goalOf(goal).label, bare && 'No equipment'].filter(Boolean).join(', ');
   const across = two ? 340 : Math.min(380, width - edge * 2 - 16);
 

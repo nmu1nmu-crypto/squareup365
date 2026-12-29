@@ -94,7 +94,7 @@ export function simplest(kind: AimKind, profile: Profile, week: GoalWeek | null)
   // One routine has to train the whole body, and only losing weight needs lifting and cardio in one.
   const whole: Category[] = ['full', 'home', 'none', ...(kind === 'fat' || kind === 'weight' ? (['lose', 'define'] as const) : kind === 'fitness' ? (['cardio', 'hiit'] as const) : (['build', 'define'] as const))];
   const used = new Set(week?.days.map((d) => d.copy.readyId.split(':')[0]));
-  return routinesFor(kind, profile).find((r) => whole.includes(r.category) && !used.has(r.id));
+  return routinesFor(kind, profile).find((r) => whole.includes(r.category) && !used.has(r.id) && !('workouts' in r && r.days === 2));
 }
 
 /** True when their week already is this one. */

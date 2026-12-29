@@ -1,7 +1,7 @@
 import type { IconName } from '@/components/icon';
 import { kitLabel, type Kit } from '@/data/equipment';
 import { getExercise } from '@/data/exercises';
-import { READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
+import { pairOf, READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
 import { CATEGORIES, READY_ROUTINES, type ReadyRoutine } from '@/data/routines';
 import { plural } from './format';
 import { goalOf, WEEKDAYS } from './options';
@@ -52,13 +52,25 @@ export const BACK_CARE = 'mobility-back';
 export const copyOf = (r: ReadyRoutine) => ({ title: r.title, items: r.items, restSeconds: r.restSeconds, from: 'ready' as const, readyId: r.id });
 
 /** The id kept with a copy of one of a week's workouts. */
-export const weekCopyId = (w: ReadyWeek, workout: number): string => `${w.id}:${workout}`;
+export const weekCopyId = (w: ReadyWeek, workout: number): string => w.workouts[workout].id ?? `${w.id}:${workout}`;
 
-/** The week a copy came from, if it came from one. */
-export const weekOfCopy = (readyId: string | undefined): ReadyWeek | undefined => READY_WEEKS.find((w) => readyId?.startsWith(`${w.id}:`));
+/** The name of one of a week's workouts on its own. */
+export const weekTitle = (w: ReadyWeek, workout: number): string => (w.workouts[workout].id ? w.workouts[workout].title : `${w.title}: ${w.workouts[workout].title}`);
+
+/** The week or pair a copy came from, if it came from one. */
+export const weekOfCopy = (readyId: string | undefined): ReadyWeek | undefined => readyId === undefined ? undefined : (READY_WEEKS.find((w) => readyId.startsWith(`${w.id}:`)) ?? pairOf(readyId));
+
+/** The cards on Explore that these copies came from. A pair counts once both halves are there. */
+export function cardsOf(readyIds: (string | undefined)[]): Set<string> {
+  return new Set(readyIds.flatMap((id) => {
+    const w = weekOfCopy(id);
+    if (!w) return id ? [id] : [];
+    return w.days !== 2 || w.workouts.every((x) => readyIds.includes(x.id)) ? [w.id] : [];
+  }));
+}
 
 /** The things to save when a week is copied: one routine for each of its workouts. */
-export const copiesOf = (w: ReadyWeek) => w.workouts.map((x, i) => ({ title: `${w.title}: ${x.title}`, items: x.items, restSeconds: w.restSeconds, from: 'ready' as const, readyId: weekCopyId(w, i) }));
+export const copiesOf = (w: ReadyWeek) => w.workouts.map((x, i) => ({ title: weekTitle(w, i), items: x.items, restSeconds: w.restSeconds, from: 'ready' as const, readyId: weekCopyId(w, i) }));
 
 /** What gets saved when something from Explore is copied. */
 export type ReadyCopy = ReturnType<typeof copyOf>;
@@ -118,7 +130,7 @@ const isHeavy = (i: PlanItem): boolean => {
 export const restWords = (s: number): string => (s < 120 || s % 30 ? `${s} seconds` : `${Math.floor(s / 60)}${s % 60 ? ' and a half' : ''} minutes`);
 
 /** How to do a ready-made routine well and safely. The reasons are in docs/training-evidence.md. */
-export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'items' | 'level' | 'care'>, week = false): string[] {
+export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal' | 'items' | 'level' | 'care'>, week?: ReadyWeek): string[] {
   const category = CATEGORIES.find((c) => c.id === r.category)!;
   if (!r.goal)
     return [
@@ -134,11 +146,11 @@ export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal
     `Warm up for 5 minutes first. Rest ${restWords(r.restSeconds)} between ${steady && !lifts ? 'exercises' : steady ? 'sets' : r.goal === 'hiit' ? 'rounds' : 'sets'}.`,
     ...(runsOf(r.items).some((run) => run.length > 1) ? ['Exercises joined as a superset go one after the other. Rest once you’ve done one set of each.'] : []),
     // The long ones are more than a new person needs at first.
-    ...(r.level === 'Beginner' && r.items.length >= 8 && lifts && !steady ? ['If you’re new, do 2 sets of each for the first two weeks, then build up.'] : []),
+    ...(r.level === 'Beginner' && (week?.days === 2 ? 0 : r.items.length) >= 8 && lifts && !steady ? ['If you’re new, do 2 sets of each for the first two weeks, then build up.'] : []),
     ...(r.items.some(isHeavy) ? ['Before each heavy lift, do two lighter sets of about 6: one at 40% of your weight for the day, then one at 80%.'] : []),
     ...(steady && lifts ? ['Stop each set when you could still do 1 to 3 more.'] : []),
     steady ? `${lifts ? 'On the machines, go' : 'Go'} at a pace where you can still talk in short sentences. Slow down if you can’t.` : GOAL_TIP[r.goal],
-    week ? 'The workouts take turns, so the big muscles get a day off in between. Keep them in this order.' : 'Leave at least a day between sessions.',
+    week?.days === 2 ? 'Take turns with the two workouts, with at least a day between them.' : week ? 'The workouts take turns, so the big muscles get a day off in between. Keep them in this order.' : 'Leave at least a day between sessions.',
     ...(r.items.some((i) => JUMPS.includes(i.exerciseId)) ? ['This one has jumps. Land softly, and stop when your landings get heavy.'] : []),
     ...('pair' in category ? [category.pair] : []),
     ...(r.level === 'Beginner' ? [] : ['If you’re new to exercise or have a health condition, start with Beginner and check with your GP.']),

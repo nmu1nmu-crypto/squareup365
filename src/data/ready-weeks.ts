@@ -1,11 +1,11 @@
 import type { Goal, PlanItem } from '@/lib/types';
-import { items, type Category, type Level } from './routines';
+import { items, READY_ROUTINES, type Category, type Level } from './routines';
 
 /** A card that holds several different workouts, one after another through the week. */
-export type ReadyWeek = { id: string; category: Category; goal: Goal; level: Level; title: string; note: string; restSeconds: number; /** Four days unless it says six. */ days?: 6; workouts: { title: string; items: PlanItem[] }[] };
+export type ReadyWeek = { id: string; category: Category; goal: Goal; level: Level; title: string; note: string; restSeconds: number; /** Four days unless it says two or six. */ days?: 2 | 6; workouts: { /** Only in a pair: the routine it is. */ id?: string; title: string; items: PlanItem[] }[] };
 
-/** The days it goes on unless someone picks others: Monday, Tuesday, Thursday and Friday, or every day but Sunday. When there are more days than workouts, they take turns. */
-export const usualDays = (w: Pick<ReadyWeek, 'days'>): number[] => (w.days === 6 ? [0, 1, 2, 3, 4, 5] : [0, 1, 3, 4]);
+/** The days it goes on unless someone picks others: Monday, Tuesday, Thursday and Friday, or every day but Sunday, or Monday and Thursday. When there are more days than workouts, they take turns. */
+export const usualDays = (w: Pick<ReadyWeek, 'days'>): number[] => (w.days === 6 ? [0, 1, 2, 3, 4, 5] : w.days === 2 ? [0, 3] : [0, 1, 3, 4]);
 
 /**
  * Weeks of four or six days. The workouts are split so that no big muscle is the target two days
@@ -119,15 +119,6 @@ export const READY_WEEKS: ReadyWeek[] = [
     ],
   },
   {
-    id: 'week-mix', category: 'lose', goal: 'muscle', level: 'Advanced', title: 'Four-Day Mix', note: 'Four different lifting days, each with fifteen to twenty minutes of cardio.', restSeconds: 60,
-    workouts: [
-      { title: 'Upper 1 and rower', items: items(['bench-press', 3, 10], ['seated-cable-row', 3, 12], ['incline-press', 3, 12], ['lat-pulldown', 3, 12], ['cable-lateral-raise', 2, 15], ['cable-curl', 2, 12], ['triceps-pushdown', 2, 12], ['rowing-machine', 1, 900]) },
-      { title: 'Lower 1 and bike', items: items(['back-squat', 3, 10], ['romanian-deadlift', 3, 12], ['leg-press', 3, 15], ['seated-leg-curl', 2, 15], ['cable-crunch', 3, 15], ['standing-calf-raise', 3, 15], ['exercise-bike', 1, 1200]) },
-      { title: 'Upper 2 and bike', items: items(['dumbbell-bench-press', 3, 12], ['one-arm-row', 3, 12], ['machine-incline-press', 2, 12], ['machine-high-row', 3, 12], ['machine-lateral-raise', 2, 15], ['hammer-curl', 2, 12], ['overhead-extension', 2, 12], ['exercise-bike', 1, 1200]) },
-      { title: 'Lower 2 and stairs', items: items(['goblet-squat', 3, 12], ['hip-thrust', 3, 12], ['walking-lunge', 3, 12], ['leg-curl', 2, 15], ['bicycle-crunch', 3, 20], ['plank', 2, 45], ['stair-climber', 1, 900]) },
-    ],
-  },
-  {
     id: 'week-run', category: 'lose', goal: 'muscle', level: 'Advanced', title: 'Lift and Run Four', note: 'Three rounds of three supersets and at least twenty minutes on the treadmill, four days a week.', restSeconds: 45,
     workouts: [
       { title: 'Legs, chest and shoulders', items: items([['back-squat', 3, 12], ['dumbbell-fly', 3, 12], ['hanging-leg-raise', 3, 10]], [['incline-bench-press', 3, 12], ['bodyweight-lunge', 3, 10], ['crunch', 3, 20]], [['lateral-raise', 3, 12], ['triceps-pushdown', 3, 15], ['calf-raise', 3, 20]], ['treadmill-run', 1, 1200]) },
@@ -135,3 +126,24 @@ export const READY_WEEKS: ReadyWeek[] = [
     ],
   },
 ];
+
+/** Two routines that belong together, shown as one card. Each keeps its own id and page, so copies and the weeks for a goal still find it. */
+const pair = (id: string, title: string, note: string, ...ids: [string, string]): ReadyWeek => {
+  const [a, b] = ids.map((x) => READY_ROUTINES.find((r) => r.id === x)!);
+  return { id, category: a.category, goal: a.goal!, level: a.level!, title, note, restSeconds: a.restSeconds, days: 2, workouts: [a, b] };
+};
+
+export const READY_PAIRS: ReadyWeek[] = [
+  pair('pair-ride-glide', 'Ride and Glide', 'Two simple gym days. One ends on the bike, the other on the elliptical.', 'lose-squat-ride', 'lose-step-glide'),
+  pair('pair-kicks-knees', 'Kicks and Knees', 'Two dumbbell days at home, each with a short, quick finish.', 'lose-bells-kicks', 'lose-lunge-knees'),
+  pair('pair-first-steps', 'First Steps at Home', 'Two easy days with no equipment: slow strength moves, then short bursts.', 'lose-home', 'lose-wide-jacks'),
+  pair('pair-bike-row', 'Lift, Bike, Row', 'Two gym days of big lifts. One ends on the bike, the other on the rower.', 'lose-squat-bike', 'lose-lunge-row'),
+  pair('pair-fast-bells', 'Fast Dumbbells', 'Two dumbbell days, each with fast half minutes at the end.', 'lose-bells', 'lose-split-dash'),
+  pair('pair-sprint-jacks', 'Sprints and Jacks', 'Two days with no equipment: legs, push-ups and core, then sprints or jacks.', 'lose-lunge-spot', 'lose-squat-jacks'),
+  pair('pair-stairs-row', 'Stairs and Rower', 'Two days of heavy work in the gym, then fifteen minutes on the stairs or the rower.', 'lose-big-stairs', 'lose-hinge-row'),
+  pair('pair-bell-double', 'Dumbbell Double', 'Two hard dumbbell days in full sets, each with a fast finish.', 'lose-home-squat', 'lose-home-split'),
+  pair('pair-jump-leap', 'Jump and Leap', 'Two hard days with no equipment. Jumps, push-ups and quick feet.', 'lose-jump-push', 'lose-lunge-pike'),
+];
+
+/** The pair a routine belongs to. On Explore it is shown inside that card. */
+export const pairOf = (id: string): ReadyWeek | undefined => READY_PAIRS.find((p) => p.workouts.some((x) => x.id === id));

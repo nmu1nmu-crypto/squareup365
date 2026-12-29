@@ -7,7 +7,7 @@ import { RoutineHero, STAGE } from '@/components/routine-hero';
 import { Button, Card, Columns, Row, Screen, T } from '@/components/ui';
 import { RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
-import { READY_WEEKS } from '@/data/ready-weeks';
+import { READY_PAIRS, READY_WEEKS } from '@/data/ready-weeks';
 import { READY_ROUTINES } from '@/data/routines';
 import { readyLead } from '@/lib/lead';
 import { BACK_CARE, copyOf, kitFor, tipsFor } from '@/lib/routine';
@@ -17,7 +17,7 @@ import { estimateMinutes, listed } from '@/lib/training';
 
 export default function ReadyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const week = READY_WEEKS.find((w) => w.id === id);
+  const week = [...READY_WEEKS, ...READY_PAIRS].find((w) => w.id === id);
   return week ? <ReadyWeekPage week={week} /> : <ReadyRoutinePage id={id} />;
 }
 
