@@ -33,7 +33,8 @@ function Answer({ aim }: { aim: Aim }) {
   const recovery = useRecovery();
   const [asking, setAsking] = useState(false);
   const { review } = aim;
-  const due = isDue(aim, now);
+  const [early, setEarly] = useState(false);
+  const due = isDue(aim, now) || early;
   const find = (id: string) => routines.find((r) => r.id === id && listed(r));
   const open = (c: Change) => !c.used && stillFits(c, find(c.routineId), profile);
   const left = review.changes.filter(open);
@@ -96,7 +97,7 @@ function Answer({ aim }: { aim: Aim }) {
           })}
           {!!review.habits.length && <Points title="Outside your workouts" icon="heart" list={review.habits} />}
           {facts.length > 0 && <Points title="From Apple Health" icon="lock" list={facts} note="Worked out on this phone. The AI didn’t see it." />}
-          {!due && <Next aim={aim} />}
+          {!due && <Next aim={aim} onNow={() => setEarly(true)} />}
           <Button kind="quiet" icon="trash" label="Remove this goal" onPress={() => setAsking(true)} />
         </>
       </Columns>
@@ -158,7 +159,7 @@ function Suggestion({ change: c, routine, open, onUse }: { change: Change; routi
 }
 
 /** When to come back, with a reminder if they want one. */
-function Next({ aim }: { aim: Aim }) {
+function Next({ aim, onNow }: { aim: Aim; onNow: () => void }) {
   const [refused, setRefused] = useState(false);
   const { measure } = aimOf(aim.kind);
   const remind = async () => {
@@ -169,7 +170,8 @@ function Next({ aim }: { aim: Aim }) {
   return (
     <Card>
       <T v="strong">Check in on {shortDate(aim.checkAt)}</T>
-      <T v="small">{measure ? 'Measure again in the same way, at the same time of day, and add the new number here.' : 'Say how it’s going, and the AI looks at your last month of training.'} You’ll see it at the top of Routines too.</T>
+      <T v="small">{measure ? 'Measure again in the same way, at the same time of day, and add the new number here.' : 'Say how it’s going, and the AI looks at your last month of training.'}</T>
+      <Button icon="ai" label="Check again now" onPress={onNow} />
       {aim.reminderId ? <T v="small" tone="soft">Reminder set</T> : refused ? <T v="small" tone="soft">Notifications are off for this app. You can turn them on in your phone’s settings.</T> : <Button kind="quiet" icon="calendar" label="Remind me" onPress={() => void remind()} />}
     </Card>
   );

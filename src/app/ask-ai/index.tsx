@@ -3,13 +3,16 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { LeaveOut } from '@/components/leave-out';
-import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Switchy, T } from '@/components/ui';
+import { Figure } from '@/components/figure';
+import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
 import { AIMS, aimOf, aimTitle, askAbout, askContext, isDue, problemWith, readCount, showCount, typedCount, type Asking } from '@/lib/ask';
 import type { AimKind } from '@/lib/ask-types';
 import { coachAvailable } from '@/lib/coach';
 import { plural, shortDate, toUnit } from '@/lib/format';
 import { logMeasure } from '@/lib/health-sync';
+import { daysAWeek, routinesFor } from '@/lib/goal-match';
 import { useNow } from '@/lib/hooks';
+import { readyLead } from '@/lib/lead';
 import { nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -33,6 +36,8 @@ export default function AskAi() {
     const week = weekRoutines(profile, routines).map((r) => r.id);
     return week.length ? week : routines.slice(0, 3).map((r) => r.id);
   });
+  const [way, setWay] = useState<'find' | 'check'>(routines.length ? 'check' : 'find');
+  const finding = kind !== null && kind !== 'own' && way === 'find';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,11 +75,11 @@ export default function AskAi() {
   };
 
   const off = !coachAvailable ? 'Ask AI isn’t switched on yet.' : !signedIn ? 'Ask AI runs on our server, so it needs an account. The rest of the app works without one.' : null;
-  if (off || !agreed) return <Screen>{off ? <Card><T>{off}</T>{coachAvailable && <Button label="Sign in" onPress={() => router.push('/account')} />}</Card> : <Agree />}</Screen>;
+  const gate = kind && !finding && (off ? <Card><T>{off}</T>{coachAvailable && <Button label="Sign in" onPress={() => router.push('/account')} />}</Card> : agreed ? null : <Agree />);
   return (
     <Screen
       footer={
-        kind ? (
+        kind && !finding && !gate ? (
           <View style={{ gap: 8 }}>
             {error && <T v="small" tone="soft">{error}</T>}
             <Button icon="ai" label={busy ? 'Reading your routines…' : ids.length ? `Review ${plural(ids.length, 'routine')}` : 'Pick a routine'} disabled={busy || !ids.length || (kind === 'own' && !text.trim())} onPress={() => void go()} />
@@ -89,17 +94,21 @@ export default function AskAi() {
             </Card>
           )}
           <T v="heading" header>{kind ? 'Your goal' : aims.length ? 'Start another goal' : 'What’s your goal?'}</T>
+          {!kind && <T>Pick one to find a routine for it, or to check the routines you have.</T>}
           <View accessibilityRole="radiogroup" accessibilityLabel="Goal" style={styles.grid}>
             {AIMS.filter((a) => !kind || a.kind === kind).map((a) => <Goal key={a.kind} {...a} on={a.kind === kind} onPress={() => pick(a.kind)} />)}
           </View>
           {kind && <Button kind="quiet" label="Pick a different goal" disabled={busy} onPress={() => setKind(null)} />}
-          {!kind && (
+          {kind && kind !== 'own' && <Segmented label="What to do" options={[{ value: 'find', label: 'Find a routine' }, { value: 'check', label: 'Check mine' }]} value={way} onChange={setWay} />}
+          {!kind && agreed && (
             <Pressable accessibilityRole="button" onPress={() => useStore.setState({ askConsent: false })} style={styles.line}>
               <T v="small" tone="muted">Stop sharing with Ask AI</T>
             </Pressable>
           )}
         </>
-        {kind && asking && (
+        {finding && <Found kind={kind} />}
+        {gate}
+        {kind && asking && !finding && !gate && (
           <>
             {measure && (
               <Card>
@@ -136,6 +145,31 @@ export default function AskAi() {
         )}
       </Columns>
     </Screen>
+  );
+}
+
+/** Ready-made routines for the goal, picked on the phone. */
+function Found({ kind }: { kind: AimKind }) {
+  const t = useTheme();
+  const profile = useStore((s) => s.profile)!;
+  const found = routinesFor(kind, profile);
+  return (
+    <>
+      <T v="heading" header>{found.length ? 'Good fits for you' : 'Nothing fits your equipment'}</T>
+      <T v="small">Matched to your goal, level, days and equipment. No AI, and nothing leaves your phone.</T>
+      {found.slice(0, 4).map((r, i) => (
+        <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.found, { backgroundColor: t.card, borderColor: i ? t.line : t.accent, opacity: pressed ? 0.8 : 1 }]}>
+          <View style={[styles.thumb, { backgroundColor: t.inset }]}><Figure exerciseId={readyLead(r.id)} width={84} height={84} /></View>
+          <View style={{ flex: 1, gap: 2 }}>
+            {!i && <T v="label" tone="accent">Best fit</T>}
+            <T v="strong" style={{ fontSize: 17 }}>{r.title}</T>
+            <T v="small" tone="soft">{r.level ?? 'All levels'}, {daysAWeek(r)} days a week</T>
+            <T v="small" tone="muted">{r.note}</T>
+          </View>
+        </Pressable>
+      ))}
+      <Button kind="quiet" icon="explore" label="See all routines" onPress={() => router.push('/ready')} />
+    </>
   );
 }
 
@@ -212,6 +246,8 @@ function Sent({ asking }: { asking: Asking }) {
 }
 
 const styles = StyleSheet.create({
+  found: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 24, borderWidth: 1, padding: 10 },
+  thumb: { width: 84, height: 84, borderRadius: 18, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   goal: { flexGrow: 1, flexBasis: '46%', minHeight: 118, borderRadius: 22, borderWidth: 1, padding: 14, gap: 4 },
   line: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },

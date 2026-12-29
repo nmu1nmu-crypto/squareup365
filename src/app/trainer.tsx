@@ -128,12 +128,12 @@ export default function Trainer() {
         </Row>
       }>
       <View style={{ gap: 4 }}>
-        <T v="title" header>{picking ? 'Here’s your workout' : telling ? 'What do you fancy?' : 'What are we working on?'}</T>
-        <T>{picking ? `${TRAINER_NAME} picked this from your goal${hasHistory ? ', your equipment and what you’ve trained least' : ' and your equipment'}. Start it, or save it and change anything.` : telling ? 'Tell me the muscles or your goal, how long you’ve got and how you feel.' : `Tap the muscles. ${TRAINER_NAME} fits the rest around your time, energy and equipment.`}</T>
+        <T v="title" header>{picking ? 'Here’s your workout' : telling ? 'What do you fancy?' : 'Build a workout'}</T>
+        <T>{picking ? `${TRAINER_NAME} picked this from your goal${hasHistory ? ', your equipment and what you’ve trained least' : ' and your equipment'}. Start it, or save it and change anything.` : telling ? 'Tell me the muscles or your goal, how long you’ve got and how you feel.' : 'Describe it, or tap the muscles. We fit it around your time, energy and equipment.'}</T>
       </View>
       {(way === undefined || telling) && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Field label="Say what you want" autoFocus={telling} placeholder={telling ? '20 minutes, legs, tired' : 'Or say it: 20 minutes, legs, tired'} value={words} onChangeText={setWords} onSubmitEditing={() => listen()} returnKeyType="go" maxLength={200} style={{ flex: 1, minWidth: 0 }} />
+          <Field label="Say what you want" autoFocus={telling} placeholder={telling ? '20 minutes, legs, tired' : 'Describe it: 20 minutes, legs, tired'} value={words} onChangeText={setWords} onSubmitEditing={() => listen()} returnKeyType="go" maxLength={200} style={{ flex: 1, minWidth: 0 }} />
           <Button label="Go" disabled={!words.trim()} onPress={() => listen()} style={{ minHeight: 50 }} />
         </View>
       )}
