@@ -1,18 +1,17 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
+import { GoalFinds } from '@/components/goal-finds';
 import { LeaveOut } from '@/components/leave-out';
-import { Figure } from '@/components/figure';
 import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
-import { AIMS, aimOf, aimTitle, askAbout, askContext, isDue, problemWith, readCount, showCount, typedCount, type Asking } from '@/lib/ask';
+import { AIMS, aimOf, aimTitle, askAbout, askContext, isDue, keepGoal, problemWith, readCount, showCount, typedCount, type Asking } from '@/lib/ask';
 import type { AimKind } from '@/lib/ask-types';
+import { remindAt } from '@/lib/check-in-alert';
 import { coachAvailable } from '@/lib/coach';
 import { plural, shortDate, toUnit } from '@/lib/format';
 import { logMeasure } from '@/lib/health-sync';
-import { daysAWeek, routinesFor } from '@/lib/goal-match';
 import { useNow } from '@/lib/hooks';
-import { readyLead } from '@/lib/lead';
 import { nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -20,7 +19,7 @@ import { listed } from '@/lib/training';
 import { myNames } from '@/lib/user';
 import { weekRoutines } from '@/lib/week';
 
-/** Pick a goal and some routines, and the AI suggests changes. Nothing changes until you say so. */
+/** Pick a goal, then find a routine for it on the phone, or have the AI check the ones you have. Nothing changes until you say so. */
 export default function AskAi() {
   const now = useNow(60_000);
   const profile = useStore((s) => s.profile)!;
@@ -29,14 +28,21 @@ export default function AskAi() {
   const measures = useStore((s) => s.measures);
   const agreed = useStore((s) => s.askConsent);
   const signedIn = useStore((s) => s.signedIn);
-  const [kind, setKind] = useState<AimKind | null>(null);
-  const [text, setText] = useState('');
-  const [counts, setCounts] = useState({ start: '', target: '' });
+  // Set when a saved goal opens this to have routines checked.
+  const { goal: from } = useLocalSearchParams<{ goal?: string }>();
+  const saved = aims.find((a) => a.id === from);
+  const shown = (m: ReturnType<typeof aimOf>['measure'], v: number | undefined) => (v === undefined ? '' : String(Math.round((m === 'kg' ? toUnit(v, profile.unit) : v) * 10) / 10));
+  const [kind, setKind] = useState<AimKind | null>(saved?.kind ?? null);
+  const [text, setText] = useState(saved?.words ?? '');
+  const [counts, setCounts] = useState(() => {
+    const m = saved && aimOf(saved.kind).measure;
+    return { start: saved && m ? shown(m, saved.checks.at(-1)?.value ?? saved.start ?? typedCount(m, measures)) : '', target: shown(m, saved?.target) };
+  });
   const [ids, setIds] = useState(() => {
     const week = weekRoutines(profile, routines).map((r) => r.id);
     return week.length ? week : routines.slice(0, 3).map((r) => r.id);
   });
-  const [way, setWay] = useState<'find' | 'check'>(routines.length ? 'check' : 'find');
+  const [way, setWay] = useState<'find' | 'check'>(saved ? 'check' : 'find');
   const finding = kind !== null && kind !== 'own' && way === 'find';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +60,9 @@ export default function AskAi() {
     const last = m && typedCount(m, measures);
     setKind(next);
     setError(null);
-    setCounts({ start: last === undefined ? '' : String(Math.round((m === 'kg' ? toUnit(last, unit) : last) * 10) / 10), target: '' });
+    const mine = next === 'own' ? undefined : aims.find((a) => a.kind === next);
+    setText(mine?.words ?? '');
+    setCounts({ start: shown(m, mine?.checks.at(-1)?.value ?? last), target: shown(m, mine?.target) });
   };
 
   const go = async () => {
@@ -63,23 +71,33 @@ export default function AskAi() {
     if (wrong) return setError(wrong);
     setBusy(true);
     setError(null);
+    // A reminder still to come moves to the new date.
+    const waiting = aims.find((a) => a.kind === asking.kind && a.kind !== 'own' && !isDue(a, now))?.reminderId;
     try {
       const id = await askAbout(asking);
+      if (waiting) {
+        const aim = useStore.getState().aims.find((a) => a.id === id)!;
+        const reminderId = await remindAt(id, aim.checkAt).catch(() => null);
+        useStore.getState().saveAim({ ...aim, reminderId: reminderId ?? undefined });
+      }
       // Only a new number is worth an entry in Body measures.
       if (measure && start !== undefined && showCount(measure, start, unit) !== (typed === undefined ? '' : showCount(measure, typed, unit))) logMeasure({ at: Date.now(), [measure]: start });
-      router.replace({ pathname: '/ask-ai/[id]', params: { id } });
+      // Back to the goal's own page when this was opened from it.
+      router.dismissTo({ pathname: '/ask-ai/[id]', params: { id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
       setBusy(false);
     }
   };
 
-  const off = !coachAvailable ? 'Ask AI isn’t switched on yet.' : !signedIn ? 'Ask AI runs on our server, so it needs an account. The rest of the app works without one.' : null;
+  const off = !coachAvailable ? 'AI checks aren’t switched on yet.' : !signedIn ? 'Checking your routines uses AI on our server, so it needs an account. Finding a routine works without one.' : null;
   const gate = kind && !finding && (off ? <Card><T>{off}</T>{coachAvailable && <Button label="Sign in" onPress={() => router.push('/account')} />}</Card> : agreed ? null : <Agree />);
   return (
     <Screen
       footer={
-        kind && !finding && !gate ? (
+        finding ? (
+          <Button icon="target" label="Save as my goal" onPress={() => router.replace({ pathname: '/ask-ai/[id]', params: { id: keepGoal(kind) } })} />
+        ) : kind && !gate ? (
           <View style={{ gap: 8 }}>
             {error && <T v="small" tone="soft">{error}</T>}
             <Button icon="ai" label={busy ? 'Reading your routines…' : ids.length ? `Review ${plural(ids.length, 'routine')}` : 'Pick a routine'} disabled={busy || !ids.length || (kind === 'own' && !text.trim())} onPress={() => void go()} />
@@ -88,7 +106,7 @@ export default function AskAi() {
       }>
       <Columns>
         <>
-          {aims.length > 0 && (
+          {!kind && aims.length > 0 && (
             <Card style={{ paddingVertical: 6 }}>
               {aims.map((a) => <LinkRow key={a.id} icon="ai" title={aimTitle(a)} detail={isDue(a, now) ? 'Time to check in' : `Check in on ${shortDate(a.checkAt)}`} onPress={() => router.push({ pathname: '/ask-ai/[id]', params: { id: a.id } })} />)}
             </Card>
@@ -102,11 +120,11 @@ export default function AskAi() {
           {kind && kind !== 'own' && <Segmented label="What to do" options={[{ value: 'find', label: 'Find a routine' }, { value: 'check', label: 'Check mine' }]} value={way} onChange={setWay} />}
           {!kind && agreed && (
             <Pressable accessibilityRole="button" onPress={() => useStore.setState({ askConsent: false })} style={styles.line}>
-              <T v="small" tone="muted">Stop sharing with Ask AI</T>
+              <T v="small" tone="muted">Stop sharing with AI</T>
             </Pressable>
           )}
         </>
-        {finding && <Found kind={kind} />}
+        {finding && <GoalFinds kind={kind} />}
         {gate}
         {kind && asking && !finding && !gate && (
           <>
@@ -148,42 +166,17 @@ export default function AskAi() {
   );
 }
 
-/** Ready-made routines for the goal, picked on the phone. */
-function Found({ kind }: { kind: AimKind }) {
-  const t = useTheme();
-  const profile = useStore((s) => s.profile)!;
-  const found = routinesFor(kind, profile);
-  return (
-    <>
-      <T v="heading" header>{found.length ? 'Good fits for you' : 'Nothing fits your equipment'}</T>
-      <T v="small">Matched to your goal, level, days and equipment. No AI, and nothing leaves your phone.</T>
-      {found.slice(0, 4).map((r, i) => (
-        <Pressable key={r.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/ready/[id]', params: { id: r.id } })} style={({ pressed }) => [styles.found, { backgroundColor: t.card, borderColor: i ? t.line : t.accent, opacity: pressed ? 0.8 : 1 }]}>
-          <View style={[styles.thumb, { backgroundColor: t.inset }]}><Figure exerciseId={readyLead(r.id)} width={84} height={84} /></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            {!i && <T v="label" tone="accent">Best fit</T>}
-            <T v="strong" style={{ fontSize: 17 }}>{r.title}</T>
-            <T v="small" tone="soft">{r.level ?? 'All levels'}, {daysAWeek(r)} days a week</T>
-            <T v="small" tone="muted">{r.note}</T>
-          </View>
-        </Pressable>
-      ))}
-      <Button kind="quiet" icon="explore" label="See all routines" onPress={() => router.push('/ready')} />
-    </>
-  );
-}
-
 /** Asked once, before anything can be sent. */
 function Agree() {
   const [adult, setAdult] = useState(false);
   const [open, setOpen] = useState(false);
   return (
     <Card>
-      <T v="heading" header>Before you ask AI</T>
+      <T v="heading" header>Before AI checks your routines</T>
       <T>The answers are written by AI: Claude, made by Anthropic in the US, or GLM through OpenRouter when Claude isn’t available.</T>
       <T><T v="strong">We send </T>your goal, the body fat or weight you type in, your experience, where you train, your routines, any movements to leave out, your recent sets and anything you write.</T>
       <T><T v="strong">We don’t send </T>your name, email, account or routine names, or anything from Apple Health. We also take names, phone numbers, addresses and dates out of what you write, but that can miss something, so please don’t put personal or medical details in.</T>
-      <T v="small" tone="muted">AI can be wrong. This is general fitness coaching, not medical advice. You can take this back under Ask AI at any time.</T>
+      <T v="small" tone="muted">AI can be wrong. This is general fitness coaching, not medical advice. You can take this back under My goal at any time.</T>
       <Row>
         <T v="strong" style={{ flex: 1 }}>I’m 18 or over</T>
         <Switchy label="I’m 18 or over" value={adult} onChange={setAdult} />
@@ -246,8 +239,6 @@ function Sent({ asking }: { asking: Asking }) {
 }
 
 const styles = StyleSheet.create({
-  found: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 24, borderWidth: 1, padding: 10 },
-  thumb: { width: 84, height: 84, borderRadius: 18, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   goal: { flexGrow: 1, flexBasis: '46%', minHeight: 118, borderRadius: 22, borderWidth: 1, padding: 14, gap: 4 },
   line: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },

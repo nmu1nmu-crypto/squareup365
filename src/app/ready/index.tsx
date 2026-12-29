@@ -16,7 +16,6 @@ import { aimOf, needsNothing, weekOfCopy } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { Tint, useTheme } from '@/lib/theme';
 import { readyTint } from '@/lib/tint';
-import { TRAINER_NAME } from '@/lib/trainer';
 import { estimateMinutes, listed } from '@/lib/training';
 import type { Goal } from '@/lib/types';
 
@@ -201,10 +200,10 @@ function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; wid
 function Ask({ width }: { width: number }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/trainer', params: { way: 'say' } })} style={({ pressed }) => [styles.poster, styles.ask, { width, backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
+    <Pressable accessibilityRole="button" onPress={() => router.push('/trainer')} style={({ pressed }) => [styles.poster, styles.ask, { width, backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
       <Icon name="spark" size={44} color={t.ink} />
       <T v="title" style={styles.big}>Can’t find one that fits?</T>
-      <T style={{ fontSize: 16, lineHeight: 23 }}>Tell {TRAINER_NAME} your time, equipment and the muscles you want to train.</T>
+      <T style={{ fontSize: 16, lineHeight: 23 }}>Build a workout from your time, equipment and the muscles you want to train.</T>
     </Pressable>
   );
 }

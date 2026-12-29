@@ -98,7 +98,7 @@ function MyGoal({ now }: { now: number }) {
       </Card>
     );
   const { measure } = aimOf(aim.kind);
-  const numbers = progressLine(aim, unit) ?? (measure && aim.start !== undefined ? `${showCount(measure, aim.start, unit)} now${aim.target === undefined ? '' : `, aiming for ${showCount(measure, aim.target, unit)}`}` : null);
+  const numbers = progressLine(aim, unit)?.split(/\. (?!\d)/)[0].replace(/[.:]$/, '') ?? (measure && aim.start !== undefined ? `${showCount(measure, aim.start, unit)} now${aim.target === undefined ? '' : `, aiming for ${showCount(measure, aim.target, unit)}`}` : null);
   return (
     <Card tinted style={{ paddingVertical: 6 }}>
       <LinkRow icon="target" title={`My goal: ${aimTitle(aim).toLowerCase()}`} detail={[numbers, isDue(aim, now) ? 'Time to check in' : `Next check on ${shortDate(aim.checkAt)}`].filter(Boolean).join('. ')} onPress={() => router.push({ pathname: '/ask-ai/[id]', params: { id: aim.id } })} />

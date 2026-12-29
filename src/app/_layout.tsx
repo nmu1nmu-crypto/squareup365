@@ -11,6 +11,7 @@ import { useSaveAhead } from '@/lib/offline-media';
 import { useRestAlert } from '@/lib/rest-alert';
 import { useRestSpeaker } from '@/lib/rest-speaker';
 import { useAutoSync } from '@/lib/sync';
+import { TRAINER_NAME } from '@/lib/trainer';
 import { useTheme } from '@/lib/theme';
 import { TOUR_TITLE } from '@/lib/tour';
 
@@ -52,7 +53,7 @@ export default function RootLayout() {
           <Stack.Screen name="stretch" options={{ title: 'Stretch & mobility' }} />
           <Stack.Screen name="workouts" options={{ title: 'All workouts' }} />
           <Stack.Screen name="history/[id]" options={{ title: 'Workout' }} />
-          <Stack.Screen name="coach" options={{ title: 'Training notes' }} />
+          <Stack.Screen name="coach" options={{ title: `Ask ${TRAINER_NAME}` }} />
           <Stack.Screen name="ask-ai/index" options={{ title: 'My goal' }} />
           <Stack.Screen name="ask-ai/[id]" options={{ title: 'My goal' }} />
           <Stack.Screen name="trainer" options={{ title: '' }} />

@@ -5,7 +5,6 @@ import { READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
 import { CATEGORIES, type ReadyRoutine } from '@/data/routines';
 import { plural } from './format';
 import { goalOf, WEEKDAYS } from './options';
-import { TRAINER_NAME } from './trainer';
 import { estimateMinutes } from './training';
 import type { Goal, PlanItem, Routine, Workout } from './types';
 
@@ -17,7 +16,7 @@ export function sourceOf(r: Pick<Routine, 'from'>): { icon: IconName; label: str
     case 'setup':
       return { icon: 'figure', label: 'Suggested for you' };
     case 'gympal':
-      return { icon: 'spark', label: `Made by ${TRAINER_NAME}` };
+      return { icon: 'spark', label: 'Built for you' };
     case 'ready':
       return { icon: 'explore', label: 'From Explore' };
     case 'friend':

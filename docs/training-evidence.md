@@ -151,7 +151,7 @@ Added 25 December 2026. The long ones from 27 December, with two Beginner weeks 
 
 AI-written plans score better with experts when the prompt has more detail about the person ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC11963122/)), and tend to be vague about effort ([2025 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC12492345/)). That is why the prompt includes level, time, weekly sets and next weights.
 
-## Ask AI goals
+## My goal
 
 Added 28 December 2026. These are in `REVIEW` in `supabase/functions/coach/prompts.ts` and `src/lib/ask.ts`.
 

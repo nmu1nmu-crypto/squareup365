@@ -22,7 +22,7 @@ import { copyAt, infoOf, nameOf, sessionOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
-import { partLevels, TRAINER_NAME } from '@/lib/trainer';
+import { partLevels } from '@/lib/trainer';
 import { nextRoutine, opening } from '@/lib/training';
 import type { PlanItem } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
@@ -196,7 +196,7 @@ function Today() {
           )}
           {day.today && !day.workout && (
             <Card style={{ paddingVertical: 6 }}>
-              <LinkRow icon="spark" title={recovery?.easy ? 'An easier session might suit you' : 'Not feeling it today?'} detail={recovery?.easy ? recovery.facts.join(' ') : `${TRAINER_NAME} can build an easier session`} onPress={() => router.push('/trainer')} />
+              <LinkRow icon="spark" title={recovery?.easy ? 'An easier session might suit you' : 'Not feeling it today?'} detail={recovery?.easy ? recovery.facts.join(' ') : 'Build an easier workout'} onPress={() => router.push('/trainer')} />
             </Card>
           )}
         </>

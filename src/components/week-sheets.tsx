@@ -6,7 +6,6 @@ import { dose } from '@/lib/format';
 import { WEEKDAYS } from '@/lib/options';
 import { changeItem, EMPTY_TITLE, infoOf, nameOf, sourceOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
-import { TRAINER_NAME } from '@/lib/trainer';
 import { offerUndo } from '@/lib/undo';
 import { listed, startSets, targetReps } from '@/lib/training';
 import type { PlanItem, Routine } from '@/lib/types';
@@ -163,7 +162,7 @@ export function QuickStartSheet({ open, week, onClose }: { open: boolean; week: 
       <View>
         {rows.map((r, i) => <SheetRow key={r.id} first={i === 0} icon="play" title={nameOf(r)} detail={`${when(r)}${infoOf(r.items, r.restSeconds)}`} onPress={then(() => startRoutine(r.id))} />)}
         <SheetRow first={!rows.length} icon="plus" title="Empty workout" detail="Add exercises as you go" onPress={then(() => { start({ title: EMPTY_TITLE, items: [] }); router.push('/add-exercise'); })} />
-        <SheetRow icon="spark" title={`Let ${TRAINER_NAME} pick`} detail="From your goal, time and equipment" onPress={then(() => router.push({ pathname: '/trainer', params: { way: 'pick' } }))} />
+        <SheetRow icon="spark" title="Pick for me" detail="From your goal, time and equipment" onPress={then(() => router.push({ pathname: '/trainer', params: { way: 'pick' } }))} />
       </View>
     </Sheet>
   );
