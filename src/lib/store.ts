@@ -65,9 +65,9 @@ type State = {
   backup: boolean | null;
   /** The user agreed to send training data to the AI coach. */
   coachConsent: boolean;
-  /** Agreed to Ask AI, which is also told body fat or weight. Apart from the chat's own agreement. */
+  /** Agreed to have routines checked by AI, which is also told body fat or weight. Apart from the chat's own agreement. */
   askConsent: boolean;
-  /** Goals asked about with Ask AI. Never uploaded. */
+  /** My goal. Never uploaded. */
   aims: Aim[];
 };
 

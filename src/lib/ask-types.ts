@@ -16,7 +16,7 @@ export type Change = {
 export type Review = { at: number; summary: string; good: string[]; changes: Change[]; habits: string[]; ask: string };
 export type Check = { at: number; value?: number; feel?: Feel };
 
-/** A goal someone asked the AI about, what it said, and how it has gone since. Kept on this device only. */
+/** Someone's goal, what the AI said if they asked it, and how it has gone since. Kept on this device only. */
 export type Aim = {
   id: string;
   kind: AimKind;
@@ -30,5 +30,6 @@ export type Aim = {
   /** The reminder on this phone, if they wanted one. */
   reminderId?: string;
   checks: Check[];
-  review: Review;
+  /** Missing until they have their routines checked. */
+  review?: Review;
 };

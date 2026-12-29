@@ -1,13 +1,15 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Poster } from '@/components/demo';
+import { GoalFinds } from '@/components/goal-finds';
 import { Icon } from '@/components/icon';
 import { Button, Card, Columns, Confirm, Field, Row, Screen, Segmented, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
 import { aimOf, aimTitle, askAgain, checkedIn, FEELS, healthFacts, isDue, problemWith, progressLine, readCount, showCount, stillFits, withChanges } from '@/lib/ask';
 import type { Aim, Change, Feel } from '@/lib/ask-types';
 import { cancelReminder, remindAt } from '@/lib/check-in-alert';
+import { coachAvailable } from '@/lib/coach';
 import { dose, shortDate } from '@/lib/format';
 import { logMeasure, useRecovery } from '@/lib/health-sync';
 import { useNow } from '@/lib/hooks';
@@ -18,12 +20,12 @@ import { estimateMinutes, listed } from '@/lib/training';
 import type { Routine } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 
-/** What the AI said about one goal, the changes to pick from, and the check-in a month later. */
+/** One goal: routines that fit it, what the AI said if asked, the changes to pick from, and the check-in a month later. */
 export default function AimScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const aim = useStore((s) => s.aims.find((a) => a.id === id));
   if (!aim) return <Redirect href="/ask-ai" />;
-  return <View key={aim.review.at} style={{ flex: 1 }}><Answer aim={aim} /></View>;
+  return <View key={`${aim.review?.at} ${aim.checks.length}`} style={{ flex: 1 }}><Answer aim={aim} /></View>;
 }
 
 function Answer({ aim }: { aim: Aim }) {
@@ -34,23 +36,25 @@ function Answer({ aim }: { aim: Aim }) {
   const [asking, setAsking] = useState(false);
   const { review } = aim;
   const due = isDue(aim, now);
+  const check = () => router.push({ pathname: '/ask-ai', params: { goal: aim.id } });
   const find = (id: string) => routines.find((r) => r.id === id && listed(r));
   const open = (c: Change) => !c.used && stillFits(c, find(c.routineId), profile);
-  const left = review.changes.filter(open);
+  const changes = review?.changes ?? [];
+  const left = changes.filter(open);
   const { measure } = aimOf(aim.kind);
   const progress = progressLine(aim, profile.unit);
   const facts = recovery ? healthFacts(recovery) : [];
 
-  const use = (changes: Change[]) => {
+  const use = (picked: Change[]) => {
     const { updateRoutine, saveAim } = useStore.getState();
-    const before = [...new Set(changes.map((c) => c.routineId))].flatMap((id) => find(id) ?? []);
-    for (const r of before) updateRoutine(r.id, withChanges(r, changes.filter((c) => c.routineId === r.id)));
+    const before = [...new Set(picked.map((c) => c.routineId))].flatMap((id) => find(id) ?? []);
+    for (const r of before) updateRoutine(r.id, withChanges(r, picked.filter((c) => c.routineId === r.id)));
     const mark = (used: boolean) => {
       const latest = useStore.getState().aims.find((a) => a.id === aim.id);
-      if (latest?.review.at === review.at) saveAim({ ...latest, review: { ...latest.review, changes: latest.review.changes.map((c, i) => (changes.includes(review.changes[i]) ? { ...c, used } : c)) } });
+      if (latest?.review && latest.review.at === review?.at) saveAim({ ...latest, review: { ...latest.review, changes: latest.review.changes.map((c, i) => (picked.includes(changes[i]) ? { ...c, used } : c)) } });
     };
     mark(true);
-    offerUndo(changes.length === 1 ? 'Routine changed' : `${changes.length} changes made`, () => {
+    offerUndo(picked.length === 1 ? 'Routine changed' : `${picked.length} changes made`, () => {
       for (const { id, items, restSeconds } of before) updateRoutine(id, { items, restSeconds });
       mark(false);
     });
@@ -66,21 +70,29 @@ function Answer({ aim }: { aim: Aim }) {
             <T v="heading" header>{aimTitle(aim)}</T>
             {measure && aim.start !== undefined && !progress && <T v="strong">{showCount(measure, aim.start, profile.unit)} now{aim.target !== undefined && `, aiming for ${showCount(measure, aim.target, profile.unit)}`}</T>}
             {progress && <T v="strong">{progress}</T>}
-            <T>{review.summary}</T>
-            <T v="small" tone="muted">Written by AI on {shortDate(review.at)}. It can be wrong, and it isn’t medical advice.</T>
+            {review ? (
+              <>
+                <T>{review.summary}</T>
+                <T v="small" tone="muted">Written by AI on {shortDate(review.at)}. It can be wrong, and it isn’t medical advice.</T>
+              </>
+            ) : (
+              <T>Start one of these routines, or check whether the ones you have suit this goal.</T>
+            )}
           </Card>
-          {!!review.ask && (
+          {!due && <Button icon="ai" kind={review ? 'quiet' : 'primary'} label={review ? 'Check my routines again' : 'Check my routines'} onPress={check} />}
+          {!!review?.ask && (
             <Card>
               <T v="strong">Ask a professional first</T>
               <T>{review.ask}</T>
             </Card>
           )}
-          {!!review.good.length && <Points title="Already working" icon="check" list={review.good} />}
+          {!!review?.good.length && <Points title="Already working" icon="check" list={review.good} />}
         </>
         <>
-          {review.changes.length > 0 && <T v="heading" header>Suggested changes</T>}
+          {!review && <GoalFinds kind={aim.kind} />}
+          {changes.length > 0 && <T v="heading" header>Suggested changes</T>}
           {aim.routineIds.flatMap((id) => find(id) ?? []).map((r) => {
-            const mine = review.changes.filter((c) => c.routineId === r.id);
+            const mine = changes.filter((c) => c.routineId === r.id);
             if (!mine.length) return null;
             const after = withChanges(r, mine.filter(open));
             const [was, will] = [estimateMinutes(r.items, r.restSeconds), estimateMinutes(after.items, after.restSeconds)];
@@ -94,9 +106,10 @@ function Answer({ aim }: { aim: Aim }) {
               </Card>
             );
           })}
-          {!!review.habits.length && <Points title="Outside your workouts" icon="heart" list={review.habits} />}
+          {!!review?.habits.length && <Points title="Outside your workouts" icon="heart" list={review.habits} />}
           {facts.length > 0 && <Points title="From Apple Health" icon="lock" list={facts} note="Worked out on this phone. The AI didn’t see it." />}
           {!due && <Next aim={aim} />}
+          <Button kind="quiet" icon="target" label="Change my goal" onPress={() => router.push('/ask-ai')} />
           <Button kind="quiet" icon="trash" label="Remove this goal" onPress={() => setAsking(true)} />
         </>
       </Columns>
@@ -104,7 +117,7 @@ function Answer({ aim }: { aim: Aim }) {
         open={asking}
         onClose={() => setAsking(false)}
         title="Remove this goal?"
-        message="The review and your check-ins go. Your routines stay as they are."
+        message="Your check-ins and any AI review go. Your routines stay as they are."
         action="Remove"
         onConfirm={() => {
           if (aim.reminderId) void cancelReminder(aim.reminderId);
@@ -169,7 +182,7 @@ function Next({ aim }: { aim: Aim }) {
   return (
     <Card>
       <T v="strong">Check in on {shortDate(aim.checkAt)}</T>
-      <T v="small">{measure ? 'Measure again in the same way, at the same time of day, and add the new number here.' : 'Say how it’s going, and the AI looks at your last month of training.'} You’ll see it at the top of Routines too.</T>
+      <T v="small">{measure ? 'Measure again in the same way, at the same time of day, and add the new number here.' : 'Come back and say how it’s going.'}</T>
       {aim.reminderId ? <T v="small" tone="soft">Reminder set</T> : refused ? <T v="small" tone="soft">Notifications are off for this app. You can turn them on in your phone’s settings.</T> : <Button kind="quiet" icon="calendar" label="Remind me" onPress={() => void remind()} />}
     </Card>
   );
@@ -177,7 +190,10 @@ function Next({ aim }: { aim: Aim }) {
 
 function CheckIn({ aim }: { aim: Aim }) {
   const unit = useStore((s) => s.profile!.unit);
-  const agreed = useStore((s) => s.askConsent);
+  const signedIn = useStore((s) => s.signedIn);
+  const consent = useStore((s) => s.askConsent);
+  const routines = useStore((s) => s.routines);
+  const asks = !!aim.review && coachAvailable && signedIn && consent && aim.routineIds.some((id) => routines.some((r) => r.id === id && listed(r)));
   const [text, setText] = useState('');
   const [feel, setFeel] = useState<Feel | null>(null);
   const [busy, setBusy] = useState(false);
@@ -193,7 +209,7 @@ function CheckIn({ aim }: { aim: Aim }) {
     const next = checkedIn(aim, measure ? { value } : { feel: feel! });
     try {
       // Asked first, so a failed try can simply be made again.
-      if (agreed) await askAgain(next);
+      if (asks) await askAgain(next);
       else useStore.getState().saveAim(next);
       if (measure) logMeasure({ at: Date.now(), [measure]: value });
     } catch (e) {
@@ -217,7 +233,7 @@ function CheckIn({ aim }: { aim: Aim }) {
         <Segmented label="How it’s going" options={FEELS} value={feel ?? ('' as Feel)} onChange={setFeel} />
       )}
       {error && <T v="small" tone="soft">{error}</T>}
-      <Button icon={agreed ? 'ai' : 'check'} label={busy ? 'Reading your last month…' : agreed ? 'Save and review again' : 'Save'} disabled={busy || (measure ? !text.trim() : !feel)} onPress={() => void save()} />
+      <Button icon={asks ? 'ai' : 'check'} label={busy ? 'Reading your last month…' : asks ? 'Save and review again' : 'Save'} disabled={busy || (measure ? !text.trim() : !feel)} onPress={() => void save()} />
       <Button kind="quiet" label="Ask me next week" onPress={() => useStore.getState().saveAim({ ...aim, checkAt: Date.now() + 7 * 86_400_000, reminderId: undefined })} />
     </Card>
   );

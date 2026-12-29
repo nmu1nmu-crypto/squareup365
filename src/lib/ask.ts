@@ -83,6 +83,9 @@ export function progressLine(a: Aim, unit: Unit): string | null {
   return `${showCount(measure, a.start, unit)} at the start, ${showCount(measure, last.value, unit)} now. ${moved}${noise}`;
 }
 
+/** True when words typed for one workout are really about a longer goal, which My goal handles. */
+export const soundsLikeGoal = (text: string): boolean => /\b(los(e|ing)|loss|body ?fat|weight loss|slim(mer)?|lean(er)?|ton(e|ed|ing)|fitter|get fit|marathon|\d+ ?k)\b/i.test(text);
+
 /** What Apple Health adds. Worked out and shown on this phone, and never sent: Apple only allows sharing with health and fitness services. */
 export function healthFacts({ asleep, resting }: Recovery): string[] {
   const slept = [...nights(asleep).values()].filter((ms) => ms >= 3_600_000);
@@ -234,13 +237,35 @@ async function review(a: Asking): Promise<Review> {
   return answer;
 }
 
-/** Asks about a new goal, saves the answer and returns its id. */
-export async function askAbout(a: Asking): Promise<string> {
-  const answer = await review(a);
-  const now = Date.now();
-  const aim: Aim = { ...a, id: newId(), createdAt: now, checkAt: monthLater(now), checks: [], review: answer };
-  useStore.getState().saveAim(aim);
+/** Their own goal in words can differ each time, so only the others count as the same goal. */
+const sameAim = (kind: AimKind): Aim | undefined => (kind === 'own' ? undefined : useStore.getState().aims.find((a) => a.kind === kind));
+
+/**
+ * Saves a goal without asking the AI, and returns its id. One they already have is kept as it is. Any other goal they only
+ * looked at, with no review, check-in or reminder, makes way for it, so browsing goals doesn't leave a pile of them.
+ */
+export function keepGoal(kind: AimKind, now = Date.now()): string {
+  const { aims, saveAim, deleteAim } = useStore.getState();
+  const same = sameAim(kind);
+  if (same) return same.id;
+  for (const a of aims) if (!a.review && !a.checks.length && !a.reminderId) deleteAim(a.id);
+  const aim: Aim = { kind, words: '', routineIds: [], id: newId(), createdAt: now, checkAt: monthLater(now), checks: [] };
+  saveAim(aim);
   return aim.id;
+}
+
+/**
+ * Asks about a goal, saves the answer and returns its id. Asking again about a goal they already have carries on with it:
+ * the number they started from stays, and the new one counts as a check-in.
+ */
+export async function askAbout(a: Asking, now = Date.now()): Promise<string> {
+  const same = sameAim(a.kind);
+  const fresh: Aim = { ...a, id: same?.id ?? newId(), createdAt: same?.createdAt ?? now, checkAt: monthLater(now), checks: same?.checks ?? [] };
+  const first = same?.start ?? a.start;
+  const next = same?.review && first !== undefined && a.start !== undefined ? { ...checkedIn(fresh, { value: a.start }, now), start: first } : { ...fresh, start: first };
+  const answer = await review(next);
+  useStore.getState().saveAim({ ...next, review: answer });
+  return next.id;
 }
 
 /** Asks again with the latest check-in, and saves both together. */

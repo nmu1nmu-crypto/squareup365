@@ -5,6 +5,7 @@ import { BodyMap } from '@/components/body-map';
 import { HealthMore } from '@/components/health-more';
 import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise, type BodyPart } from '@/data/exercises';
+import { soundsLikeGoal } from '@/lib/ask';
 import { plural, setsLabel } from '@/lib/format';
 import { useReadiness } from '@/lib/health-sync';
 import { toExercise } from '@/lib/library';
@@ -21,16 +22,14 @@ const ENERGY: { value: Energy; label: string }[] = [
   { value: 'normal', label: 'Fine' },
   { value: 'high', label: 'Fresh' },
 ];
-const EXAMPLES = ['Full body, half an hour', '20 minutes of HIIT, no gym', 'Quick arms at home', 'Chest and back, 45 minutes, feeling fresh'];
 const PART_OPTIONS = BODY_PARTS.map((value) => ({ value, label: BODY_PART_LABEL[value] }));
 
-/** Five questions, one session: which muscles, what for, how long, how fresh, and where. */
+/** Build a workout: describe it, or answer five questions about muscles, goal, time, energy and place. */
 export default function Trainer() {
   const t = useTheme();
-  // Which of the New routine choices opened this. With none, it shows everything.
-  const { way } = useLocalSearchParams<{ way?: 'pick' | 'muscles' | 'say' }>();
+  // Quick start asks for one straight away, with nothing to fill in.
+  const { way } = useLocalSearchParams<{ way?: 'pick' }>();
   const picking = way === 'pick';
-  const telling = way === 'say';
   const profile = useStore((s) => s.profile)!;
   const workouts = useStore((s) => s.workouts);
   const custom = useStore((s) => s.customExercises);
@@ -50,9 +49,13 @@ export default function Trainer() {
 
   const [words, setWords] = useState('');
   const [understood, setUnderstood] = useState(false);
+  const [goalish, setGoalish] = useState(false);
+  /** A finished workout to look at first, with the questions one tap away. */
+  const made = picking || understood;
   const [heard, setHeard] = useState<string | null>(null);
 
-  const listen = (said = words) => {
+  const listen = () => {
+    const said = words;
     const r = readRequest(said);
     if (r.parts) setParts(r.parts);
     if (r.goal) setGoal(r.goal);
@@ -66,7 +69,8 @@ export default function Trainer() {
       r.energy && `feeling ${ENERGY.find((e) => e.value === r.energy)!.label.toLowerCase()}`,
       r.place && { gym: 'at the gym', home: 'at home', travel: 'travelling' }[r.place],
     ].filter(Boolean);
-    setHeard(got.length ? `Got it: ${got.join(', ')}.` : 'I didn’t catch a muscle, a time or how you feel. Try “30 minutes, chest and back”.');
+    setGoalish(soundsLikeGoal(said));
+    setHeard(got.length ? `Got it: ${got.join(', ')}.` : 'Add a muscle, a time or how you feel. Try “30 minutes, chest and back”.');
     if (got.length) {
       setWords('');
       setUnderstood(true);
@@ -81,7 +85,7 @@ export default function Trainer() {
   const presets = [...(hasHistory ? [{ label: 'What’s due', parts: due }] : []), ...PRESETS];
   const same = (a: BodyPart[], b: BodyPart[]) => a.length === b.length && a.every((p) => b.includes(p));
 
-  const ready = !!session && (!telling || understood);
+  const ready = !!session;
 
   const summary = (
     <Card>
@@ -128,29 +132,29 @@ export default function Trainer() {
         </Row>
       }>
       <View style={{ gap: 4 }}>
-        <T v="title" header>{picking ? 'Here’s your workout' : telling ? 'What do you fancy?' : 'What are we working on?'}</T>
-        <T>{picking ? `${TRAINER_NAME} picked this from your goal${hasHistory ? ', your equipment and what you’ve trained least' : ' and your equipment'}. Start it, or save it and change anything.` : telling ? 'Tell me the muscles or your goal, how long you’ve got and how you feel.' : `Tap the muscles. ${TRAINER_NAME} fits the rest around your time, energy and equipment.`}</T>
+        <T v="title" header>{made ? 'Here’s your workout' : 'Build a workout'}</T>
+        <T>{picking ? `We picked this from your goal${hasHistory ? ', your equipment and what you’ve trained least' : ' and your equipment'}. Start it, or save it and change anything.` : understood ? 'Start it, or save it and change anything.' : 'Describe it, or tap the muscles. We fit it around your time, energy and equipment.'}</T>
       </View>
-      {(way === undefined || telling) && (
+      {!picking && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Field label="Say what you want" autoFocus={telling} placeholder={telling ? '20 minutes, legs, tired' : 'Or say it: 20 minutes, legs, tired'} value={words} onChangeText={setWords} onSubmitEditing={() => listen()} returnKeyType="go" maxLength={200} style={{ flex: 1, minWidth: 0 }} />
+          <Field label="Describe your workout" placeholder="20 minutes, legs, tired" value={words} onChangeText={setWords} onSubmitEditing={() => listen()} returnKeyType="go" maxLength={200} style={{ flex: 1, minWidth: 0 }} />
           <Button label="Go" disabled={!words.trim()} onPress={() => listen()} style={{ minHeight: 50 }} />
         </View>
       )}
       {heard && <T v="small" tone="soft">{heard}</T>}
-      {telling && !understood ? (
-        <View style={{ gap: 8 }}>
-          <T v="strong">Or try one of these</T>
-          {EXAMPLES.map((e) => <Button key={e} kind="quiet" label={e} onPress={() => listen(e)} />)}
-        </View>
-      ) : picking || telling ? (
+      {goalish && (
+        <Card style={{ paddingVertical: 6 }}>
+          <LinkRow icon="target" title="Is this a longer goal?" detail="My goal finds a routine for it, or checks the ones you have" onPress={() => router.push('/ask-ai')} />
+        </Card>
+      )}
+      {made ? (
         <Columns>
           <Card style={{ backgroundColor: '#000' }}>
             <BodyMap levels={partLevels(session?.items ?? [])} height={230} />
           </Card>
           <>
             {summary}
-            <Button kind="quiet" icon="edit" label="Change muscles, goal, time or energy" onPress={() => router.setParams({ way: 'muscles' })} />
+            <Button kind="quiet" icon="edit" label="Change muscles, goal, time or energy" onPress={() => { setUnderstood(false); router.setParams({ way: undefined }); }} />
           </>
         </Columns>
       ) : (
@@ -180,14 +184,14 @@ export default function Trainer() {
                 <T v="small" tone="muted">From Apple Health. It stays on this device.</T>
               </Card>
             )}
-            <HealthMore text={`Share sleep and resting heart rate, and ${TRAINER_NAME} can suggest an easier session when you need one.`} />
+            <HealthMore text={`Share sleep and resting heart rate, and we can suggest an easier session when you need one.`} />
             <T v="strong">Where are you?</T>
             <Segmented label="Place" options={PLACES} value={profile.place} onChange={(place) => updateProfile({ place })} />
             {summary}
             {hasHistory && <T v="small" tone="muted">Last two weeks: {BODY_PARTS.map((p) => `${BODY_PART_LABEL[p].toLowerCase()} ${plural(Math.round(recent[p]), 'set')}`).join(', ')}.</T>}
             <Card style={{ paddingVertical: 6 }}>
               <LinkRow icon="exercises" title="Change your equipment" onPress={() => router.push('/equipment')} />
-              <LinkRow icon="spark" title="Notes on your training" onPress={() => router.push('/coach')} />
+              <LinkRow icon="spark" title={`Ask ${TRAINER_NAME}`} detail="Questions about training, answered by AI" onPress={() => router.push('/coach')} />
             </Card>
           </>
         </Columns>

@@ -11,9 +11,9 @@ import { useSaveAhead } from '@/lib/offline-media';
 import { useRestAlert } from '@/lib/rest-alert';
 import { useRestSpeaker } from '@/lib/rest-speaker';
 import { useAutoSync } from '@/lib/sync';
+import { TRAINER_NAME } from '@/lib/trainer';
 import { useTheme } from '@/lib/theme';
 import { TOUR_TITLE } from '@/lib/tour';
-import { TRAINER_NAME } from '@/lib/trainer';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -53,10 +53,10 @@ export default function RootLayout() {
           <Stack.Screen name="stretch" options={{ title: 'Stretch & mobility' }} />
           <Stack.Screen name="workouts" options={{ title: 'All workouts' }} />
           <Stack.Screen name="history/[id]" options={{ title: 'Workout' }} />
-          <Stack.Screen name="coach" options={{ title: 'Training notes' }} />
-          <Stack.Screen name="ask-ai/index" options={{ title: 'Ask AI' }} />
-          <Stack.Screen name="ask-ai/[id]" options={{ title: 'Your goal' }} />
-          <Stack.Screen name="trainer" options={{ title: TRAINER_NAME }} />
+          <Stack.Screen name="coach" options={{ title: `Ask ${TRAINER_NAME}` }} />
+          <Stack.Screen name="ask-ai/index" options={{ title: 'My goal' }} />
+          <Stack.Screen name="ask-ai/[id]" options={{ title: 'My goal' }} />
+          <Stack.Screen name="trainer" options={{ title: '' }} />
           <Stack.Screen name="plan" options={{ title: 'Plan your week' }} />
           <Stack.Screen name="routine/[id]" options={{ title: 'Routine', headerShown: false }} />
           <Stack.Screen name="ready/index" options={{ title: 'Explore', headerShown: false }} />

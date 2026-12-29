@@ -102,8 +102,9 @@ export default function ProfileTab() {
                 <Opens title="Movements to leave out" now={profile.leaveOut?.length ? `${profile.leaveOut.length}` : 'None'} {...opener('Movements to leave out')}>
                   <LeaveOut />
                 </Opens>
-                <LinkRow title="Ask AI about a goal" value={aims ? `${aims}` : undefined} onPress={() => router.push('/ask-ai')} />
-                <LinkRow title={`Ask ${TRAINER_NAME}`} onPress={() => router.push('/trainer')} />
+                <LinkRow title="My goal" value={aims ? `${aims}` : undefined} onPress={() => router.push('/ask-ai')} />
+                <LinkRow title="Build a workout" onPress={() => router.push('/trainer')} />
+                <LinkRow title={`Ask ${TRAINER_NAME}`} onPress={() => router.push('/coach')} />
               </Lines>
             </Group>
             <Group title="Routines">

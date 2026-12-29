@@ -5,7 +5,6 @@ import { AccessibilityInfo, Platform, View } from 'react-native';
 import { Bar, Button, Columns, Row, Screen, T } from '@/components/ui';
 import { useLayout } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
-import { TRAINER_NAME } from '@/lib/trainer';
 
 /** `tab` pages are already open underneath, so the tour closes to show them. The rest open on top of it. */
 type Stop = { title: string; text: string; picture: number; open?: { label: string; href: Href; tab?: boolean } };
@@ -29,16 +28,22 @@ const STOPS: Stop[] = [
     open: { label: 'Open Routines', href: '/routines', tab: true },
   },
   {
+    title: 'Set your goal',
+    text: 'Pick a goal on Routines to find a routine that fits it. Come back any time to check whether your routines still suit it.',
+    picture: require('../../assets/tour/goal.webp'),
+    open: { label: 'Open My goal', href: '/ask-ai' },
+  },
+  {
     title: 'Or pick a ready-made one',
     text: 'Explore has routines for every level. Swipe through them, and tap the name at the top to change the type.',
     picture: require('../../assets/tour/explore.webp'),
     open: { label: 'Open Explore', href: '/ready' },
   },
   {
-    title: `Ask ${TRAINER_NAME}`,
-    text: `Tap the muscles you want to train, or say what you fancy. ${TRAINER_NAME} builds a workout to fit your time, energy and equipment.`,
-    picture: require('../../assets/tour/gympal.webp'),
-    open: { label: `Open ${TRAINER_NAME}`, href: '/trainer' },
+    title: 'Build a workout',
+    text: 'Describe what you fancy, or tap the muscles. You get a workout that fits your time, energy and equipment.',
+    picture: require('../../assets/tour/build.webp'),
+    open: { label: 'Build a workout', href: '/trainer' },
   },
   {
     title: 'Learn any exercise',
