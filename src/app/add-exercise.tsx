@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { ExerciseList } from '@/components/exercise-list';
 import { Icon } from '@/components/icon';
-import { Screen } from '@/components/ui';
+import { SlideBar } from '@/components/sheet';
+import { Screen, T } from '@/components/ui';
 import { AddToDaySheet } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { changeItem } from '@/lib/routine';
@@ -27,11 +28,21 @@ export default function AddExercise() {
   const added = useMemo(() => alreadyIn({ routine, day, every }, { profile, routines }, active), [routine, day, every, profile, routines, active]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const old = getExercise(swap ?? '');
+  const title = swap ? `Swap ${old?.name ?? 'exercise'}` : 'Add exercise';
   return (
     <Screen>
       <Stack.Screen
         options={{
-          ...(swap && { title: `Swap ${old?.name ?? 'exercise'}` }),
+          title,
+          // iPhones and iPads close this page when it is slid down, so it gets the same bar as the menus.
+          ...(Platform.OS === 'ios' && {
+            headerTitle: () => (
+              <View style={{ alignItems: 'center', gap: 5 }}>
+                <SlideBar />
+                <T v="strong" header numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ fontSize: 17, lineHeight: 22 }}>{title}</T>
+              </View>
+            ),
+          }),
           // A modal gets no back button of its own.
           headerLeft: () => (
             <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={back} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>

@@ -1,16 +1,49 @@
-import { useState, type PropsWithChildren } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 import { IconButton, ScrollLock, T } from './ui';
 
-/** Slides up from the bottom on phones, and sits in the middle on wide windows. `cross` adds an x that stays put while a long list scrolls, for one that can fill the screen and leave nothing beside it to tap. */
+/** How far down, or how fast (points a millisecond), the bar has to be slid for the sheet to close. */
+const FAR = 90;
+const FAST = 0.3;
+
+/** Sits at the bottom on phones, and in the middle on wide windows. Sliding the bar or the title down closes it. `cross` adds an x that stays put while a long list scrolls, for one that can fill the screen and leave nothing beside it to tap. */
 export function Sheet({ open, onClose, title, detail, cross, children }: PropsWithChildren<{ open: boolean; onClose: () => void; title: string; detail?: string; cross?: boolean }>) {
   const t = useTheme();
   const { two } = useLayout();
+  const { height, fontScale } = useWindowDimensions();
   const [locked, lock] = useState(false);
+  const [y] = useState(() => new Animated.Value(0));
+  const held = useRef({ from: 0, by: 0, at: 0, speed: 0 });
+  // The title stays above the list, unless the window is so short that it would leave the list no room.
+  const fixed = cross || height / fontScale >= 560;
+  useLayoutEffect(() => {
+    if (open) y.setValue(0);
+  }, [open, y]);
+
+  const grab = (e: GestureResponderEvent) => {
+    held.current = { from: e.nativeEvent.pageY, by: 0, at: e.nativeEvent.timestamp, speed: 0 };
+  };
+  const slide = (e: GestureResponderEvent) => {
+    const h = held.current;
+    const by = Math.max(0, e.nativeEvent.pageY - h.from);
+    const at = e.nativeEvent.timestamp;
+    held.current = { ...h, by, at, speed: at > h.at ? (h.speed + (by - h.by) / (at - h.at)) / 2 : h.speed };
+    y.setValue(by);
+  };
+  const back = () => Animated.spring(y, { toValue: 0, bounciness: 0, useNativeDriver: false }).start();
+  const letGo = (e: GestureResponderEvent) => {
+    const { by, at, speed } = held.current;
+    // A finger that stopped before letting go is no longer flicking.
+    const flicked = by >= 10 && speed >= FAST && e.nativeEvent.timestamp - at < 100;
+    if (by < FAR && !flicked) return back();
+    // It carries on down while the page fades back in.
+    Animated.timing(y, { toValue: height, duration: 220, useNativeDriver: false }).start();
+    onClose();
+  };
   const heading = (
     <View style={{ gap: 2, flexShrink: 1 }}>
       <T v="heading" header>{title}</T>
@@ -23,22 +56,38 @@ export function Sheet({ open, onClose, title, detail, cross, children }: PropsWi
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.65)' }]} />
         <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.safe}>
           {/* Scrolls when it can't fit, as on a phone held sideways or with large text. */}
-          <View style={[styles.sheet, { backgroundColor: t.card, borderColor: t.line }]}>
-            {cross && (
-              <View style={styles.top}>
-                {heading}
-                <IconButton round icon="close" label="Close" onPress={onClose} />
-              </View>
-            )}
-            <ScrollView bounces={false} scrollEnabled={!locked} style={styles.scroll} contentContainerStyle={[styles.inside, cross && { paddingTop: 0 }]}>
-              {!cross && heading}
+          <Animated.View style={[styles.sheet, { backgroundColor: t.card, borderColor: t.line, transform: [{ translateY: y }] }]}>
+            <View
+              testID="sheet-handle"
+              onStartShouldSetResponder={() => true}
+              onResponderTerminationRequest={() => false}
+              onResponderGrant={grab}
+              onResponderMove={slide}
+              onResponderRelease={letGo}
+              onResponderTerminate={back}
+              style={[styles.handle, !fixed && { paddingBottom: 7 }]}>
+              <SlideBar />
+              {fixed && (
+                <View style={[styles.top, cross && { paddingRight: 12 }]}>
+                  {heading}
+                  {cross && <IconButton round icon="close" label="Close" onPress={onClose} />}
+                </View>
+              )}
+            </View>
+            <ScrollView bounces={false} scrollEnabled={!locked} style={styles.scroll} contentContainerStyle={styles.inside}>
+              {!fixed && heading}
               <ScrollLock value={{ locked, lock }}>{children}</ScrollLock>
             </ScrollView>
-          </View>
+          </Animated.View>
         </SafeAreaView>
       </View>
     </Modal>
   );
+}
+
+/** Marks the top of something that closes when it is slid down. */
+export function SlideBar() {
+  return <View style={[styles.bar, { backgroundColor: useTheme().muted }]} />;
 }
 
 /** One choice in a sheet. `on` marks the current one with a tick. */
@@ -63,8 +112,10 @@ const styles = StyleSheet.create({
   safe: { width: '100%', maxWidth: 520, maxHeight: '100%', alignSelf: 'center', padding: 10 },
   sheet: { borderRadius: 32, borderWidth: 1, flexShrink: 1, overflow: 'hidden' },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingLeft: 18, paddingRight: 12, paddingTop: 12, paddingBottom: 8 },
-  inside: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 16, gap: 12 },
+  handle: { paddingTop: 10, gap: 7, ...(Platform.OS === 'web' && { cursor: 'grab', touchAction: 'none', userSelect: 'none' }) } as ViewStyle,
+  bar: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, opacity: 0.6 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 18, paddingBottom: 12 },
+  inside: { paddingHorizontal: 18, paddingBottom: 16, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingVertical: 10 },
   icon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
 });
