@@ -11,10 +11,10 @@ import { DEFAULT_REST } from './setup';
 import type { Shared } from './share';
 import { storage } from './storage';
 import type { ThemeName } from './theme';
-import { listed, newId, opening, type Session, startSets, startWorkout, targetReps } from './training';
+import { listed, newId, opening, type Session, startSets, startWorkout, targetReps, weekStart } from './training';
 import { copiesOf, sessionOf, turnsOf, type ReadyCopy } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
-import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, restore, setRoutineDays, settle, setWeek, thisWeek, untouched } from './week';
+import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, settle, setWeek, thisWeek, untouched, type When } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
 export type TimerStyle = 'ring' | 'digits' | 'squares';
@@ -35,7 +35,7 @@ type State = {
   timerShows: TimerShows;
   /** Shrunk to a bar at the bottom of the workout. */
   timerSmall: boolean;
-  /** Today opens on the whole week. */
+  /** Today opens on the whole week, or on all sessions. */
   weekView: boolean;
   workouts: Workout[];
   routines: Routine[];
@@ -80,13 +80,17 @@ type Actions = {
   updateProfile(p: Partial<Omit<Profile, 'updatedAt'>>): void;
   /** Turns a suggested week into routines on these weekdays, 0 for Monday. */
   planWeek(sessions: PlanSession[], weekdays: number[], from: 'setup' | 'gympal'): void;
-  /** Puts a routine, or null for rest, on a date, or on that weekday every week. */
-  changeDay(at: number, routineId: string | null, every: boolean): void;
+  /** Puts a routine, or null for rest, on a date, or on that weekday every week. The same goes for a session, this round or every round. */
+  changeDay(at: When, routineId: string | null, every: boolean): void;
   /** Does one day's workout on another day this week. */
   moveDay(from: number, to: number): void;
   /** Changes the exercises for one date only, or in that day's routine. */
-  editDay(at: number, every: boolean, edit: (items: PlanItem[]) => PlanItem[]): void;
+  editDay(at: When, every: boolean, edit: (items: PlanItem[]) => PlanItem[]): void;
   setRoutineDays(id: string, days: number[]): void;
+  /** Moves a session to another place in the order. */
+  moveSession(from: number, to: number): void;
+  /** Begins again at session 1, whether or not this round is finished. */
+  startRound(): void;
   /** Starts one of your routines now. If it is on another day this week, it is done today instead of then. */
   startRoutine(id: string): void;
   start(session: Session): void;
@@ -145,7 +149,8 @@ type Actions = {
   /** Adds a goal, or replaces the one with the same id. */
   saveAim(a: Aim): void;
   deleteAim(id: string): void;
-  setWeekView(on: boolean): void;
+  /** How Today is laid out: by weekday or by session, and one at a time or the whole list. */
+  setTodayView(bySession: boolean, all: boolean): void;
   reset(): void;
 };
 
@@ -212,7 +217,16 @@ export const useStore = create<State & Actions>()(
         ...initial,
         hydrated: false,
         setDraftTheme: (draftTheme) => set({ draftTheme }),
-        setWeekView: (weekView) => set({ weekView }),
+        setTodayView: (bySession, weekView) =>
+          set((s) => {
+            if (!s.profile || !!s.profile.bySession === bySession) return { weekView };
+            const now = Date.now();
+            // The first round takes in what was already done this week.
+            const week = s.profile.week && bySession ? { ...s.profile.week, round: s.profile.week.round ?? weekStart(now).getTime() } : s.profile.week;
+            return { weekView, profile: { ...s.profile, bySession, week, updatedAt: now } };
+          }),
+        moveSession: (from, to) => set((s) => (s.profile ? { profile: moveSession({ profile: s.profile, routines: s.routines }, from, to) } : s)),
+        startRound: () => set((s) => (s.profile ? { profile: nextRound(s.profile, roundOf({ profile: s.profile, routines: s.routines }, s.workouts).endedAt ?? Date.now()) } : s)),
         completeOnboarding: (p) => {
           const profile = { ...p, updatedAt: Date.now() };
           set((s) => settle({ profile, routines: s.routines }, null));
@@ -236,6 +250,10 @@ export const useStore = create<State & Actions>()(
           const { active, profile, routines, workouts, start, moveDay } = get();
           const routine = routines.find((r) => r.id === id);
           if (active || !profile || !routine) return;
+          if (profile.bySession) {
+            const session = roundOf({ profile, routines }, workouts).sessions.find((d) => d.routine.id === id && !d.workout);
+            return start(sessionOf(routine, session?.items));
+          }
           const week = thisWeek({ profile, routines }, workouts);
           const today = week.find((d) => d.today)!;
           const open = week.filter((d) => d.routine?.id === id && !d.workout);
@@ -279,7 +297,11 @@ export const useStore = create<State & Actions>()(
           if (!kept.length && keep !== 'time') return null;
           const exercises = kept.map((e) => ({ ...e, sets: e.sets.map(({ old: _, ...s }) => (keep === 'all' ? { ...s, done: true } : s)) }));
           const done: Workout = { ...active, exercises, finishedAt: now, updatedAt: now };
-          set((s) => ({ workouts: [done, ...s.workouts], active: null, ...IDLE }));
+          set((s) => {
+            // With every session done, this one belongs to the next round.
+            const ended = s.profile?.week?.round === undefined ? null : roundOf({ profile: s.profile, routines: s.routines }, s.workouts).endedAt;
+            return { workouts: [done, ...s.workouts], active: null, ...IDLE, ...(ended !== null && { profile: nextRound(s.profile!, ended) }) };
+          });
           return done;
         },
         discard: () => set({ active: null, ...IDLE }),

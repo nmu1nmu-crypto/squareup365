@@ -35,6 +35,8 @@ export type Profile = {
   goals?: Goals;
   restSeconds?: number;
   hideQuotes?: boolean;
+  /** Trains session by session, on any day, instead of by weekday. */
+  bySession?: boolean;
   /** Would rather not rate each set. Ratings already given are kept. */
   hideEffort?: boolean;
   /** Would rather not hear the voice that counts down the rest. */
@@ -55,6 +57,10 @@ export type Week = {
   days: (string | null)[];
   /** By local date, such as "2026-12-23". Past weeks are cleared. */
   once?: Record<string, DayChange>;
+  /** When the round of sessions began. Workouts finished after it count towards it. Missing until someone trains by session. */
+  round?: number;
+  /** Changes to a session for this round only, by its place in `days`. */
+  turn?: Record<string, DayChange>;
   /** When this week was last suggested, which tells apart weeks made on two devices. */
   madeAt: number;
 };

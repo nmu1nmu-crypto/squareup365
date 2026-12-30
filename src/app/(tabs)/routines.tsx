@@ -19,7 +19,7 @@ import { THEMES, Tint, useTheme } from '@/lib/theme';
 import { readyTint, tintOf } from '@/lib/tint';
 import { listed, nextRoutine } from '@/lib/training';
 import type { Routine } from '@/lib/types';
-import { daysOf, nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
+import { daysOf, nextPlanned, progressOf, roundOf, thisWeek, type WeekDay } from '@/lib/week';
 
 /** What's next, then every routine you have. */
 export default function Routines() {
@@ -107,7 +107,8 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
 
   const today = week.find((d) => d.today)!;
   const due = !!today.routine && !today.workout;
-  const day = due ? today : nextPlanned(now, { profile, routines });
+  const round = profile.bySession ? roundOf({ profile, routines }, workouts, now) : null;
+  const day = round ? round.next : due ? today : nextPlanned(now, { profile, routines });
   // With no days set, the routine left longest is offered instead.
   const routine = day?.routine ?? nextRoutine(routines, workouts);
   if (!active && !routine) return null;
@@ -116,7 +117,7 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
   const own = routines.find((r) => r.id === active?.routineId);
   const tint = active ? (own ? tintOf(own) : readyTint(active.routineId ?? '')) : tintOf(routine!);
   const t = tint ? THEMES[tint] : app;
-  const { done, planned } = progressOf(week);
+  const { done, planned } = round ? { done: round.done, planned: round.sessions.length } : progressOf(week);
   const items = day?.items ?? routine?.items ?? [];
   // While a workout is on, the picture is of what is being done.
   const lead = active ? leadOf({ items: itemsOf(active) }) : leadOf({ items, readyId: routine!.readyId });
@@ -129,7 +130,7 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
       <View style={[styles.next, { backgroundColor: t.accent }]}>
         <View style={{ flexDirection: 'row', gap: 14 }}>
           <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
-            <T v="strong" tone="onAccent">{active ? 'Workout in progress' : due ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</T>
+            <T v="strong" tone="onAccent">{active ? 'Workout in progress' : round?.next ? `Up next, session ${round.next.n} of ${planned}` : due && !round ? 'Up next, today' : day ? `Up next, ${WEEKDAYS[day.weekday]}` : 'Up next'}</T>
             <T v="title" header tone="onAccent" style={styles.name}>{active ? active.title.trim() || 'Workout' : nameOf(routine!)}</T>
             {!active && <T tone="onAccent">{infoOf(items, routine!.restSeconds)}</T>}
           </View>
@@ -141,7 +142,7 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
               {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? t.onAccent : `${t.onAccent}47` }]} />)}
             </View>
             <Row>
-              <T v="small" tone="onAccent">{done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</T>
+              <T v="small" tone="onAccent">{round ? (done === planned ? 'All sessions done' : `${plural(planned - done, 'session')} left`) : done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</T>
               <T v="label" tone="onAccent" style={{ fontSize: 13 }}>{done} of {planned} done</T>
             </Row>
           </View>
@@ -150,7 +151,7 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
           <Button icon="play" label="Back to workout" color={t.bg} onColor={t.text} onPress={() => router.navigate('/')} style={styles.start} />
         ) : (
           // One workout a day is enough to offer. Another can still be started from its own page.
-          !today.workout && <Button icon="play" label={due || !day ? 'Start workout' : 'Start it now'} color={t.bg} onColor={t.text} disabled={!items.length} onPress={begin} style={styles.start} />
+          !today.workout && <Button icon="play" label={due || round || !day ? 'Start workout' : 'Start it now'} color={t.bg} onColor={t.text} disabled={!items.length} onPress={begin} style={styles.start} />
         )}
       </View>
     </Tint.Provider>
@@ -160,8 +161,12 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
 function List({ routines, week, onChoose }: { routines: Routine[]; week: WeekDay[]; onChoose: (c: RoutineChoice) => void }) {
   const t = useTheme();
   const profile = useStore((s) => s.profile)!;
+  const all = useStore((s) => s.routines);
+  const { sessions } = roundOf({ profile, routines: all }, []);
   const when = (r: Routine) => {
     const days = daysOf(profile, r.id);
+    const turns = sessions.filter((d) => d.routine.id === r.id).map((d) => d.n);
+    if (profile.bySession) return turns.length ? `Session ${turns.join(' and ')}` : 'Not one of your sessions';
     if (days.length) return dayNames(days);
     const once = week.find((d) => d.routine?.id === r.id && !d.past);
     return once ? `${once.today ? 'Today' : WEEKDAYS[once.weekday]}, this week only` : 'No set day';

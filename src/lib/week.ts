@@ -1,4 +1,5 @@
 import type { BodyPart } from '@/data/exercises';
+import { splice } from './list';
 import { itemsOf } from './routine';
 import { DEFAULT_REST, SPREAD, weekdaysOf } from './setup';
 import { focusOf } from './trainer';
@@ -21,6 +22,18 @@ export const EMPTY_WEEK = (madeAt = Date.now()): Week => ({ days: Array<null>(7)
 const weekOf = (p: Profile): Week => p.week ?? EMPTY_WEEK(0);
 const live = (routines: Routine[], id: string | null) => routines.find((r) => r.id === id && listed(r)) ?? null;
 
+/** A session, by its place in the week's `days`. Used in the same spots as a date. */
+export type SessionKey = `s${number}`;
+/** What a change is about: a date, or a session with no date. */
+export type When = number | SessionKey;
+const isSession = (at: When): at is SessionKey => typeof at === 'string';
+/** Reads a `When` back from a page's address. */
+export const whenOf = (param: string): When => (param.startsWith('s') ? (param as SessionKey) : Number(param));
+/** The place in the week's `days`. */
+const slotOf = (at: When): number => (isSession(at) ? Number(at.slice(1)) : weekdayOf(at));
+/** What was changed for that date, or for that session this round. */
+const changeAt = (p: Profile, at: When): DayChange | undefined => (isSession(at) ? weekOf(p).turn?.[slotOf(at)] : weekOf(p).once?.[dateKey(at)]);
+
 export type DayPlan = {
   /** Midnight at the start of the day. */
   at: number;
@@ -33,7 +46,16 @@ export type DayPlan = {
   once: boolean;
 };
 
-export function planFor(at: number, { profile, routines }: Weekly): DayPlan {
+export function planFor(at: number, s: Weekly): DayPlan;
+export function planFor(at: When, s: Weekly): Omit<DayPlan, 'at'> & { at: When };
+export function planFor(at: When, { profile, routines }: Weekly): Omit<DayPlan, 'at'> & { at: When } {
+  if (isSession(at)) {
+    const usual = live(routines, weekOf(profile).days[slotOf(at)]);
+    const change = usual ? changeAt(profile, at) : undefined;
+    // A routine picked for this round that is gone since leaves the usual one.
+    const other = change ? live(routines, change.routineId) : null;
+    return { at, weekday: slotOf(at), routine: other ?? usual, items: other ? (change?.items ?? other.items) : (usual?.items ?? []), once: !!other };
+  }
   const start = new Date(at).setHours(0, 0, 0, 0);
   const weekday = weekdayOf(at);
   const change = weekOf(profile).once?.[dateKey(at)];
@@ -46,7 +68,7 @@ export function alreadyIn(to: { routine?: string; day?: string; every?: string }
   const ids = (items: { exerciseId: string }[]) => items.map((i) => i.exerciseId);
   if (to.routine) return ids(s.routines.find((r) => r.id === to.routine)?.items ?? []);
   if (!to.day) return ids(active?.exercises ?? []);
-  const { items, routine } = planFor(Number(to.day), s);
+  const { items, routine } = planFor(whenOf(to.day), s);
   // A change for every time lands in the routine as well as on the day.
   return ids(to.every === '1' && routine ? [...items, ...routine.items] : items);
 }
@@ -58,7 +80,7 @@ export function focusIn(to: { routine?: string; day?: string }, s: Weekly, activ
     return r ? focusOf(r.title, r.items) : [];
   }
   if (!to.day) return active ? focusOf(active.title, itemsOf(active)) : [];
-  const { items, routine } = planFor(Number(to.day), s);
+  const { items, routine } = planFor(whenOf(to.day), s);
   return focusOf(routine?.title ?? '', items);
 }
 
@@ -79,6 +101,64 @@ export function thisWeek(s: Weekly, workouts: Workout[], now = Date.now()): Week
   });
 }
 
+/** A session in the round. `weekday` is its place in the week, `n` its number, from 1. */
+export type SessionDay = Omit<WeekDay, 'at' | 'routine'> & { at: SessionKey; routine: Routine; n: number };
+export type Round = {
+  sessions: SessionDay[];
+  done: number;
+  /** The first one not done, whatever the order the others were done in. */
+  next: SessionDay | null;
+  /** Finished in this round most recently. */
+  last: SessionDay | null;
+  /** Every session is done, when the last one ended. Null while there are some left. */
+  endedAt: number | null;
+  /** All were done before today, so what is shown is already the next round. */
+  over: boolean;
+};
+
+/** The training days of the week as sessions, in order and without dates. A finished workout ticks off the first session with its routine. */
+export function roundOf(s: Weekly, workouts: Workout[], now = Date.now()): Round {
+  const since = weekOf(s.profile).round ?? weekStart(now).getTime();
+  const read = (from: Weekly, log: Workout[]) => {
+    const list = weekOf(from.profile).days.flatMap((id, i): SessionDay[] => {
+      const { routine, ...plan } = planFor(`s${i}`, from);
+      return id && routine ? [{ ...plan, at: `s${i}`, routine, n: 0, today: false, past: false, workout: null }] : [];
+    });
+    list.forEach((d, i) => (d.n = i + 1));
+    let last: SessionDay | null = null;
+    for (const w of log) {
+      const hit = list.find((d) => !d.workout && d.routine.id === w.routineId);
+      if (!hit) continue;
+      hit.workout = w;
+      last = hit;
+    }
+    return { sessions: list, last, next: list.find((d) => !d.workout) ?? null };
+  };
+  const log = finished(workouts).filter((w) => w.finishedAt! > since).sort((a, b) => a.finishedAt! - b.finishedAt!);
+  const round = read(s, log);
+  const endedAt = round.last && !round.next ? round.last.workout!.finishedAt! : null;
+  const over = endedAt !== null && dateKey(endedAt) < dateKey(now);
+  const shown = over ? read({ ...s, profile: nextRound(s.profile, endedAt, now) }, []) : round;
+  return { ...shown, done: shown.sessions.filter((d) => d.workout).length, endedAt, over };
+}
+
+/** Begins again at session 1. Workouts finished after `since` count. */
+export const nextRound = (p: Profile, since: number, now = Date.now()): Profile => withWeek(p, { round: since, turn: {} }, now);
+
+/** Moves a session to another place in the order. The training days stay the same, so it changes day too. */
+export function moveSession(s: Weekly, from: number, to: number, now = Date.now()): Profile {
+  const { days, turn = {} } = weekOf(s.profile);
+  const slots = days.flatMap((id, i) => (live(s.routines, id) ? [i] : []));
+  const order = splice(splice(slots, from, 1), to, 0, slots[from]);
+  const [nextDays, nextTurn] = [[...days], { ...turn }];
+  slots.forEach((slot, i) => {
+    nextDays[slot] = days[order[i]];
+    delete nextTurn[slot];
+    if (turn[order[i]]) nextTurn[slot] = turn[order[i]];
+  });
+  return withWeek(s.profile, { days: nextDays, turn: nextTurn }, now);
+}
+
 /** The next planned day after `at`, up to a week ahead. */
 export function nextPlanned(at: number, s: Weekly): DayPlan | null {
   const d = new Date(at);
@@ -97,7 +177,10 @@ export const weekRoutines = (profile: Profile, routines: Routine[]): Routine[] =
 
 /** Saves a week, and keeps the number of training days in step with it. */
 function withWeek(profile: Profile, change: Partial<Week>, now: number): Profile {
-  const week = { ...weekOf(profile), ...change };
+  const old = weekOf(profile);
+  const week = { ...old, ...change };
+  // A session that got another routine for good starts without this round's changes.
+  if (change.days && !change.turn && old.turn) week.turn = Object.fromEntries(Object.entries(old.turn).filter(([i]) => week.days[+i] && week.days[+i] === old.days[+i]));
   const monday = dateKey(weekStart(now).getTime());
   const once = Object.fromEntries(Object.entries(week.once ?? {}).filter(([k]) => k >= monday));
   const weekdays = week.days.flatMap((id, i) => (id ? [i] : []));
@@ -105,15 +188,19 @@ function withWeek(profile: Profile, change: Partial<Week>, now: number): Profile
   return { ...profile, week: { ...week, once }, weekdays, ...(weekdays.length && { daysPerWeek: count }), updatedAt: now };
 }
 
-const setOnce = (p: Profile, at: number, change: DayChange | null, now: number): Profile => {
+const setOnce = (p: Profile, at: When, change: DayChange | null, now: number): Profile => {
+  if (isSession(at)) {
+    const { [slotOf(at)]: _, ...others } = weekOf(p).turn ?? {};
+    return withWeek(p, { turn: change ? { ...others, [slotOf(at)]: change } : others }, now);
+  }
   const { [dateKey(at)]: _, ...rest } = weekOf(p).once ?? {};
   return withWeek(p, { once: change ? { ...rest, [dateKey(at)]: change } : rest }, now);
 };
 
-/** Puts a routine, or a rest day, on one date or on that weekday every week. */
-export function changeDay(p: Profile, at: number, routineId: string | null, every: boolean, now = Date.now()): Profile {
-  if (every) return setOnce(withWeek(p, { days: weekOf(p).days.map((id, i) => (i === weekdayOf(at) ? routineId : id)) }, now), at, null, now);
-  return setOnce(p, at, weekOf(p).days[weekdayOf(at)] === routineId ? null : { routineId }, now);
+/** Puts a routine, or a rest day, on one date or on that weekday every week. For a session it is this round or every round. */
+export function changeDay(p: Profile, at: When, routineId: string | null, every: boolean, now = Date.now()): Profile {
+  if (every) return setOnce(withWeek(p, { days: weekOf(p).days.map((id, i) => (i === slotOf(at) ? routineId : id)) }, now), at, null, now);
+  return setOnce(p, at, weekOf(p).days[slotOf(at)] === routineId ? null : { routineId }, now);
 }
 
 /**
@@ -130,17 +217,17 @@ export function moveDay(s: Weekly, from: number, to: number, now = Date.now()): 
   return setOnce(setOnce(s.profile, to, on(from, day), now), from, from > to ? on(to, planFor(to, s)) : { routineId: null }, now);
 }
 
-/** Changes the exercises for one date, or in the routine itself. */
-export function editDay(s: Weekly, at: number, every: boolean, edit: (items: PlanItem[]) => PlanItem[], now = Date.now()): Weekly {
+/** Changes the exercises for one date or session, or in the routine itself. */
+export function editDay(s: Weekly, at: When, every: boolean, edit: (items: PlanItem[]) => PlanItem[], now = Date.now()): Weekly {
   const { routine, items } = planFor(at, s);
   if (!routine) return s;
   if (!every) {
     const next = edit(items);
     // Back to the usual, as after Undo, so later changes to the routine show up on this day again.
-    const usual = weekOf(s.profile).days[weekdayOf(at)] === routine.id && JSON.stringify(next) === JSON.stringify(routine.items);
+    const usual = weekOf(s.profile).days[slotOf(at)] === routine.id && JSON.stringify(next) === JSON.stringify(routine.items);
     return { ...s, profile: setOnce(s.profile, at, usual ? null : { routineId: routine.id, items: next }, now) };
   }
-  const change = weekOf(s.profile).once?.[dateKey(at)];
+  const change = changeAt(s.profile, at);
   return {
     routines: s.routines.map((r) => (r.id === routine.id ? { ...r, items: edit(r.items), updatedAt: now } : r)),
     // A day that already has its own list keeps it, with this change made there too.
@@ -155,15 +242,17 @@ export function setRoutineDays(p: Profile, routineId: string, days: number[], no
 
 /** Makes these the whole week, one routine on each of their days. Other routines stay in the list, but without a day. */
 export function setWeek(p: Profile, days: { day: number; routineId: string }[], now = Date.now()): Profile {
-  return withWeek(p, { days: Array.from({ length: 7 }, (_, i) => days.find((d) => d.day === i)?.routineId ?? null), once: {} }, now);
+  return withWeek(p, { days: Array.from({ length: 7 }, (_, i) => days.find((d) => d.day === i)?.routineId ?? null), once: {}, turn: {} }, now);
 }
 
 /** Takes a routine out of the week, for when it is deleted or archived. */
 export function dropRoutine(p: Profile, routineId: string, now = Date.now()): Profile {
   const w = weekOf(p);
   const once = Object.entries(w.once ?? {});
-  if (!w.days.includes(routineId) && !once.some(([, c]) => c.routineId === routineId)) return p;
-  return withWeek(p, { days: w.days.map((id) => (id === routineId ? null : id)), once: Object.fromEntries(once.filter(([, c]) => c.routineId !== routineId)) }, now);
+  const turn = Object.entries(w.turn ?? {});
+  const kept = ([, c]: [string, DayChange]) => c.routineId !== routineId;
+  if (!w.days.includes(routineId) && once.every(kept) && turn.every(kept)) return p;
+  return withWeek(p, { days: w.days.map((id) => (id === routineId ? null : id)), once: Object.fromEntries(once.filter(kept)), ...(w.turn && { turn: Object.fromEntries(turn.filter(([i, c]) => kept([i, c]) && w.days[+i] !== routineId)) }) }, now);
 }
 
 /** Puts a routine away. It keeps its days in mind for when it comes back. */
@@ -195,7 +284,7 @@ export function applyPlan(s: Weekly, sessions: PlanSession[], weekdays: number[]
     return { id: newId(), title, items: x.items, restSeconds: x.restSeconds ?? s.profile.restSeconds ?? DEFAULT_REST, from, madeAt: now, updatedAt: now };
   });
   const days = Array.from({ length: 7 }, (_, i) => made[weekdays.indexOf(i)]?.id ?? null);
-  return { routines: [...made, ...kept], profile: withWeek(s.profile, { days, once: {}, madeAt: now }, now) };
+  return { routines: [...made, ...kept], profile: withWeek(s.profile, { days, once: {}, turn: {}, madeAt: now }, now) };
 }
 
 /** Before 24 December 2026 there was a "fitness" goal, with sets of 12. Endurance is the closest now. */

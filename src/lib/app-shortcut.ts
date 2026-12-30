@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { useStore } from './store';
-import { thisWeek } from './week';
+import { dateKey, roundOf, thisWeek } from './week';
 
 /** Whether Quick start is showing on Today. A shortcut on the app icon can open it too. */
 export const useQuickStart = create<{ open: boolean }>(() => ({ open: false }));
@@ -16,8 +16,13 @@ const native = requireOptionalNativeModule<InstanceType<typeof NativeModule<{ on
 export function runShortcut(shortcut: Shortcut) {
   const { active, profile, routines, workouts, startRoutine } = useStore.getState();
   if (active || !profile) return;
+  if (profile.bySession && shortcut === 'today') {
+    const { next, last } = roundOf({ profile, routines }, workouts);
+    const trained = !!last?.workout && dateKey(last.workout.finishedAt!) === dateKey(Date.now());
+    if (next?.items.length && !trained) return startRoutine(next.routine.id);
+  }
   const today = thisWeek({ profile, routines }, workouts).find((d) => d.today)!;
-  if (shortcut === 'today' && today.items.length && !today.workout) startRoutine(today.routine!.id);
+  if (shortcut === 'today' && !profile.bySession && today.items.length && !today.workout) startRoutine(today.routine!.id);
   else useQuickStart.setState({ open: true });
 }
 

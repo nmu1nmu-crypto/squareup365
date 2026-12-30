@@ -1,15 +1,16 @@
-import type { PropsWithChildren } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
-import { IconButton, T } from './ui';
+import { IconButton, ScrollLock, T } from './ui';
 
 /** Slides up from the bottom on phones, and sits in the middle on wide windows. `cross` adds an x that stays put while a long list scrolls, for one that can fill the screen and leave nothing beside it to tap. */
 export function Sheet({ open, onClose, title, detail, cross, children }: PropsWithChildren<{ open: boolean; onClose: () => void; title: string; detail?: string; cross?: boolean }>) {
   const t = useTheme();
   const { two } = useLayout();
+  const [locked, lock] = useState(false);
   const heading = (
     <View style={{ gap: 2, flexShrink: 1 }}>
       <T v="heading" header>{title}</T>
@@ -29,9 +30,9 @@ export function Sheet({ open, onClose, title, detail, cross, children }: PropsWi
                 <IconButton round icon="close" label="Close" onPress={onClose} />
               </View>
             )}
-            <ScrollView bounces={false} style={styles.scroll} contentContainerStyle={[styles.inside, cross && { paddingTop: 0 }]}>
+            <ScrollView bounces={false} scrollEnabled={!locked} style={styles.scroll} contentContainerStyle={[styles.inside, cross && { paddingTop: 0 }]}>
               {!cross && heading}
-              {children}
+              <ScrollLock value={{ locked, lock }}>{children}</ScrollLock>
             </ScrollView>
           </View>
         </SafeAreaView>

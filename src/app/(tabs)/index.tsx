@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
 import { Poster } from '@/components/demo';
@@ -8,8 +8,9 @@ import { LiveWorkout } from '@/components/live-workout';
 import { Joined } from '@/components/superset';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
-import { WeekList } from '@/components/week-list';
-import { ChangeDaySheet, DayItemSheet, QuickStartSheet } from '@/components/week-sheets';
+import { ViewMenu } from '@/components/view-menu';
+import { SessionList, WeekList } from '@/components/week-list';
+import { ChangeDaySheet, DayItemSheet, QuickStartSheet, SessionOrderSheet } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { quoteFor } from '@/data/quotes';
 import { useQuickStart } from '@/lib/app-shortcut';
@@ -26,9 +27,9 @@ import { opensRun } from '@/lib/superset';
 import { useTheme } from '@/lib/theme';
 import { partLevels } from '@/lib/trainer';
 import { nextRoutine, opening } from '@/lib/training';
-import type { PlanItem } from '@/lib/types';
+import type { PlanItem, Workout } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
-import { nextPlanned, progressOf, thisWeek, type WeekDay } from '@/lib/week';
+import { dateKey, nextPlanned, progressOf, roundOf, thisWeek, type SessionDay, type WeekDay, type When } from '@/lib/week';
 
 /** What to do today. While a workout is going, it is the workout. */
 export default function TodayTab() {
@@ -37,18 +38,18 @@ export default function TodayTab() {
 }
 
 function Today() {
-  const t = useTheme();
   const now = useNow(60_000);
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
   const weekView = useStore((s) => s.weekView);
-  const { start, startRoutine, moveDay, editDay, setWeekView } = useStore.getState();
+  const { start, startRoutine, moveDay, editDay, setTodayView, startRound } = useStore.getState();
   const recovery = useReadiness();
   const { width } = useLayout();
-  // The day being looked at. Null is the whole week if that is how Today opens, and otherwise follows today, so the page is right again after midnight.
-  const [picked, setPicked] = useState<number | null>(null);
+  // The day or session being looked at. Null is the whole list if that is how Today opens, and otherwise follows today, so the page is right again after midnight.
+  const [picked, setPicked] = useState<When | null>(null);
   const [changing, setChanging] = useState(false);
+  const [ordering, setOrdering] = useState(false);
   const quick = useQuickStart((s) => s.open);
   const setQuick = (open: boolean) => useQuickStart.setState({ open });
   const [editing, setEditing] = useState<{ item: PlanItem; copy: number } | null>(null);
@@ -57,7 +58,17 @@ function Today() {
   const today = week.find((d) => d.today)!;
   const chosen = week.find((d) => d.at === picked);
   const day = chosen ?? today;
-  const whole = weekView && !chosen;
+  const bySession = !!profile.bySession;
+  const round = roundOf({ profile, routines }, workouts, now);
+  const { sessions, over } = round;
+  // The one just done stays in view for the rest of the day, as a day does.
+  const doneToday = round.last && dateKey(round.last.workout!.finishedAt!) === dateKey(now) ? round.last : null;
+  const session = sessions.find((d) => d.at === picked) ?? doneToday ?? round.next ?? sessions[0];
+  // What is shown is already the next round, so save that it began.
+  useEffect(() => {
+    if (bySession && over) startRound();
+  }, [bySession, over, startRound]);
+  const whole = weekView && !(bySession ? sessions.some((d) => d.at === picked) : chosen);
   const { done, planned } = progressOf(week);
   const next = nextPlanned(now, { profile, routines });
   // Nobody has to plan a week: with no days set, the routine left longest is offered instead.
@@ -65,20 +76,47 @@ function Today() {
   const offer = unplanned && day.today && !day.workout ? nextRoutine(routines, workouts) : null;
   const upNext = next && `Next, ${nameOf(next.routine!)} on ${WEEKDAYS[next.weekday]}`;
 
-  // Once a workout is done, the next one gets the bold colour instead of what's behind you.
-  const leadNext = !!day.workout && !!next && next.at !== day.at;
-
   const change = <Button kind="quiet" icon="swap" label="Change routine" onPress={() => setChanging(true)} style={styles.half} />;
+  const addTo = (at: When) => router.push({ pathname: '/add-exercise', params: { day: String(at) } });
   let card: ReactNode;
   let list: PlanItem[] = [];
-  if (day.workout) {
-    const w = day.workout;
-    const sets = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+  if (bySession && !session) {
     card = (
-      <DayCard kicker={day.today ? 'Done today' : 'Done'} title={w.title.trim() || 'Workout'} detail={`${sets ? `${plural(sets, 'set')}, ` : ''}${Math.round(minutesOf(w))} min`} items={w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }))}>
-        <Button kind={leadNext ? 'quiet' : 'primary'} icon="check" label="See your workout" onPress={() => router.push({ pathname: '/history/[id]', params: { id: w.id } })} style={styles.main} />
-        {day.today && <Button kind="quiet" label="Do another workout" onPress={() => setQuick(true)} style={styles.round} />}
+      <Card style={{ backgroundColor: '#000', borderRadius: 26 }}>
+        <View style={{ gap: 4 }}>
+          <T v="title" header>No sessions yet</T>
+          <T>Each workout in your week becomes a session, to do on any day.</T>
+        </View>
+        <Button icon="today" label="Plan my workouts" onPress={() => router.push('/plan')} style={styles.round} />
+        <Button kind="quiet" icon="play" label="Start a routine" onPress={() => setQuick(true)} style={styles.round} />
+      </Card>
+    );
+  } else if (bySession && session.workout) {
+    card = (
+      <DoneCard workout={session.workout} kicker={`Session ${session.n}, done${session === doneToday || dateKey(session.workout.finishedAt!) === dateKey(now) ? ' today' : ''}`}>
+        {round.next ? (
+          <Button label={`Go to session ${round.next.n}`} onPress={() => setPicked(round.next!.at)} style={styles.round} />
+        ) : (
+          <Button label="Start again at session 1" onPress={() => { startRound(); setPicked(null); }} style={styles.round} />
+        )}
+      </DoneCard>
+    );
+  } else if (bySession) {
+    list = session.items;
+    card = (
+      <DayCard kicker={`${session === round.next ? 'Up next, session' : 'Session'} ${session.n} of ${sessions.length}`} title={nameOf(session.routine)} detail={infoOf(session.items, session.routine.restSeconds)} items={session.items}>
+        <Button icon="play" label="Start workout" disabled={!session.items.length} onPress={() => start(sessionOf(session.routine, session.items))} style={styles.main} />
+        <View style={styles.pair}>
+          {change}
+          <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => addTo(session.at)} style={styles.half} />
+        </View>
       </DayCard>
+    );
+  } else if (day.workout) {
+    card = (
+      <DoneCard workout={day.workout} kicker={day.today ? 'Done today' : 'Done'}>
+        {day.today && <Button kind="quiet" label="Do another workout" onPress={() => setQuick(true)} style={styles.round} />}
+      </DoneCard>
     );
   } else if (day.routine) {
     const r = day.routine;
@@ -94,7 +132,7 @@ function Today() {
         {!day.past && (
           <View style={styles.pair}>
             {change}
-            <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => router.push({ pathname: '/add-exercise', params: { day: String(day.at) } })} style={styles.half} />
+            <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => addTo(day.at)} style={styles.half} />
           </View>
         )}
       </DayCard>
@@ -122,32 +160,49 @@ function Today() {
     );
   }
 
-  const editable = !!day.routine && !day.past;
-  // Only for this day. Its … menu can change the routine itself.
+  const spot: WeekDay | SessionDay = bySession && session ? session : day;
+  const editable = !!spot.routine && !spot.past;
+  // Only for this day or session. Its … menu can change the routine itself.
   const removeOnce = (item: PlanItem, i: number) => {
-    editDay(day.at, false, (items) => splice(items, i, 1));
-    offerUndo(`${getExercise(item.exerciseId)?.name ?? 'Exercise'} removed ${day.today ? 'for today' : `this ${WEEKDAYS[day.weekday]}`}`, () => editDay(day.at, false, (items) => splice(items, i, 0, item)));
+    const { at } = spot;
+    editDay(at, false, (items) => splice(items, i, 1));
+    offerUndo(`${getExercise(item.exerciseId)?.name ?? 'Exercise'} removed ${bySession ? 'this time' : day.today ? 'for today' : `this ${WEEKDAYS[day.weekday]}`}`, () => editDay(at, false, (items) => splice(items, i, 0, item)));
   };
-  // A rest day's own card already says what is next.
-  const soon = next && next.at !== day.at && !(day.today && !day.routine && !day.workout) && (
-    <Card style={[{ paddingVertical: 6 }, leadNext && { backgroundColor: t.accent, borderColor: t.accent }]}>
-      <LinkRow
-        onAccent={leadNext}
-        icon="today"
-        title={`Next: ${nameOf(next.routine!)}`}
-        detail={`${WEEKDAYS[next.weekday]}. ${done} of ${planned} done this week`}
-        onPress={() => (week.some((d) => d.at === next.at) ? setPicked(next.at) : router.push({ pathname: '/routine/[id]', params: { id: next.routine!.id } }))}
-      />
-    </Card>
-  );
 
   // Small enough for "Workout schedule" to stay on one line beside two buttons.
   const titleSize = width < 480 && { fontSize: width < 390 ? 22 : width < 430 ? 24 : 27, lineHeight: 33 };
-  const showWeek = (on: boolean) => {
-    setWeekView(on);
-    setPicked(null);
+  // Asking for the next session means that one, even on a day one was done.
+  const show = (sessionsNow: boolean, all: boolean) => {
+    setTodayView(sessionsNow, all);
+    const s = useStore.getState();
+    setPicked(!all && sessionsNow ? (roundOf({ profile: s.profile!, routines }, workouts).next?.at ?? null) : null);
   };
-  if (whole) {
+  const buttons = (
+    <>
+      <ViewMenu bySession={bySession} all={whole} onPick={show} />
+      <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />
+    </>
+  );
+  const quickStart = <QuickStartSheet open={quick} week={bySession ? sessions : week} onClose={() => setQuick(false)} />;
+  if (whole && bySession && sessions.length) {
+    return (
+      <Screen tab fill>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <T v="small" tone="muted">{longDate(now)}</T>
+            <T v="title" header style={titleSize}>All sessions</T>
+            <T v="small">{round.done} of {sessions.length} done, in order on any day</T>
+          </View>
+          {buttons}
+        </Row>
+        <SessionList sessions={sessions} next={round.next} below={ORDER_BUTTON} onOpen={(d) => setPicked(d.at)} onStart={(d) => start(sessionOf(d.routine, d.items))} />
+        <Button kind="quiet" icon="swap" label="Change the order" onPress={() => setOrdering(true)} style={styles.round} />
+        <SessionOrderSheet open={ordering} sessions={sessions} started={round.done > 0} onClose={() => setOrdering(false)} />
+        {quickStart}
+      </Screen>
+    );
+  }
+  if (whole && !bySession) {
     return (
       <Screen tab fill>
         <Row>
@@ -155,12 +210,11 @@ function Today() {
             <T v="small" tone="muted">{dayRange(week[0].at, week[6].at)}{planned > 0 && `, ${done} of ${planned} done`}</T>
             <T v="title" header style={titleSize}>This week</T>
           </View>
-          <RoundButton icon="today" label="Show one day" onPress={() => showWeek(false)} />
-          <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />
+          {buttons}
         </Row>
         <WeekList week={week} onOpen={(d) => setPicked(d.at)} onStart={(d) => start(sessionOf(d.routine!, d.items))} />
         {!planned && <Button icon="today" label="Plan my week" onPress={() => router.push('/plan')} style={styles.round} />}
-        <QuickStartSheet open={quick} week={week} onClose={() => setQuick(false)} />
+        {quickStart}
       </Screen>
     );
   }
@@ -170,43 +224,50 @@ function Today() {
       <View>
         <Row>
           <View style={{ flex: 1 }}>
-            <T v="small" tone="muted">{longDate(day.at)}</T>
-            <T v="title" header style={titleSize}>{day.today ? 'Workout schedule' : WEEKDAYS[day.weekday]}</T>
+            <T v="small" tone="muted">{longDate(bySession ? now : day.at)}</T>
+            <T v="title" header style={titleSize}>{bySession ? 'Workout sessions' : day.today ? 'Workout schedule' : WEEKDAYS[day.weekday]}</T>
           </View>
-          <RoundButton icon="list" label="Show the whole week" onPress={() => showWeek(true)} />
-          <RoundButton icon="more" label="Quick start" onPress={() => setQuick(true)} />
+          {buttons}
         </Row>
-        {!profile.hideQuotes && day.today && <T v="small">{quoteFor(now)}</T>}
+        {bySession ? <T v="small">Do the next one whenever it suits you.</T> : !profile.hideQuotes && day.today && <T v="small">{quoteFor(now)}</T>}
       </View>
-      <WeekStrip week={week} open={day.at} onPick={(d) => setPicked(d.today && !weekView ? null : d.at)} />
+      {bySession ? <SessionStrip sessions={sessions} next={round.next} done={round.done} open={session?.at} onPick={(d) => setPicked(d.at)} /> : <WeekStrip week={week} open={day.at} onPick={(d) => setPicked(d.today && !weekView ? null : d.at)} />}
       <Columns>
-        <>
-          {card}
-          {soon}
-        </>
+        {card}
         <>
           {list.length > 0 && (
             <Card style={{ paddingVertical: 4, gap: 0 }}>
               <SwipeList>
                 {list.map((item, i) => (
                   <SwipeRow key={`${item.exerciseId}-${i}`} actions={editable ? [{ icon: 'trash', label: 'Remove', danger: true, onPress: () => removeOnce(item, i) }] : []}>
-                    <Joined list={list} index={i}><ItemRow item={item} routineId={day.routine?.id} first={i === 0 || opensRun(list, i)} onMore={editable ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} /></Joined>
+                    <Joined list={list} index={i}><ItemRow item={item} routineId={spot.routine?.id} first={i === 0 || opensRun(list, i)} onMore={editable ? () => setEditing({ item, copy: copyAt(list, i) }) : undefined} /></Joined>
                   </SwipeRow>
                 ))}
               </SwipeList>
             </Card>
           )}
-          {day.today && !day.workout && (
+          {(bySession ? !!session && session === round.next && !doneToday : day.today && !day.workout) && (
             <Card style={{ paddingVertical: 6 }}>
               <LinkRow icon="spark" title={recovery?.easy ? 'An easier session might suit you' : 'Not feeling it today?'} detail={recovery?.easy ? recovery.facts.join(' ') : 'Build an easier workout'} onPress={() => router.push('/trainer')} />
             </Card>
           )}
         </>
       </Columns>
-      <QuickStartSheet open={quick} week={week} onClose={() => setQuick(false)} />
-      <ChangeDaySheet day={changing ? day : null} onClose={() => setChanging(false)} />
-      <DayItemSheet key={day.at} day={day} item={editing?.item ?? null} copy={editing?.copy ?? 0} onClose={() => setEditing(null)} />
+      {quickStart}
+      <ChangeDaySheet day={changing ? spot : null} onClose={() => setChanging(false)} />
+      <DayItemSheet key={spot.at} day={spot} item={editing?.item ?? null} copy={editing?.copy ?? 0} onClose={() => setEditing(null)} />
     </Screen>
+  );
+}
+
+/** A finished workout, with what to do after it below. */
+function DoneCard({ workout: w, kicker, children }: { workout: Workout; kicker: string; children: ReactNode }) {
+  const sets = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+  return (
+    <DayCard kicker={kicker} title={w.title.trim() || 'Workout'} detail={`${sets ? `${plural(sets, 'set')}, ` : ''}${Math.round(minutesOf(w))} min`} items={w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }))}>
+      <Button kind="quiet" icon="check" label="See your workout" onPress={() => router.push({ pathname: '/history/[id]', params: { id: w.id } })} style={styles.main} />
+      {children}
+    </DayCard>
   );
 }
 
@@ -255,26 +316,47 @@ function ItemRow({ item, first, routineId, onMore }: { item: PlanItem; routineId
 
 /** Monday to Sunday. Tap a day to see it. */
 function WeekStrip({ week, open, onPick }: { week: WeekDay[]; open: number; onPick: (d: WeekDay) => void }) {
-  const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 6 }}>
       {week.map((d) => {
-        const done = d.workout !== null;
-        const on = d.at === open;
-        const state = done ? `trained, ${d.workout!.title}` : d.routine ? nameOf(d.routine) : 'rest';
-        return (
-          <Pressable key={d.at} accessibilityRole="button" accessibilityLabel={`${shortDate(d.at)}${d.today ? ', today' : ''}, ${state}`} accessibilityState={{ selected: on }} aria-selected={on} onPress={() => onPick(d)} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
-            <T v="label" tone={d.today ? 'text' : 'muted'}>{shortDate(d.at)[0]}</T>
-            <View style={[styles.day, { backgroundColor: done ? t.accent : 'rgba(255,255,255,0.05)', borderColor: on ? (done ? t.text : t.ink) : 'transparent' }]}>
-              <T v="number" tone={done ? 'onAccent' : on || d.today ? 'text' : 'muted'} style={{ fontSize: 17, lineHeight: 20 }}>{new Date(d.at).getDate()}</T>
-              {done ? <Icon name="check" size={14} color={t.onAccent} /> : d.routine && <View style={{ width: 6, height: 6, borderRadius: 2, marginVertical: 4, backgroundColor: d.past ? t.muted : t.ink }} />}
-            </View>
-          </Pressable>
-        );
+        const state = d.workout ? `trained, ${d.workout.title}` : d.routine ? nameOf(d.routine) : 'rest';
+        return <Tile key={d.at} letter={shortDate(d.at)[0]} number={new Date(d.at).getDate()} label={`${shortDate(d.at)}${d.today ? ', today' : ''}, ${state}`} done={!!d.workout} on={d.at === open} bright={d.today} dot={d.routine ? (d.past ? 'muted' : 'ink') : undefined} onPress={() => onPick(d)} />;
       })}
     </View>
   );
 }
+
+/** The sessions of this round, in order. Tap one to see it. */
+function SessionStrip({ sessions, next, done, open, onPick }: { sessions: SessionDay[]; next: SessionDay | null; done: number; open?: When; onPick: (d: SessionDay) => void }) {
+  if (!sessions.length) return null;
+  return (
+    <View style={{ gap: 6 }}>
+      <Row>
+        <T v="label" tone="muted">Sessions in order</T>
+        <T v="label" tone="muted">{done} of {sessions.length} done</T>
+      </Row>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {sessions.map((d) => <Tile key={d.at} wide number={d.n} label={`Session ${d.n}, ${nameOf(d.routine)}${d.workout ? ', done' : d === next ? ', next' : ''}`} done={!!d.workout} on={d.at === open} bright={d === next} dot={d === next ? 'ink' : 'muted'} onPress={() => onPick(d)} />)}
+      </View>
+    </View>
+  );
+}
+
+function Tile({ letter, number, label, done, on, bright, dot, wide, onPress }: { letter?: string; number: number; label: string; done: boolean; on: boolean; bright: boolean; dot?: 'ink' | 'muted'; wide?: boolean; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} aria-selected={on} onPress={onPress} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+      {letter && <T v="label" tone={bright ? 'text' : 'muted'}>{letter}</T>}
+      <View style={[styles.day, wide && { maxWidth: 'auto' }, { backgroundColor: done ? t.accent : 'rgba(255,255,255,0.05)', borderColor: on ? (done ? t.text : t.ink) : 'transparent' }]}>
+        <T v="number" tone={done ? 'onAccent' : on || bright ? 'text' : 'muted'} style={{ fontSize: 17, lineHeight: 20 }}>{number}</T>
+        {done ? <Icon name="check" size={14} color={t.onAccent} /> : dot && <View style={{ width: 6, height: 6, borderRadius: 2, marginVertical: 4, backgroundColor: t[dot] }} />}
+      </View>
+    </Pressable>
+  );
+}
+
+/** The height of "Change the order" and the gap above it. */
+const ORDER_BUTTON = 64;
 
 const styles = StyleSheet.create({
   day: { width: '100%', maxWidth: 52, height: 52, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 2 },

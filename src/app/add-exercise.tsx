@@ -11,10 +11,10 @@ import { useStore } from '@/lib/store';
 import { startSets, targetReps } from '@/lib/training';
 import { useTheme } from '@/lib/theme';
 import type { PlanItem } from '@/lib/types';
-import { alreadyIn, focusIn } from '@/lib/week';
+import { alreadyIn, focusIn, whenOf } from '@/lib/week';
 
 /**
- * Picks an exercise for the current workout, a routine, or a day in the week. With `swap` it takes the place of that
+ * Picks an exercise for the current workout, a routine, or a day or session in the week. With `swap` it takes the place of that
  * exercise, on that day only unless `every` is set. `live` is its place in the current workout.
  */
 export default function AddExercise() {
@@ -51,14 +51,14 @@ export default function AddExercise() {
           if (day && !swap) return setPicked(e.id);
           const swapped = (items: PlanItem[]) => changeItem(items, swap!, Number(copy ?? 0), { exerciseId: e.id, sets: startSets(e), reps: targetReps(e, profile) });
           if (live) swapExercise(Number(live), e.id);
-          else if (day && swap) editDay(Number(day), every === '1', swapped);
+          else if (day && swap) editDay(whenOf(day), every === '1', swapped);
           else if (routine && swap) updateRoutine(routine, { items: swapped(routines.find((r) => r.id === routine)!.items) });
           else if (routine) addToRoutine(routine, e.id);
           else addExercise(e.id);
           back();
         }}
       />
-      {day && <AddToDaySheet at={Number(day)} exerciseId={picked} onClose={() => setPicked(null)} onAdded={() => { setPicked(null); back(); }} />}
+      {day && <AddToDaySheet at={whenOf(day)} exerciseId={picked} onClose={() => setPicked(null)} onAdded={() => { setPicked(null); back(); }} />}
     </Screen>
   );
 }
