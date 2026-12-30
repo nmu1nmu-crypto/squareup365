@@ -98,7 +98,10 @@ type Actions = {
   postponeExercise(index: number): void;
   /** Does another exercise in its place in the live workout. */
   swapExercise(index: number, exerciseId: string): void;
-  finish(): Workout | null;
+  /** Marks every set of an exercise in the live workout done, or not done. */
+  tickExercise(index: number, done: boolean): void;
+  /** Saves the exercises you did sets of. `all` counts every set as done, and `time` saves how long it took and no exercises. */
+  finish(keep?: 'done' | 'all' | 'time'): Workout | null;
   discard(): void;
   /** Starts timing a set, which ends any rest. */
   /** `at` is when it started, if that wasn't just now. */
@@ -156,7 +159,7 @@ const initial: Omit<State, 'hydrated'> = {
   lastSetMs: null,
   timerStyle: 'ring',
   timerShows: 'auto',
-  timerSmall: false,
+  timerSmall: true,
   weekView: false,
   workouts: [],
   routines: [],
@@ -266,13 +269,15 @@ export const useStore = create<State & Actions>()(
           const left = old.sets.length - done.length || startSets(ex);
           edit(null, (w) => ({ ...w, exercises: splice(w.exercises, index, 1, ...(done.length ? [{ ...old, sets: done }] : []), { ...opening(ex, { sets: left, reps: targetReps(ex, profile) }, workouts, { ...profile, place: active.place }), ...(old.group && { group: old.group }) }) }));
         },
-        finish: () => {
+        tickExercise: (index, done) => editSets(null, index, (sets) => sets.map((s) => ({ ...s, done }))),
+        finish: (keep = 'done') => {
           const { active } = get();
           if (!active) return null;
           const now = Date.now();
           // Keep unticked sets inside exercises you started: a missed set is how progression knows to hold.
-          const exercises = active.exercises.filter((e) => e.sets.some((s) => s.done)).map((e) => ({ ...e, sets: e.sets.map(({ old: _, ...s }) => s) }));
-          if (!exercises.length) return null;
+          const kept = keep === 'time' ? [] : active.exercises.filter((e) => keep === 'all' || e.sets.some((s) => s.done));
+          if (!kept.length && keep !== 'time') return null;
+          const exercises = kept.map((e) => ({ ...e, sets: e.sets.map(({ old: _, ...s }) => (keep === 'all' ? { ...s, done: true } : s)) }));
           const done: Workout = { ...active, exercises, finishedAt: now, updatedAt: now };
           set((s) => ({ workouts: [done, ...s.workouts], active: null, ...IDLE }));
           return done;
@@ -394,11 +399,12 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: 'squareup365',
-      version: 2,
-      // Version 1 started everyone on Ember, so move them to the new default. Ice was always a deliberate choice.
+      version: 3,
       migrate: (saved, version) => {
-        const s = saved as State;
+        // Up to version 2 the big timer took over when a set started. Now the list stays, and the big timer is a tap away.
+        const s = version < 3 ? { ...(saved as State), timerSmall: true } : (saved as State);
         if (version >= 2) return s;
+        // Version 1 started everyone on Ember, so move them to the new default. Ice was always a deliberate choice.
         const move = (t: ThemeName): ThemeName => (t === 'ember' ? 'green' : t);
         return { ...s, draftTheme: move(s.draftTheme), profile: s.profile && { ...s.profile, theme: move(s.profile.theme) } };
       },

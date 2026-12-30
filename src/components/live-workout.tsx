@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { getExercise, type Exercise } from '@/data/exercises';
-import { amount, plural, setsLabel, weightNumber } from '@/lib/format';
+import { amount, plural, setsLabel, weight, weightNumber } from '@/lib/format';
 import { logWorkout } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
 import { DEFAULT_REST } from '@/lib/setup';
@@ -16,6 +16,7 @@ import { minutesLeft, timedReps } from '@/lib/training';
 import type { SetEntry, Workout, WorkoutExercise } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
 import { MovingPoster, Poster } from './demo';
+import { FormGuide } from './form-guide';
 import { removeWithUndo, SetRows } from './set-table';
 import { Sheet, SheetRow } from './sheet';
 import { Joined } from './superset';
@@ -35,20 +36,24 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const restEndsAt = useStore((s) => s.restEndsAt);
   const profile = useStore((s) => s.profile)!;
   const running = useStore((s) => s.running);
-  const { width, two, wide } = useLayout();
+  const { width, height, two, wide } = useLayout();
+  const just = !!profile.justTrain;
   const focus = useBigTimer() && !two;
   // Side by side on an open foldable, the list has little room.
   const narrow = two && !wide;
-  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer, updateProfile } = useStore.getState();
+  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer, updateProfile, tickExercise } = useStore.getState();
   const [chosen, setChosen] = useState<number | null>(null);
   // After a set the workout leads the way through a superset, until you pick an exercise yourself.
   const [leading, setLeading] = useState(true);
   const [asking, setAsking] = useState(false);
-  const [menu, setMenu] = useState<'workout' | 'exercise' | 'discard' | null>(null);
+  const [menu, setMenu] = useState<'workout' | 'exercise' | 'discard' | 'end' | null>(null);
+  // The exercise whose video is enlarged, with its form guide.
+  const [guided, setGuided] = useState<string | null>(null);
 
   const count = workout.exercises.length;
   const doneSets = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   const allSets = workout.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const started = workout.exercises.filter((e) => e.sets.some((s) => s.done)).length;
   const firstOpen = workout.exercises.findIndex((e) => e.sets.some((s) => !s.done));
   const index = Math.min(chosen ?? nextInRun(workout.exercises, firstOpen) ?? 0, count - 1);
   const entry = workout.exercises[index];
@@ -66,7 +71,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const then = run.length > 1 ? nextInRun(withOneMore(workout.exercises, index), index) : null;
   const nextIn = upIn !== index ? upIn : then !== null && then !== index ? then : workout.exercises.findIndex((e, i) => i !== index && !run.includes(i) && e.sets.some((s) => !s.done));
   const rest = workout.restSeconds ?? profile.restSeconds ?? DEFAULT_REST;
-  const stale = (running !== null && !timed) || (restEndsAt !== null && now - restEndsAt > REST_LAPSES);
+  // With one clock there are no sets or rests to time, so switching to it ends them.
+  const stale = (just && (running !== null || restEndsAt !== null)) || (running !== null && !timed) || (restEndsAt !== null && now - restEndsAt > REST_LAPSES);
   useEffect(() => {
     if (stale) useStore.setState({ running: null, restEndsAt: null, restStartedAt: null });
   }, [stale]);
@@ -80,6 +86,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     if (passed > 0 && passed <= (timing?.perSide ? 2 : 1) && Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [passed, timing?.perSide]);
   const goal = !target ? '' : target && passed >= (timing!.perSide ? 2 : 1) ? ', time reached' : timing!.perSide ? (passed ? ', other side' : `, ${amount(timing!, timed!.s.reps)} a side`) : `, aim for ${amount(timing!, timed!.s.reps)}`;
+
+  const load = timed && timing && !timing.timed ? (timing.load === 'bodyweight' || !timed.s.kg ? amount(timing, timed.s.reps) : `${weight(timed.s.kg, profile.unit)} × ${timed.s.reps}`) : undefined;
 
   /** In the middle of a superset's round the next exercise comes straight away. Otherwise it's time to rest. */
   const afterSet = (x: number) => {
@@ -143,8 +151,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     previousNewest.current = newest;
   }, [count, newest]);
 
-  const end = () => {
-    const saved = finish();
+  const end = (keep?: 'all' | 'time') => {
+    const saved = finish(keep);
     if (!saved) return;
     logWorkout(saved);
     router.push({ pathname: '/history/[id]', params: { id: saved.id, done: '1' } });
@@ -156,7 +164,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     setChosen(null);
     offerUndo(`${getExercise(gone.exerciseId)!.name} removed`, () => insertExercise(i, gone));
   };
-  const openDemo = () => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } });
+  const guide = (id: string) => setGuided(guided === id ? null : id);
+  const big = !!exercise && guided === exercise.id;
   const pick = (act: () => void) => () => {
     setMenu(null);
     act();
@@ -170,28 +179,30 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     <Screen
       tab
       tight={!focus}
-      panel={count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} target={target} startedAt={workout.startedAt} restSeconds={rest} action={action} onAction={advance} />}>
+      panel={just ? <SetTimer setLabel="" startedAt={workout.startedAt} restSeconds={rest} action="End workout" onAction={() => setMenu('end')} /> : count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} load={load} target={target} startedAt={workout.startedAt} restSeconds={rest} action={action} onAction={advance} />}>
       <Row>
         <View style={{ flex: 1 }}>
           <T v="strong" tone="text" header={!focus} numberOfLines={focus ? undefined : 1} style={!focus && { fontSize: 17, lineHeight: 22 }}>{workout.title}</T>
-          {focus ? <T v="small">Exercise {index + 1} of {count}{run.length > 1 && (upIn !== index && restEndsAt !== null ? `, next ${getExercise(workout.exercises[upIn].exerciseId)!.name}` : `, superset ${run.indexOf(index) + 1} of ${run.length}`)}</T> : count > 0 && <T v="small" numberOfLines={1}>{doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
+          {focus ? <T v="small">Exercise {index + 1} of {count}{run.length > 1 && (upIn !== index && restEndsAt !== null ? `, next ${getExercise(workout.exercises[upIn].exerciseId)!.name}` : `, superset ${run.indexOf(index) + 1} of ${run.length}`)}</T> : count > 0 && <T v="small" numberOfLines={1}>{just ? (doneSets ? `${started} of ${plural(count, 'exercise')} done` : 'Train at your own pace') : doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
         </View>
         <IconButton icon="more" label="Workout options" onPress={() => setMenu('workout')} />
-        <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />
+        {!just && <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />}
       </Row>
-      {!focus && count > 0 && <Bar fraction={doneSets / allSets} height={4} />}
+      {!focus && !just && count > 0 && <Bar fraction={doneSets / allSets} height={4} />}
       {focus && exercise ? (
-        <Focus exercise={exercise} sets={entry.sets} timedId={timed?.s.id} onEdit={() => setTimer({ timerSmall: true })} />
+        <Focus exercise={exercise} sets={entry.sets} timedId={timed?.s.id} onEdit={() => setTimer({ timerSmall: true })} guided={big} onGuide={() => guide(exercise.id)} />
       ) : (
-      <Columns lead tight>
-        <>
+      <Columns lead={!just} tight>
+        {!just && <>
           {exercise && (
             <Card style={styles.current}>
-              <View style={styles.top}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={openDemo} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }]}>
-                  <MovingPoster exercise={exercise} compact whole paused={restEndsAt !== null} />
+              {/* The same picture grows in place, so the clip plays on without starting again. */}
+              <View style={big ? styles.topBig : styles.top}>
+                <Pressable accessibilityRole="button" accessibilityLabel={guideLabel(exercise, big)} accessibilityState={{ expanded: big }} onPress={() => guide(exercise.id)} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }, big && { width: '100%', maxWidth: height * 0.5 * CLIP, alignSelf: 'center' }]}>
+                  <MovingPoster exercise={exercise} compact whole paused={restEndsAt !== null} asked={big} />
+                  <GrowMark big={big} />
                 </Pressable>
-                <View style={{ flex: 1, gap: 6, justifyContent: 'space-between' }}>
+                <View style={[{ gap: 6, justifyContent: 'space-between' }, !big && { flex: 1 }]}>
                   <View>
                     <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                       <T v="heading" header style={{ flex: 1, fontSize: 18, lineHeight: 22 }}>{exercise.name}</T>
@@ -201,14 +212,15 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
                     </View>
                     <T v="small" tone="soft" style={{ fontSize: 12.5, lineHeight: 17 }}>{exercise.muscles.map((m) => m.name).join(' · ')}{exercise.perSide && exercise.load !== 'bodyweight' ? ' · Each side' : ''}</T>
                   </View>
-                  <Stepper label="sets" value={entry.sets.length} suffix={entry.sets.length === 1 ? ' set' : ' sets'} min={1} max={20} onChange={(n) => (n > entry.sets.length ? addSet(null, index) : removeWithUndo(null, index, entry.sets, entry.sets.length - 1))} style={styles.sets} />
+                  {!big && <Stepper label="sets" value={entry.sets.length} suffix={entry.sets.length === 1 ? ' set' : ' sets'} min={1} max={20} onChange={(n) => (n > entry.sets.length ? addSet(null, index) : removeWithUndo(null, index, entry.sets, entry.sets.length - 1))} style={styles.sets} />}
                 </View>
               </View>
-              <SetRows workoutId={null} index={index} exercise={exercise} sets={entry.sets} onDone={() => afterSet(index)} />
+              {big && <FormGuide exercise={exercise} />}
+              <SetRows timedId={timed?.s.id} workoutId={null} index={index} exercise={exercise} sets={entry.sets} onDone={() => afterSet(index)} />
               {run.length > 1 && <T v="small" tone="soft" style={{ paddingHorizontal: 4 }}>{`Superset with ${run.filter((i) => i !== index).map((i) => getExercise(workout.exercises[i].exerciseId)!.name).join(' and ')}. Rest after each round.`}</T>}
             </Card>
           )}
-        </>
+        </>}
         <Card style={styles.list}>
           <Row style={{ paddingLeft: 8, minHeight: 28 }}>
             <T v="strong" numberOfLines={1} style={{ flex: 1 }}>{plural(count, 'exercise')}</T>
@@ -222,7 +234,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           <SwipeList>
             {workout.exercises.map((e, i) => (
               <SwipeRow compact key={`${e.exerciseId}-${i}`} actions={[{ icon: 'trash', label: 'Remove', danger: true, onPress: () => remove(i) }]}>
-                <Joined list={workout.exercises} index={i}><Pick entry={e} chosen={i === index} next={i === nextIn} narrow={narrow} onPress={() => choose(i)} /></Joined>
+                <Joined list={workout.exercises} index={i}>{just ? <JustPick entry={e} guided={guided === e.exerciseId} onGuide={() => guide(e.exerciseId)} onTick={(done) => tickExercise(i, done)} /> : <Pick entry={e} chosen={i === index} next={i === nextIn} narrow={narrow} onPress={() => choose(i)} />}</Joined>
               </SwipeRow>
             ))}
           </SwipeList>
@@ -230,11 +242,19 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
         </Card>
       </Columns>
       )}
-      <Sheet open={menu !== null} onClose={() => setMenu(null)} title={menu === 'exercise' && exercise ? exercise.name : menu === 'discard' ? 'Discard this workout?' : workout.title} detail={menu === 'discard' ? 'The sets you logged will be deleted.' : undefined}>
+      <Sheet open={menu !== null} onClose={() => setMenu(null)} title={menu === 'exercise' && exercise ? exercise.name : menu === 'discard' ? 'Discard this workout?' : menu === 'end' ? `You trained for ${plural(Math.max(1, Math.round((now - workout.startedAt) / 60_000)), 'minute')}` : workout.title} detail={menu === 'discard' ? 'The sets you logged will be deleted.' : menu === 'end' ? 'What should go in your history?' : undefined}>
         {menu === 'discard' ? (
           <>
             <Button kind="danger" icon="trash" label="Discard" onPress={pick(discard)} />
             <Button kind="quiet" label="Keep going" onPress={() => setMenu(null)} />
+          </>
+        ) : menu === 'end' ? (
+          <>
+            {count > 0 && (doneSets
+              ? <Choice main title={started === count ? `All ${plural(count, 'exercise')}` : `The ${started === 1 ? 'exercise' : `${started} exercises`} you did`} detail={`${plural(doneSets, 'set')} at the weights in your list`} onPress={pick(() => end())} />
+              : <Choice main title={`All ${plural(count, 'exercise')}, as planned`} detail={`${plural(allSets, 'set')} at the weights in your list`} onPress={pick(() => end('all'))} />)}
+            <Choice main={!count} title="Only the time" detail="Your weights stay as they were last time" onPress={pick(() => end('time'))} />
+            <Button kind="quiet" label="Keep training" onPress={() => setMenu(null)} />
           </>
         ) : menu === 'exercise' && exercise ? (
           <View>
@@ -245,15 +265,18 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           </View>
         ) : (
           <View>
-            <SheetRow first icon="plus" title="Add exercise" onPress={pick(() => router.push('/add-exercise'))} />
+            {just
+              ? <SheetRow first icon="list" title="Track my sets" detail="Bring back weights, reps and rest" onPress={pick(() => updateProfile({ justTrain: false }))} />
+              : <SheetRow first icon="workout" title="Just train" detail="One clock, no sets to tick" onPress={pick(() => updateProfile({ justTrain: true }))} />}
+            <SheetRow icon="plus" title="Add exercise" onPress={pick(() => router.push('/add-exercise'))} />
             {count > 0 && <SheetRow icon="list" title="Save as a new routine" detail="With the exercises you have now" onPress={pick(saveRoutine)} />}
-            <SheetRow icon={profile.hideEffort ? 'eye' : 'hide'} title={profile.hideEffort ? 'Show effort' : 'Hide effort'} detail={profile.hideEffort ? 'Rate how hard each set was' : 'If you’d rather not rate your sets'} onPress={pick(() => updateProfile({ hideEffort: !profile.hideEffort }))} />
-            <SheetRow icon={profile.muteRest ? 'sound' : 'mute'} title={profile.muteRest ? 'Turn on rest voice' : 'Turn off rest voice'} detail="Speaks at 10 seconds and at 1 second" onPress={pick(() => updateProfile({ muteRest: !profile.muteRest }))} />
+            {!just && <SheetRow icon={profile.hideEffort ? 'eye' : 'hide'} title={profile.hideEffort ? 'Show effort' : 'Hide effort'} detail={profile.hideEffort ? 'Rate how hard each set was' : 'If you’d rather not rate your sets'} onPress={pick(() => updateProfile({ hideEffort: !profile.hideEffort }))} />}
+            {!just && <SheetRow icon={profile.muteRest ? 'sound' : 'mute'} title={profile.muteRest ? 'Turn on rest voice' : 'Turn off rest voice'} detail="Speaks at 10 seconds and at 1 second" onPress={pick(() => updateProfile({ muteRest: !profile.muteRest }))} />}
             <SheetRow icon="trash" title="Discard workout" onPress={() => setMenu('discard')} />
           </View>
         )}
       </Sheet>
-      <Confirm open={asking} onClose={() => setAsking(false)} onConfirm={end} title="Finish early?" message={`${plural(allSets - doneSets, 'set')} left. Exercises you haven’t started won’t be saved.`} action="Finish" />
+      <Confirm open={asking} onClose={() => setAsking(false)} onConfirm={() => end()} title="Finish early?" message={`${plural(allSets - doneSets, 'set')} left. Exercises you haven’t started won’t be saved.`} action="Finish" />
     </Screen>
   );
 }
@@ -294,22 +317,78 @@ function Pick({ entry, chosen, next, narrow, onPress }: { narrow: boolean; entry
   );
 }
 
-/** What you need mid-set, above the big timer: the move, and where you are in it. */
-function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: SetEntry[]; timedId?: string; onEdit: () => void }) {
+/** What the video does when tapped. */
+const guideLabel = (ex: Exercise, big: boolean) => `${ex.name}, ${big ? 'make the video smaller' : 'enlarge the video and show how to do it'}`;
+
+/** Marks a video that can be made bigger or smaller. */
+function GrowMark({ big }: { big: boolean }) {
+  return <View pointerEvents="none" style={styles.grow}><Icon name={big ? 'shrink' : 'expand'} size={big ? 18 : 13} color="#F4F5F7" /></View>;
+}
+
+/** One exercise when you're just training: tick it off if you like, or tap its picture to see how to do it. */
+function JustPick({ entry, guided, onGuide, onTick }: { entry: WorkoutExercise; guided: boolean; onGuide: () => void; onTick: (done: boolean) => void }) {
+  const t = useTheme();
+  const { height } = useLayout();
+  const unit = useStore((s) => s.profile!.unit);
+  const ex = getExercise(entry.exerciseId)!;
+  const done = entry.sets.every((s) => s.done);
+  const some = entry.sets.filter((s) => s.done).length;
+  // Sets ticked before switching to one clock still count.
+  const detail = some && !done ? `${some} of ${plural(entry.sets.length, 'set')} done` : setsLabel(ex, entry.sets, unit);
+  return (
+    <View style={{ paddingHorizontal: 6 }}>
+      <View style={styles.just}>
+        {!guided && (
+          <Pressable accessibilityRole="button" accessibilityLabel={guideLabel(ex, false)} accessibilityState={{ expanded: false }} onPress={onGuide} hitSlop={6} style={[styles.small, done && { opacity: 0.55 }]}><Poster exercise={ex} compact /></Pressable>
+        )}
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={`${ex.name}, ${detail}`} accessibilityState={{ checked: done }} aria-checked={done} onPress={() => { onTick(!done); if (!done && Platform.OS !== 'web') void Haptics.selectionAsync(); }} style={({ pressed }) => [styles.justTick, { opacity: pressed ? 0.7 : 1 }]}>
+          <View style={{ flex: 1 }}>
+            <T v="strong" tone={done ? 'body' : 'text'} numberOfLines={1} style={{ lineHeight: 20 }}>{ex.name}</T>
+            <T v="small" tone="muted" numberOfLines={1} style={{ fontSize: 12.5, lineHeight: 17 }}>{detail}</T>
+          </View>
+          <View style={[styles.circle, { borderColor: done ? t.accent : '#5A606C' }, done && { backgroundColor: t.accent }]}>{done && <Icon name="check" size={16} color={t.onAccent} />}</View>
+        </Pressable>
+      </View>
+      {guided && (
+        <View style={{ gap: 8, paddingBottom: 10 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={guideLabel(ex, true)} accessibilityState={{ expanded: true }} onPress={onGuide} style={[styles.thumb, { width: '100%', maxWidth: height * 0.5 * CLIP, alignSelf: 'center' }]}>
+            <MovingPoster exercise={ex} whole asked />
+            <GrowMark big />
+          </Pressable>
+          <FormGuide exercise={ex} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** One way to save a workout that was just trained. */
+function Choice({ title, detail, main, onPress }: { title: string; detail: string; main?: boolean; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.choice, { backgroundColor: main ? t.accent : t.raised, opacity: pressed ? 0.8 : 1 }]}>
+      <T v="strong" tone={main ? 'onAccent' : 'text'} style={{ fontSize: 16, lineHeight: 22 }}>{title}</T>
+      <T v="small" tone={main ? 'onAccent' : 'body'}>{detail}</T>
+    </Pressable>
+  );
+}
+
+/** What you need mid-set, above the big timer: the move, and where you are in it. Tapping the video swaps the sets for the form guide. */
+function Focus({ exercise, sets, timedId, onEdit, guided, onGuide }: { exercise: Exercise; sets: SetEntry[]; timedId?: string; onEdit: () => void; guided: boolean; onGuide: () => void }) {
   const t = useTheme();
   const { height } = useLayout();
   const unit = useStore((s) => s.profile!.unit);
   const resting = useStore((s) => s.restEndsAt !== null);
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, open demo and form cues`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })} style={[styles.hero, { height: Math.max(92, height * 0.6 - 308) }]}>
-        <MovingPoster exercise={exercise} whole paused={resting} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, ${guided ? 'hide' : 'show'} how to do it`} accessibilityState={{ expanded: guided }} onPress={onGuide} style={[styles.hero, { height: Math.max(92, height * 0.6 - 308) }]}>
+        <MovingPoster exercise={exercise} whole paused={resting} asked={guided} />
       </Pressable>
       <View>
         <T v="title" header style={{ fontSize: 26, lineHeight: 31 }}>{exercise.name}</T>
         <T v="small" tone="soft">{exercise.muscles.map((m) => m.name).join(', ')}</T>
       </View>
-      <View style={styles.tiles}>
+      {guided ? <FormGuide exercise={exercise} /> : <View style={styles.tiles}>
         {sets.map((s, i) => {
           const now = s.id === timedId;
           const load = exercise.load === 'bodyweight' || !s.kg ? amount(exercise, s.reps) : `${weightNumber(s.kg, unit)} × ${s.reps}`;
@@ -323,10 +402,13 @@ function Focus({ exercise, sets, timedId, onEdit }: { exercise: Exercise; sets: 
             </Pressable>
           );
         })}
-      </View>
+      </View>}
     </>
   );
 }
+
+/** The shape of the clips. */
+const CLIP = 720 / 428;
 
 const styles = StyleSheet.create({
   // On the glow, black drops out of the picture. Where that isn't supported it stays a rounded card.
@@ -334,9 +416,15 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { flexGrow: 1, flexBasis: '30%', minHeight: 84, borderRadius: 18, borderWidth: 2, overflow: 'hidden', paddingHorizontal: 11, paddingVertical: 9, justifyContent: 'space-between' },
   // The shape of the clips, so someone lying down fits from head to feet.
-  thumb: { width: 148, aspectRatio: 720 / 428, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
+  thumb: { width: 148, aspectRatio: CLIP, borderRadius: 16, overflow: 'hidden', backgroundColor: '#000' },
   current: { padding: 10, gap: 6, borderRadius: 22 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  topBig: { gap: 10 },
+  grow: { position: 'absolute', right: 6, bottom: 6, padding: 5, borderRadius: 9, backgroundColor: 'rgba(7,8,10,0.7)' },
+  just: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  justTick: { flex: 1, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 4 },
+  circle: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  choice: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 11, minHeight: 66, justifyContent: 'center' },
   more: { width: 28, height: 22, alignItems: 'flex-end', justifyContent: 'center' },
   sets: { justifyContent: 'space-between', borderRadius: 12, borderWidth: 0 },
   list: { paddingVertical: 6, paddingHorizontal: 5, gap: 2, borderRadius: 22 },

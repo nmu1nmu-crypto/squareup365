@@ -75,7 +75,7 @@ function Today() {
     const w = day.workout;
     const sets = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
     card = (
-      <DayCard kicker={day.today ? 'Done today' : 'Done'} title={w.title.trim() || 'Workout'} detail={`${plural(sets, 'set')}, ${Math.round(minutesOf(w))} min`} items={w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }))}>
+      <DayCard kicker={day.today ? 'Done today' : 'Done'} title={w.title.trim() || 'Workout'} detail={`${sets ? `${plural(sets, 'set')}, ` : ''}${Math.round(minutesOf(w))} min`} items={w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.length, reps: e.targetReps }))}>
         <Button kind={leadNext ? 'quiet' : 'primary'} icon="check" label="See your workout" onPress={() => router.push({ pathname: '/history/[id]', params: { id: w.id } })} style={styles.main} />
         {day.today && <Button kind="quiet" label="Do another workout" onPress={() => setQuick(true)} style={styles.round} />}
       </DayCard>

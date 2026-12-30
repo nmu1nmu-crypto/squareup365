@@ -2,6 +2,7 @@ import type { Aim } from './ask-types';
 import { getExercise } from '@/data/exercises';
 import { dateKey } from './week';
 import { weightNumber } from './format';
+import { minutesOf } from './progress';
 import { finished } from './training';
 import type { CustomExercise, Measure, Profile, Routine, Unit, Workout } from './types';
 
@@ -15,16 +16,18 @@ const cell = (v: string | number): string => {
 };
 const nameOf = (id: string) => getExercise(id)?.name ?? 'Exercise';
 
-/** Every finished set, oldest first, one to a row. */
+/** Every finished set, oldest first, one to a row. A workout saved without exercises gets one row with its time. */
 export function workoutsCsv(workouts: Workout[], unit: Unit): string {
   const rows: (string | number)[][] = [['Date', 'Workout', 'Exercise', 'Set', `Weight (${unit})`, 'Weight is for', 'Reps', 'Seconds', 'Workout effort (1-10)']];
-  for (const w of finished(workouts).reverse())
+  for (const w of finished(workouts).reverse()) {
+    if (!w.exercises.length) rows.push([dateKey(w.startedAt), w.title, `Time only, ${Math.round(minutesOf(w))} min`, '', '', '', '', '', w.effort ?? '']);
     for (const e of w.exercises) {
       const ex = getExercise(e.exerciseId);
       e.sets.filter((s) => s.done).forEach((s, i) =>
         rows.push([dateKey(w.startedAt), w.title, nameOf(e.exerciseId), i + 1, s.kg ? Number(weightNumber(s.kg, unit)) : '', s.kg ? (ex?.load === 'pair' ? 'each dumbbell' : 'total') : '', ex?.timed ? '' : s.reps, ex?.timed ? s.reps : '', w.effort ?? '']),
       );
     }
+  }
   // The mark at the start tells Excel the text is UTF-8.
   return `\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }

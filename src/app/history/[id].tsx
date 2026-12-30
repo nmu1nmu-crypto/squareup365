@@ -47,6 +47,9 @@ export default function WorkoutDetail() {
     const id = useStore.getState().createRoutine({ title: workout.title === EMPTY_TITLE ? '' : workout.title, items: itemsOf(workout), restSeconds: workout.restSeconds });
     router.push({ pathname: '/routine/[id]', params: { id } });
   };
+  // From a workout that was just trained, with no exercises logged.
+  const timeOnly = !workout.exercises.length;
+  const repeats = !active && !timeOnly;
   const sets = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
 
   return (
@@ -60,8 +63,8 @@ export default function WorkoutDetail() {
       </Row>
       <Row style={{ alignItems: 'stretch' }}>
         <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Time</T><T v="number">{clock(workout.finishedAt! - workout.startedAt)}</T></Card>
-        <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Volume</T><T v="number">{volume(workoutVolume(workout), unit)}</T></Card>
-        <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Logged</T><T v="number">{plural(sets, 'set')}</T></Card>
+        {!timeOnly && <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Volume</T><T v="number">{volume(workoutVolume(workout), unit)}</T></Card>}
+        {!timeOnly && <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Logged</T><T v="number">{plural(sets, 'set')}</T></Card>}
       </Row>
       <Rating key={workout.id} id={workout.id} score={workout.effort ?? null} />
       <Measured from={workout.startedAt} to={workout.finishedAt!} unit={unit} />
@@ -84,7 +87,7 @@ export default function WorkoutDetail() {
           ))}
         </Card>
       )}
-      <T v="small" tone="muted">Something wrong? Edit any set below and your history updates.</T>
+      <T v="small" tone="muted">{timeOnly ? 'Saved with the time only, so no exercises are listed.' : 'Something wrong? Edit any set below and your history updates.'}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', margin: -8 }}>
         {workout.exercises.map((e, i) => {
           const ex = getExercise(e.exerciseId);
@@ -96,13 +99,13 @@ export default function WorkoutDetail() {
           ) : null;
         })}
       </View>
-      {done && !mine && <Button kind="quiet" icon="list" label="Save as a routine" onPress={save} />}
+      {done && !mine && !timeOnly && <Button kind="quiet" icon="list" label="Save as a routine" onPress={save} />}
       {done && <Button label="Done" onPress={() => router.dismissTo('/')} />}
       <Sheet open={menu} onClose={() => setMenu(false)} title={workout.title}>
         <View>
-          {!active && <SheetRow first icon="repeat" title="Do it again" detail="Starts now, with last time’s numbers" onPress={pick(again)} />}
-          <SheetRow first={!!active} icon="list" title="Save as a new routine" onPress={pick(save)} />
-          <SheetRow icon="trash" title="Delete workout" onPress={pick(() => setAsking(true))} />
+          {repeats && <SheetRow first icon="repeat" title="Do it again" detail="Starts now, with last time’s numbers" onPress={pick(again)} />}
+          {!timeOnly && <SheetRow first={!repeats} icon="list" title="Save as a new routine" onPress={pick(save)} />}
+          <SheetRow first={timeOnly} icon="trash" title="Delete workout" onPress={pick(() => setAsking(true))} />
         </View>
       </Sheet>
       <DeleteWorkout open={asking} id={workout.id} onClose={() => setAsking(false)} />

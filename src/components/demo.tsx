@@ -106,16 +106,17 @@ function Clip({ clip, label }: { clip: string; label: string }) {
 
 /**
  * The exercise moving by itself, for places where a tap does something else. It is the still picture until the clip is on
- * this device, and stays that way with Reduce Motion on. `paused` holds it at the start of the move.
+ * this device, and stays that way with Reduce Motion on. `paused` holds it at the start of the move. `asked` is for when
+ * someone tapped to see it: then it plays whatever else is going on.
  */
-export function MovingPoster({ exercise, compact, whole, paused = false }: { exercise: Exercise; compact?: boolean; whole?: boolean; paused?: boolean }) {
+export function MovingPoster({ exercise, compact, whole, paused = false, asked = false }: { exercise: Exercise; compact?: boolean; whole?: boolean; paused?: boolean; asked?: boolean }) {
   const { clip } = useMedia(exercise.id);
   const { uri } = useFile(clip);
   const reduced = useReducedMotion();
   return (
     <>
       <Poster exercise={exercise} compact={compact} whole={whole} />
-      {uri !== null && !reduced && <Loop key={uri} clip={uri} whole={whole} paused={paused} />}
+      {uri !== null && (asked || !reduced) && <Loop key={uri} clip={uri} whole={whole} paused={paused && !asked} />}
     </>
   );
 }

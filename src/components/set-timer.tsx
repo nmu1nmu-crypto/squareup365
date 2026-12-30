@@ -7,6 +7,7 @@ import { useAndroidKeyboard, useLayout, useMenuSpace, useNow } from '@/lib/hooks
 import { useStore, type TimerStyle } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { DashRing } from './charts';
+import { Icon } from './icon';
 import { Bar, Button, IconButton, T } from './ui';
 
 /** Too short for a big timer: a phone on its side. */
@@ -21,6 +22,8 @@ export function useBigTimer(): boolean {
 type Props = {
   /** Shown while a set is timed, such as "Set 2 of 3". */
   setLabel: string;
+  /** What to lift in that set, such as "30 kg × 10". Only the bar shows it. */
+  load?: string;
   /** Seconds to aim for, when the set is a hold or cardio. */
   target?: number;
   startedAt: number;
@@ -30,7 +33,7 @@ type Props = {
   onAction: () => void;
 };
 
-/** The timer under a live workout: a bar, or about 40% of the screen once a set starts. */
+/** The timer under a live workout: a bar, or about 40% of the screen during a set or rest when someone opens it up. */
 export function SetTimer(props: Props) {
   const big = useBigTimer();
   const typing = useAndroidKeyboard();
@@ -72,18 +75,23 @@ function Small(props: Props) {
   const typing = useAndroidKeyboard();
   const menu = useMenuSpace();
   const above = typing ? 0 : menu;
-  const going = useStore((s) => s.running !== null || s.restEndsAt !== null);
+  const going = r.phase !== 'total';
+  const grows = going && height >= SHORT;
+  const label = r.shows === 'set' && !r.resting && props.load ? `${r.label} · ${props.load}` : r.label;
   return (
     <SafeAreaView edges={above ? ['left', 'right'] : ['left', 'right', 'bottom']} style={{ paddingBottom: above }}>
       <View style={[styles.small, { backgroundColor: t.card, borderColor: t.line }]}>
+        {going && <View pointerEvents="none" style={styles.progress}><Bar fraction={r.fraction} color={r.color} height={3} /></View>}
         <View style={styles.smallRow}>
-          <View style={{ flex: 1 }}>
-            <T v="label" tone="body" numberOfLines={1}>{r.label}</T>
+          <Pressable accessibilityRole={grows ? 'button' : 'timer'} accessibilityLabel={`${label}, ${r.time}${grows ? '. Show the full timer' : ''}`} disabled={!grows} onPress={() => setTimer({ timerSmall: false })} style={({ pressed }) => [styles.reading, { opacity: pressed ? 0.6 : 1 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <T v="label" tone="body" numberOfLines={1} style={[{ flexShrink: 1 }, r.resting && { color: r.color }]}>{label}</T>
+              {grows && <Icon name="up" size={14} color={r.resting ? r.color : t.body} />}
+            </View>
             <T v="title" numberOfLines={1} style={{ fontSize: 24, lineHeight: 28 }}>{r.time}</T>
-          </View>
+          </Pressable>
           {r.resting && !stacked && <RestSteps size="compact" />}
           <Button label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
-          {going && height >= SHORT && <IconButton icon="up" label="Show the full timer" onPress={() => setTimer({ timerSmall: false })} />}
         </View>
         {stacked && <RestSteps size="row" />}
       </View>
@@ -263,6 +271,8 @@ function Digits({ time, size }: { time: string; size: number }) {
 
 const styles = StyleSheet.create({
   small: { width: '94%', maxWidth: 620, alignSelf: 'center', justifyContent: 'center', gap: 8, marginVertical: 6, paddingLeft: 18, paddingRight: 7, paddingVertical: 5, minHeight: 60, borderRadius: 20, borderWidth: 1 },
+  reading: { flex: 1, minHeight: 48, justifyContent: 'center' },
+  progress: { position: 'absolute', top: -1, left: 20, right: 20 },
   smallRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   big: { borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderBottomWidth: 0 },
   inside: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 14 },
