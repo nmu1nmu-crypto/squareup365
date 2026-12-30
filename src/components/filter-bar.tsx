@@ -7,13 +7,13 @@ import { T } from './ui';
 
 export type Filter = { key: string; label: string; on: boolean; icon?: IconName; /** Opens a list of choices, so it ends with a small arrow. */ menu?: boolean; onPress: () => void };
 
-/** One line of filters that slides sideways, out to the edges of the page. Brings the chosen one into view. */
+/** One line of filters that slides sideways, out to the edges of the page. Brings the first chosen one into view when it opens, and again when the choice starts anew. */
 export function FilterBar({ filters, label }: { filters: Filter[]; label: string }) {
   const t = useTheme();
   const { two } = useLayout();
   const bar = useRef<ScrollViewInstance>(null);
   const places = useRef(new Map<string, number>());
-  const chosen = filters.findLast((f) => f.on)?.key;
+  const chosen = filters.find((f) => f.on && f.key !== 'kit')?.key;
   const show = (key: string | undefined) => {
     const x = places.current.get(key ?? '');
     // Leaves some of the filter before it showing, as a hint that there are more. The first ones already fit.

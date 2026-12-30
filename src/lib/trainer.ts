@@ -235,3 +235,23 @@ export function readRequest(sentence: string): Partial<TrainerRequest> & { place
   else if (/\b(home|house|garage)\b/.test(s)) out.place = 'home';
   return out;
 }
+
+/**
+ * The body parts a routine is about, to start from when adding to it. Its name decides if the exercises agree, so
+ * "Back and chest" means both even while it only has a bench press. Otherwise it's the parts with at least half as many
+ * sets as the biggest one, which leaves out a few curls at the end of a back day. Empty when it covers the whole body.
+ */
+export function focusOf(title: string, items: PlanItem[]): BodyPart[] {
+  const sets = new Map<BodyPart, number>();
+  for (const i of items) {
+    const ex = getExercise(i.exerciseId);
+    if (ex && !ex.stretch && ex.timed !== 'cardio') sets.set(ex.bodyPart, (sets.get(ex.bodyPart) ?? 0) + i.sets);
+  }
+  // Only stretches or cardio, so no muscle to go by.
+  if (items.length && !sets.size) return [];
+  const sum = (parts: readonly BodyPart[]) => parts.reduce((n, p) => n + (sets.get(p) ?? 0), 0);
+  const named = readRequest(title).parts ?? [];
+  const top = Math.max(0, ...sets.values());
+  const parts = named.length && sum(named) * 2 >= sum(BODY_PARTS) ? named : BODY_PARTS.filter((p) => sets.has(p) && sets.get(p)! * 2 >= top);
+  return parts.length > UPPER.length ? [] : parts;
+}

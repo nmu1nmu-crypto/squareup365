@@ -1,4 +1,7 @@
+import type { BodyPart } from '@/data/exercises';
+import { itemsOf } from './routine';
 import { DEFAULT_REST, SPREAD, weekdaysOf } from './setup';
+import { focusOf } from './trainer';
 import { buildPlan, finished, listed, newId, outdated, weekStart } from './training';
 import type { DayChange, Plan, PlanItem, PlanSession, Profile, Routine, Week, Workout } from './types';
 
@@ -46,6 +49,17 @@ export function alreadyIn(to: { routine?: string; day?: string; every?: string }
   const { items, routine } = planFor(Number(to.day), s);
   // A change for every time lands in the routine as well as on the day.
   return ids(to.every === '1' && routine ? [...items, ...routine.items] : items);
+}
+
+/** The body parts trained in the place you are adding to, so the list can open on them. */
+export function focusIn(to: { routine?: string; day?: string }, s: Weekly, active: Pick<Workout, 'title' | 'exercises'> | null): BodyPart[] {
+  if (to.routine) {
+    const r = s.routines.find((x) => x.id === to.routine);
+    return r ? focusOf(r.title, r.items) : [];
+  }
+  if (!to.day) return active ? focusOf(active.title, itemsOf(active)) : [];
+  const { items, routine } = planFor(Number(to.day), s);
+  return focusOf(routine?.title ?? '', items);
 }
 
 export type WeekDay = DayPlan & { today: boolean; past: boolean; workout: Workout | null };

@@ -5,9 +5,10 @@ import { linesFor } from '@/components/week-list';
 import { dayRange } from '@/lib/format';
 import { changeItem, copyAt, copyOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
+import { focusOf } from '@/lib/trainer';
 import { buildPlan, listed, nextRoutine } from '@/lib/training';
 import type { PlanItem, Profile, Routine, Workout } from '@/lib/types';
-import { alreadyIn, dateKey, daysOf, mergeWeekly, nextPlanned, planFor, progressOf, settle, thisWeek, weekRoutines } from '@/lib/week';
+import { alreadyIn, dateKey, daysOf, focusIn, mergeWeekly, nextPlanned, planFor, progressOf, settle, thisWeek, weekRoutines } from '@/lib/week';
 
 const profile: Profile = { body: 'male', goal: 'muscle', daysPerWeek: 3, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 10 };
 const at = (date: string) => new Date(`${date}T10:00:00`).getTime();
@@ -306,4 +307,28 @@ test('exercises you already have are known, and never added twice', () => {
   store().addExercise(first);
   store().addExercise(first);
   expect(has({})).toEqual([first]);
+});
+
+test('adding to a routine starts from the muscles it trains', () => {
+  const list = (...all: [string, number][]): PlanItem[] => all.map(([exerciseId, sets]) => ({ exerciseId, sets, reps: 10 }));
+  // The name counts before there is anything in it, and while it only has half of it.
+  expect(focusOf('Back and chest', [])).toEqual(['chest', 'back']);
+  expect(focusOf('Back and chest', list(['bench-press', 3]))).toEqual(['chest', 'back']);
+  expect(focusOf('Monday', [])).toEqual([]);
+  // Without a telling name it's what most of the sets are for, not the few curls at the end.
+  expect(focusOf('Monday', list(['bench-press', 4], ['bent-over-row', 4], ['lat-pulldown', 3], ['dumbbell-curl', 2]))).toEqual(['chest', 'back']);
+  // A name that only mentions part of it doesn't win.
+  expect(focusOf('Lifts and core', list(['bench-press', 4], ['bent-over-row', 4], ['plank', 2]))).toEqual(['chest', 'back', 'core']);
+  // The whole body is the same as no filter.
+  expect(focusOf('Full body', [])).toEqual([]);
+  expect(focusOf('Upper', [])).toHaveLength(5);
+
+  const { id } = store().routines[1];
+  store().updateRoutine(id, { title: 'Back and chest', items: list(['bench-press', 3]) });
+  expect(focusIn({ routine: id }, weekly(), null)).toEqual(['chest', 'back']);
+  expect(focusIn({ day: String(WED) }, weekly(), null)).toEqual(['chest', 'back']);
+  expect(focusIn({ day: String(THU) }, weekly(), null)).toEqual([]);
+  expect(focusIn({}, weekly(), null)).toEqual([]);
+  store().start({ title: 'Back and chest', items: [] });
+  expect(focusIn({}, weekly(), store().active)).toEqual(['chest', 'back']);
 });

@@ -11,7 +11,7 @@ import { useStore } from '@/lib/store';
 import { startSets, targetReps } from '@/lib/training';
 import { useTheme } from '@/lib/theme';
 import type { PlanItem } from '@/lib/types';
-import { alreadyIn } from '@/lib/week';
+import { alreadyIn, focusIn } from '@/lib/week';
 
 /**
  * Picks an exercise for the current workout, a routine, or a day in the week. With `swap` it takes the place of that
@@ -41,8 +41,8 @@ export default function AddExercise() {
         }}
       />
       <ExerciseList
-        // Something for the same muscles is the likeliest swap.
-        startAt={old?.bodyPart}
+        // Something for the same muscles is the likeliest swap, and what a routine trains is the likeliest to add.
+        startAt={old ? [old.bodyPart] : focusIn({ routine, day }, { profile, routines }, active)}
         without={swap}
         added={added}
         onPick={(e, locked) => {
