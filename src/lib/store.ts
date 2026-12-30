@@ -14,7 +14,7 @@ import type { ThemeName } from './theme';
 import { listed, newId, opening, type Session, startSets, startWorkout, targetReps, weekStart } from './training';
 import { copiesOf, sessionOf, turnsOf, type ReadyCopy } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
-import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, settle, setWeek, thisWeek, untouched, type When } from './week';
+import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, setRoutineSessions, settle, setWeek, thisWeek, untouched, type When } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
 export type TimerStyle = 'ring' | 'digits' | 'squares';
@@ -87,6 +87,8 @@ type Actions = {
   /** Changes the exercises for one date only, or in that day's routine. */
   editDay(at: When, every: boolean, edit: (items: PlanItem[]) => PlanItem[]): void;
   setRoutineDays(id: string, days: number[]): void;
+  /** Keeps a routine in these sessions, and adds it as new ones at the end. */
+  setRoutineSessions(id: string, slots: number[], extra: number): void;
   /** Moves a session to another place in the order. */
   moveSession(from: number, to: number): void;
   /** Begins again at session 1, whether or not this round is finished. */
@@ -246,6 +248,7 @@ export const useStore = create<State & Actions>()(
         moveDay: (from, to) => set((s) => (s.profile ? { profile: moveDay({ profile: s.profile, routines: s.routines }, from, to) } : s)),
         editDay: (at, every, fn) => set((s) => (s.profile ? editDay({ profile: s.profile, routines: s.routines }, at, every, fn) : s)),
         setRoutineDays: (id, days) => set((s) => (s.profile ? { profile: setRoutineDays(s.profile, id, days) } : s)),
+        setRoutineSessions: (id, slots, extra) => set((s) => (s.profile ? { profile: setRoutineSessions({ profile: s.profile, routines: s.routines }, id, slots, extra) } : s)),
         startRoutine: (id) => {
           const { active, profile, routines, workouts, start, moveDay } = get();
           const routine = routines.find((r) => r.id === id);

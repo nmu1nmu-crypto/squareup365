@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { MINUTES, WEEKDAYS } from '@/lib/options';
 import { useTheme } from '@/lib/theme';
 import type { Profile } from '@/lib/types';
+import { Icon } from './icon';
 import { T } from './ui';
 
 /** One answer on a card of its own. Put several in a radiogroup. */
@@ -53,6 +54,30 @@ export function DayPicker({ value, onChange, max = 5 }: { value: number[]; onCha
   );
 }
 
+/** Tap the sessions a routine is in. The plus adds it as a new one at the end. `extra` is how many of those were added. */
+export function SessionPicker({ sessions, value, extra, room, onChange }: { sessions: { slot: number; n: number }[]; value: number[]; extra: number; room: number; onChange: (value: number[], extra: number) => void }) {
+  const t = useTheme();
+  const tile = (key: string, label: string, on: boolean, text: string, onPress: () => void) => (
+    <Pressable key={key} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: on }} aria-checked={on} onPress={onPress} style={[styles.day, styles.session, { backgroundColor: on ? t.accent : t.card, borderColor: on ? t.accent : t.line }]}>
+      <T v="strong" tone={on ? 'onAccent' : 'body'}>{text}</T>
+    </Pressable>
+  );
+  return (
+    <View accessibilityLabel="Sessions" style={{ flexDirection: 'row', gap: 6 }}>
+      {sessions.map(({ slot, n }) => {
+        const on = value.includes(slot);
+        return tile(`s${slot}`, `Session ${n}`, on, String(n), () => onChange(on ? value.filter((x) => x !== slot) : [...value, slot].sort((a, b) => a - b), extra));
+      })}
+      {Array.from({ length: extra }, (_, i) => tile(`new${i}`, `New session ${sessions.length + i + 1}`, true, String(sessions.length + i + 1), () => onChange(value, extra - 1)))}
+      {extra < room && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Add as a new session" onPress={() => onChange(value, extra + 1)} style={[styles.day, styles.session, { backgroundColor: 'transparent', borderColor: t.line, borderStyle: 'dashed' }]}>
+          <Icon name="plus" size={20} color={t.ink} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 /** How long a session may take. */
 export function TimePicker({ value, onChange }: { value: number | undefined; onChange: (minutes: number) => void }) {
   const t = useTheme();
@@ -84,6 +109,7 @@ const styles = StyleSheet.create({
   words: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   art: { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   note: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 },
+  session: { maxWidth: 72 },
   day: { flex: 1, minHeight: 52, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   time: { flexGrow: 1, flexBasis: '46%', borderWidth: 2, borderRadius: 20, overflow: 'hidden', padding: 14, gap: 2 },
 });

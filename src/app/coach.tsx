@@ -5,11 +5,12 @@ import { AppleButton } from '@/components/apple-button';
 import { Button, Card, Columns, IconButton, LinkRow, Row, Screen, T } from '@/components/ui';
 import { appleSignIn } from '@/lib/account';
 import { askCoach, coachAvailable, coachNotes, refreshPlan, type ChatMessage } from '@/lib/coach';
-import { dayNames, nameOf } from '@/lib/routine';
+import { useBySession } from '@/lib/hooks';
+import { dayNames, nameOf, sessionNames } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { useTheme } from '@/lib/theme';
-import { daysOf, weekRoutines } from '@/lib/week';
+import { daysOf, roundOf, weekRoutines } from '@/lib/week';
 
 export default function Coach() {
   const t = useTheme();
@@ -17,6 +18,8 @@ export default function Coach() {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const week = weekRoutines(profile, routines);
+  const bySession = useBySession();
+  const { sessions } = roundOf({ profile, routines }, []);
   const consent = useStore((s) => s.coachConsent);
   const signedIn = useStore((s) => s.signedIn);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -60,25 +63,25 @@ export default function Coach() {
       <Columns>
         <>
           <Card tinted>
-            <T v="heading" header>Your week</T>
+            <T v="heading" header>{bySession ? 'Your training' : 'Your week'}</T>
             {coachNotes(workouts).map((n) => <T key={n}>{n}</T>)}
           </Card>
           <Card>
-            <T v="heading" header>My week</T>
-            {!week.length && <T v="small" tone="muted">No days planned yet.</T>}
+            <T v="heading" header>{bySession ? 'My sessions' : 'My week'}</T>
+            {!week.length && <T v="small" tone="muted">{bySession ? 'No sessions yet.' : 'No days planned yet.'}</T>}
             {week.map((r) => (
               <Row key={r.id}>
                 <T v="strong" style={{ flex: 1 }}>{nameOf(r)}</T>
-                <T v="small" tone="muted">{dayNames(daysOf(profile, r.id))}</T>
+                <T v="small" tone="muted">{bySession ? sessionNames(sessions.filter((d) => d.routine.id === r.id).map((d) => d.n)) : dayNames(daysOf(profile, r.id))}</T>
               </Row>
             ))}
             {ready && (
               <Button
                 kind="quiet"
                 icon="spark"
-                label={busy === 'plan' ? 'Writing your week…' : 'Write me a new week'}
+                label={busy === 'plan' ? (bySession ? 'Writing your sessions…' : 'Writing your week…') : bySession ? 'Write me new sessions' : 'Write me a new week'}
                 disabled={busy !== null}
-                onPress={() => run('plan', async () => setStatus((await refreshPlan()) ? 'Your new week is ready in Routines. Anything you had changed is still in your list.' : 'That plan didn’t pass our checks, so I kept your current week.'))}
+                onPress={() => run('plan', async () => setStatus((await refreshPlan()) ? `${bySession ? 'Your new sessions are' : 'Your new week is'} ready in Routines. Anything you had changed is still in your list.` : `That plan didn’t pass our checks, so I kept your current ${bySession ? 'sessions' : 'week'}.`))}
               />
             )}
           </Card>

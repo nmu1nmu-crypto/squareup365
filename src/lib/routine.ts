@@ -31,10 +31,12 @@ export function sourceOf(r: Pick<Routine, 'from'>): { icon: IconName; label: str
 export const infoOf = (items: PlanItem[], restSeconds: number): string => (items.length ? `${plural(items.length, 'exercise')}, ${estimateMinutes(items, restSeconds)} min` : 'No exercises yet');
 
 /** "Monday", "Monday and Friday", "Monday, Wednesday and Friday" */
-export function dayNames(days: number[]): string {
-  const names = days.map((d) => WEEKDAYS[d]);
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
-}
+export const dayNames = (days: number[]): string => listOf(days.map((d) => WEEKDAYS[d]));
+
+/** "Session 2", "Sessions 2 and 4" */
+export const sessionNames = (numbers: number[]): string => `${numbers.length > 1 ? 'Sessions' : 'Session'} ${listOf(numbers.map(String))}`;
+
+const listOf = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? ''));
 
 /** What to start for a routine. `items` can differ from its own on a day that was changed. */
 export const sessionOf = (r: Routine, items = r.items) => ({ title: nameOf(r), items, restSeconds: r.restSeconds, routineId: r.id });

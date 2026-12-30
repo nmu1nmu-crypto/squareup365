@@ -166,3 +166,28 @@ test('addresses and the number of lines', () => {
   expect([whenOf('s3'), whenOf(String(WED))]).toEqual(['s3', WED]);
   expect(linesFor(700, 5, 1, 64)).toBeGreaterThanOrEqual(linesFor(700, 7, 1, 64));
 });
+
+describe('choosing the sessions of a routine', () => {
+  test('replaces, takes out and adds at the end, on a free day', () => {
+    const [a, b] = store().routines;
+    store().setTodayView(true, false);
+    // B takes the place of A.
+    store().setRoutineSessions(b.id, [0, 2], 0);
+    expect(names()).toBe('BBC');
+    store().setRoutineSessions(a.id, [], 1);
+    expect(names()).toBe('BBCA');
+    expect(store().profile!.week!.days.filter(Boolean)).toHaveLength(4);
+    store().setRoutineSessions(b.id, [2], 0);
+    expect(names()).toBe('BCA');
+  });
+
+  test('stays last when only earlier days are free, and stops when the week is full', () => {
+    const [a, b] = store().routines;
+    store().setRoutineDays(b.id, [6]);
+    expect(names()).toBe('ACB');
+    store().setRoutineSessions(a.id, [0], 1);
+    expect(names()).toBe('ACBA');
+    store().setRoutineSessions(b.id, store().profile!.week!.days.flatMap((id, i) => (id === b.id ? [i] : [])), 9);
+    expect(names()).toBe('ACBABBB');
+  });
+});

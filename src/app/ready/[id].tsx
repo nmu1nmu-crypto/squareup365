@@ -9,6 +9,7 @@ import { RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { READY_PAIRS, READY_WEEKS } from '@/data/ready-weeks';
 import { READY_ROUTINES } from '@/data/routines';
+import { useBySession } from '@/lib/hooks';
 import { readyLead } from '@/lib/lead';
 import { BACK_CARE, copyOf, kitFor, tipsFor } from '@/lib/routine';
 import { fits } from '@/lib/setup';
@@ -26,6 +27,7 @@ function ReadyRoutinePage({ id }: { id: string }) {
   const active = useStore((s) => s.active);
   const { start, createRoutine } = useStore.getState();
   const mine = useStore((s) => s.routines.find((x) => x.readyId === id && listed(x)));
+  const bySession = useBySession();
   const [added, setAdded] = useState<RoutineChoice | null>(null);
   const r = READY_ROUTINES.find((x) => x.id === id);
   if (!r) return <Redirect href="/ready" />;
@@ -37,7 +39,7 @@ function ReadyRoutinePage({ id }: { id: string }) {
     <Screen
       hero={{ color: STAGE, bar: <RoutineBar fallback="/ready" />, content: (
         <RoutineHero exerciseId={readyLead(r.id)} height={300}>
-          <ReadyWords card={r} facts={[[estimateMinutes(r.items, r.restSeconds), 'minutes'], [r.timesPerWeek, 'days a week'], [r.restSeconds, 'seconds rest']]} kit={kit} />
+          <ReadyWords card={r} facts={[[estimateMinutes(r.items, r.restSeconds), 'minutes'], [r.timesPerWeek, bySession ? 'times a week' : 'days a week'], [r.restSeconds, 'seconds rest']]} kit={kit} />
         </RoutineHero>
       ) }}
       footer={

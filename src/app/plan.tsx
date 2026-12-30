@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
@@ -6,15 +6,19 @@ import { DayPicker, isPlannable, TimePicker, type Days } from '@/components/choi
 import { Button, Card, Columns, LinkRow, Row, Screen, Segmented, T } from '@/components/ui';
 import { BODY_PART_LABEL, BODY_PARTS, getExercise } from '@/data/exercises';
 import { plural } from '@/lib/format';
+import { useBySession } from '@/lib/hooks';
 import { GOALS, goalOf, PLACES, WEEKDAYS } from '@/lib/options';
 import { SPREAD, weekdaysOf } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { partLevels } from '@/lib/trainer';
 import { buildPlan, estimateMinutes } from '@/lib/training';
 
+const COUNTS = ([2, 3, 4, 5] as const).map((n) => ({ value: n as Days, label: String(n) }));
+
 /** Tries out a different week before you commit to it. */
 export default function PlanScreen() {
   const profile = useStore((s) => s.profile)!;
+  const bySession = useBySession();
   const { planWeek, updateProfile } = useStore.getState();
   const [goal, setGoal] = useState(profile.goal);
   const [weekdays, setWeekdays] = useState(weekdaysOf(profile) ?? SPREAD[profile.daysPerWeek]);
@@ -32,7 +36,7 @@ export default function PlanScreen() {
     <Screen
       footer={
         <Button
-          label={!ready ? 'Pick at least 2 days' : 'Use this week'}
+          label={!ready ? 'Pick at least 2 days' : bySession ? 'Use these sessions' : 'Use this week'}
           disabled={!ready}
           onPress={() => {
             updateProfile({ goal, minutes, place });
@@ -41,10 +45,11 @@ export default function PlanScreen() {
           }}
         />
       }>
+      {bySession && <Stack.Screen options={{ title: 'Plan your sessions' }} />}
       <Columns>
         <>
-          <T v="strong">Which days?</T>
-          <DayPicker value={weekdays} onChange={setWeekdays} />
+          <T v="strong">{bySession ? 'How many sessions?' : 'Which days?'}</T>
+          {bySession ? <Segmented label="Sessions" options={COUNTS} value={daysPerWeek} onChange={(n) => setWeekdays(SPREAD[n])} /> : <DayPicker value={weekdays} onChange={setWeekdays} />}
           <T v="strong">How long each time?</T>
           <TimePicker value={minutes} onChange={setMinutes} />
           <T v="strong">What for?</T>
@@ -66,7 +71,7 @@ export default function PlanScreen() {
               <Row style={{ gap: 14 }}>
                 <View style={styles.map}><BodyMap levels={partLevels(s.items)} height={92} /></View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <T v="small" tone="muted">{WEEKDAYS[weekdays[i]] ?? `Day ${i + 1}`}</T>
+                  <T v="small" tone="muted">{bySession ? `Session ${i + 1}` : (WEEKDAYS[weekdays[i]] ?? `Day ${i + 1}`)}</T>
                   <T v="heading">{s.title}</T>
                   <T v="small">{plural(s.items.length, 'exercise')} · about {estimateMinutes(s.items, s.restSeconds)} min</T>
                 </View>
@@ -74,7 +79,7 @@ export default function PlanScreen() {
               <T v="small" tone="muted">{s.items.map((x) => getExercise(x.exerciseId)!.name).join(', ')}</T>
             </Card>
           ))}
-          <T v="small" tone="muted">This fills My week with new routines, and you can edit any of them. Routines you made or changed stay in your list.</T>
+          <T v="small" tone="muted">{bySession ? 'These take the place of your sessions now,' : 'This fills My week with new routines,'} and you can edit any of them. Routines you made or changed stay in your list.</T>
         </>
       </Columns>
     </Screen>

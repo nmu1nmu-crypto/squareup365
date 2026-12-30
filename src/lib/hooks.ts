@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Keyboard, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from './store';
 
 /**
  * Layout follows the window, never the device, so it stays right when an iPhone Duo folds or an iPad
@@ -18,6 +19,9 @@ export function useLayout() {
     wide: width >= 900,
   };
 }
+
+/** They plan by numbered sessions, so no page should speak of weekdays. */
+export const useBySession = (): boolean => useStore((s) => !!s.profile?.bySession);
 
 export const MENU_HEIGHT = 68;
 /** The gap under the menu at the bottom of a phone. */
