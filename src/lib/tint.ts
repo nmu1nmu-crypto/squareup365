@@ -1,4 +1,4 @@
-import { ON_EXPLORE } from './explore';
+import { ON_EXPLORE, type ReadyCard } from './explore';
 import { weekOfCopy } from './routine';
 import type { ThemeName } from './theme';
 import type { Routine } from './types';
@@ -12,7 +12,10 @@ const NAMED: Record<string, ThemeName> = { 'legs-ski-blue': 'blue', 'legs-ski-re
 /** The rest are dealt out in Explore's order, so that posters side by side never match until a filter leaves some out. */
 const READY = new Map<string, ThemeName>(Object.entries(NAMED));
 let dealt = 0;
-ON_EXPLORE.forEach((r, i) => {
+/** Warm-up & Stretch joined the front of Explore later. It is dealt last, so that everything after it kept its colour. */
+const late = (r: ReadyCard) => Number(r.category === 'warm');
+[...ON_EXPLORE].sort((a, b) => late(a) - late(b)).forEach((r) => {
+  const i = ON_EXPLORE.indexOf(r);
   if (NAMED[r.id]) return;
   const beside = [ON_EXPLORE[i - 1], ON_EXPLORE[i + 1]].map((x) => x && READY.get(x.id));
   while (beside.includes(ORDER[dealt % ORDER.length])) dealt++;

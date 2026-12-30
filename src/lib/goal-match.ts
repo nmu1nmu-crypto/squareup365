@@ -17,7 +17,7 @@ const SERVES: Record<AimKind, { rows: Category[]; goal?: Goal }> = {
   muscle: { rows: ['build'], goal: 'muscle' },
   strength: { rows: [], goal: 'strength' },
   fitness: { rows: ['cardio', 'hiit'], goal: 'hiit' },
-  mobility: { rows: ['mobility'] },
+  mobility: { rows: ['warm', 'mobility'] },
   balance: { rows: ['full'] },
   own: { rows: [] },
 };

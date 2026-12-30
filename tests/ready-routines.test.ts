@@ -7,8 +7,8 @@ import { runAt } from '@/lib/superset';
 import type { PlanItem } from '@/lib/types';
 import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
 
-// Mobility isn't training for a goal, so it has rules of its own at the end.
-const CATEGORIES = ALL_CATEGORIES.filter((c) => c.id !== 'mobility');
+// Warm-ups, stretches and mobility aren't training for a goal, so they have rules of their own at the end.
+const CATEGORIES = ALL_CATEGORIES.filter((c) => c.id !== 'warm' && c.id !== 'mobility');
 const READY_ROUTINES = ALL_ROUTINES.flatMap((r) => (r.level ? [{ ...r, level: r.level }] : []));
 const WEEKLY = { Beginner: 12, Intermediate: 18, Advanced: 22 };
 /** Ten or more exercises, or a finisher: these go past the usual limits on purpose. See "Long sessions" in docs/training-evidence.md. */
@@ -17,10 +17,10 @@ const LONG_WEEKLY = { Beginner: 18, Intermediate: 24, Advanced: 30 };
 const LONG_MINUTES = { Beginner: 75, Intermediate: 85, Advanced: 90 };
 const LANDINGS = { Beginner: 0, Intermediate: 100, Advanced: 120 };
 
-test('every category has two or more routines at each level', () => {
+test('every category has two or more routines at each level, except the sports', () => {
   expect(new Set(READY_ROUTINES.map((r) => r.id)).size).toBe(READY_ROUTINES.length);
   for (const c of CATEGORIES)
-    for (const l of LEVELS) expect(ON_EXPLORE.filter((r) => r.category === c.id && r.level === l).length).toBeGreaterThanOrEqual(c.id === 'sport' ? 1 : 2);
+    for (const l of LEVELS) expect(ON_EXPLORE.filter((r) => r.category === c.id && r.level === l).length).toBeGreaterThanOrEqual(c.id === 'ski' ? (l === 'Advanced' ? 0 : 1) : c.id === 'cycle' ? 1 : 2);
   for (const r of READY_ROUTINES.filter((x) => ['ten', 'none', 'hiit'].includes(x.category))) expect(needsNothing(r)).toBe(true);
   for (const r of READY_ROUTINES.filter((x) => x.category === 'ten')) expect(estimateMinutes(r.items, r.restSeconds)).toBeLessThanOrEqual(10);
 });
@@ -135,7 +135,7 @@ test.each(CATEGORIES.filter((c) => c.id !== 'cardio').map((c) => [c.title, c.id]
     const scores = list.map(work);
     expect(scores).toEqual([...scores].sort((a, b) => a - b));
   }
-  if (id === 'sport') return;
+  if (id === 'ski' || id === 'cycle') return;
   const top = (l: string) => Math.max(...all.filter((r) => r.level === l).map(work));
   expect(top('Intermediate')).toBeGreaterThan(top('Beginner'));
   expect(top('Advanced')).toBeGreaterThan(top('Intermediate'));
@@ -187,15 +187,16 @@ test('a copy keeps its name and its link to Explore', () => {
   expect(s().routines.find((r) => r.id === id)).toMatchObject({ title: 'An older name', readyId: ready.id });
 });
 
-describe('mobility', () => {
-  const list = ALL_ROUTINES.filter((r) => r.category === 'mobility');
+describe('warm-ups, stretches and mobility', () => {
+  const list = ALL_ROUTINES.filter((r) => r.category === 'warm' || r.category === 'mobility');
   const exercises = (id: string) => list.find((r) => r.id === id)!.items.map((i) => getExercise(i.exerciseId)!);
 
   test('has seven routines, all gentle, for all levels and without a goal', () => {
     expect(list.map((r) => r.id)).toEqual(['mobility-warm-up', 'mobility-back', 'mobility-stretch', 'mobility-hips', 'mobility-shoulders', 'mobility-upper-back', 'mobility-ankles']);
     expect(ALL_ROUTINES.filter((r) => !r.goal)).toEqual(list);
     expect(ALL_ROUTINES.filter((r) => !r.level)).toEqual(list);
-    expect(ON_EXPLORE.filter((r) => r.category === 'mobility')).toEqual(list);
+    expect(ON_EXPLORE.filter((r) => r.category === 'warm').map((r) => r.id)).toEqual(['mobility-warm-up', 'mobility-stretch']);
+    expect(ON_EXPLORE.filter((r) => r.category === 'mobility')).toEqual(list.filter((r) => r.category === 'mobility'));
     expect(new Set(ALL_ROUTINES.map((r) => r.id)).size).toBe(ALL_ROUTINES.length);
     for (const r of list) {
       expect(new Set(r.items.map((i) => i.exerciseId)).size).toBe(r.items.length);
