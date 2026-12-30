@@ -3,8 +3,9 @@ import { READY_ROUTINES } from '@/data/routines';
 import { runShortcut, useQuickStart } from '@/lib/app-shortcut';
 import { linesFor } from '@/components/week-list';
 import { dayRange } from '@/lib/format';
-import { changeItem, copyAt, copyOf } from '@/lib/routine';
+import { changeItem, copyAt, copyOf, pairItem } from '@/lib/routine';
 import { useStore } from '@/lib/store';
+import { runsOf } from '@/lib/superset';
 import { focusOf } from '@/lib/trainer';
 import { buildPlan, listed, nextRoutine } from '@/lib/training';
 import type { PlanItem, Profile, Routine, Workout } from '@/lib/types';
@@ -331,4 +332,32 @@ test('adding to a routine starts from the muscles it trains', () => {
   expect(focusIn({}, weekly(), null)).toEqual([]);
   store().start({ title: 'Back and chest', items: [] });
   expect(focusIn({}, weekly(), store().active)).toEqual(['chest', 'back']);
+});
+
+describe('supersets on a day', () => {
+  const pairs = (items: PlanItem[]) => runsOf(items).map((run) => run.map((i) => items[i].exerciseId).join('+'));
+  const pair = (every: boolean, id: string, partner: string | null) => store().editDay(WED, every, (items) => pairItem(items, id, 0, partner));
+  const own = () => store().routines.find((r) => r.id === on(WED).routine!.id)!.items;
+
+  it('joins and separates for one day, and goes back to the usual', () => {
+    const [a, b] = ids(own());
+    pair(false, a, b);
+    expect(pairs(on(WED).items)[0]).toBe(`${a}+${b}`);
+    expect(pairs(own())[0]).toBe(a);
+    pair(false, b, null);
+    expect(on(WED).items).toEqual(own());
+    expect(store().profile!.week!.once ?? {}).toEqual({});
+  });
+  it('changes the routine itself, and the day where the two are still side by side', () => {
+    const [a, b, c] = ids(own());
+    store().editDay(WED, false, (items) => changeItem(items, b, 0, null));
+    pair(true, a, b);
+    expect(pairs(own())[0]).toBe(`${a}+${b}`);
+    expect(pairs(on(WED).items).slice(0, 2)).toEqual([a, c]);
+  });
+  it('joins the last exercise with the one above', () => {
+    const [y, z] = ids(own()).slice(-2);
+    pair(false, z, y);
+    expect(pairs(on(WED).items).at(-1)).toBe(`${y}+${z}`);
+  });
 });

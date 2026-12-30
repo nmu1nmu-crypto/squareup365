@@ -37,7 +37,15 @@ export function joinNext<X extends Grouped>(list: X[], index: number): X[] {
 export function leaveRun<X extends Grouped>(list: X[], index: number): X[] {
   const run = runAt(list, index);
   const group = spare(list);
-  return list.map((x, i) => (i === index ? without(x) : i > index && run.includes(i) ? { ...x, group } : x));
+  const next = list.map((x, i) => (i === index ? without(x) : i > index && run.includes(i) ? { ...x, group } : x));
+  // Whoever is left alone is no longer marked either, so a list that is back to how it was also looks the same.
+  return next.map((x, i) => (run.includes(i) && x.group && runAt(next, i).length < 2 ? without(x) : x));
+}
+
+/** What an exercise can be joined with: the one below it, or the one above when it's last. Null when it is already with that one. */
+export function partnerOf(list: readonly Grouped[], index: number): number | null {
+  const other = index < list.length - 1 ? index + 1 : index - 1;
+  return index < 0 || other < 0 || runAt(list, index).includes(other) ? null : other;
 }
 
 /** Puts an exercise somewhere else. Dropped inside a superset it joins it, and dragged out of its own it leaves it. */

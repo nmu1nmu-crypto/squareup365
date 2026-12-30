@@ -4,8 +4,9 @@ import { View } from 'react-native';
 import { getExercise } from '@/data/exercises';
 import { dose } from '@/lib/format';
 import { WEEKDAYS } from '@/lib/options';
-import { changeItem, EMPTY_TITLE, infoOf, nameOf, sourceOf } from '@/lib/routine';
+import { changeItem, EMPTY_TITLE, indexOfItem, infoOf, nameOf, pairItem, sourceOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
+import { partnerOf, runAt } from '@/lib/superset';
 import { offerUndo } from '@/lib/undo';
 import { listed, startSets, targetReps } from '@/lib/training';
 import type { PlanItem, Routine } from '@/lib/types';
@@ -168,7 +169,7 @@ export function QuickStartSheet({ open, week, onClose }: { open: boolean; week: 
   );
 }
 
-/** One exercise on a day: change how much, swap it or take it out, for that day or for good. */
+/** One exercise on a day: change how much, swap it, join it as a superset or take it out, for that day or for good. */
 export function DayItemSheet({ day, item, copy, onClose }: { day: WeekDay; item: PlanItem | null; copy: number; onClose: () => void }) {
   const [last, setLast] = useState(item);
   const [scope, setScope] = useState<Scope>('once');
@@ -186,6 +187,17 @@ export function DayItemSheet({ day, item, copy, onClose }: { day: WeekDay; item:
     useStore.getState().editDay(day.at, every, (items) => changeItem(items, shown.exerciseId, copy, c));
     onClose();
   };
+  // The list this changes: the routine's own can differ from the day's.
+  const list = every ? day.routine.items : day.items;
+  const at = indexOfItem(list, shown.exerciseId, copy);
+  const joined = at >= 0 && runAt(list, at).length > 1;
+  const other = partnerOf(list, at);
+  const partner = other === null ? undefined : getExercise(list[other].exerciseId);
+  // Keeps a new amount that wasn't saved yet.
+  const pair = (withId: string | null) => {
+    useStore.getState().editDay(day.at, every, (items) => changeItem(pairItem(items, shown.exerciseId, copy, withId), shown.exerciseId, copy, amount));
+    onClose();
+  };
   return (
     <Sheet open={!!item} onClose={onClose} title={ex.name} detail={dose(ex, shown.sets, shown.reps)}>
       <ScopePicker day={day} routine={day.routine} value={scope} onChange={setScope} />
@@ -193,6 +205,8 @@ export function DayItemSheet({ day, item, copy, onClose }: { day: WeekDay; item:
       {Object.keys(amount).length > 0 && <Button label="Save" onPress={() => change(amount)} />}
       <View>
         <SheetRow first icon="swap" title="Swap for another exercise" onPress={() => { onClose(); router.push({ pathname: '/add-exercise', params: { day: String(day.at), swap: shown.exerciseId, copy: String(copy), ...(every && { every: '1' }) } }); }} />
+        {partner && <SheetRow icon="link" title={`Superset with ${partner.name}`} detail="Back to back, then one rest" onPress={() => pair(partner.id)} />}
+        {joined && <SheetRow icon="unlink" title="Take out of the superset" onPress={() => pair(null)} />}
         <SheetRow icon="trash" title={every ? `Remove from ${nameOf(day.routine)}` : `Remove ${day.today ? 'for today' : `this ${WEEKDAYS[day.weekday]}`}`} onPress={() => change(null)} />
       </View>
     </Sheet>

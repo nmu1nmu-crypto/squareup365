@@ -5,7 +5,7 @@ import { pairOf, READY_WEEKS, type ReadyWeek } from '@/data/ready-weeks';
 import { CATEGORIES, READY_ROUTINES, type ReadyRoutine } from '@/data/routines';
 import { plural } from './format';
 import { goalOf, WEEKDAYS } from './options';
-import { runsOf } from './superset';
+import { joinNext, leaveRun, partnerOf, runAt, runsOf } from './superset';
 import { estimateMinutes } from './training';
 import type { Goal, PlanItem, Routine, Workout } from './types';
 
@@ -159,6 +159,18 @@ export function tipsFor(r: Pick<ReadyRoutine, 'category' | 'restSeconds' | 'goal
 
 /** Which of several copies of the same exercise a row is. */
 export const copyAt = (items: PlanItem[], index: number): number => items.slice(0, index).filter((i) => i.exerciseId === items[index].exerciseId).length;
+
+/** Where an exercise is in a list, or -1. `copy` tells apart the same exercise listed twice. */
+export const indexOfItem = (items: PlanItem[], exerciseId: string, copy: number): number => items.findIndex((i, at) => i.exerciseId === exerciseId && copyAt(items, at) === copy);
+
+/** Joins an exercise with `partner` as a superset, or takes it out of its superset when that is null. Leaves a list alone where the two aren't side by side. */
+export function pairItem(items: PlanItem[], exerciseId: string, copy: number, partner: string | null): PlanItem[] {
+  const at = indexOfItem(items, exerciseId, copy);
+  if (at < 0) return items;
+  if (partner === null) return runAt(items, at).length > 1 ? leaveRun(items, at) : items;
+  const other = partnerOf(items, at);
+  return other !== null && items[other].exerciseId === partner ? joinNext(items, Math.min(at, other)) : items;
+}
 
 /** Changes one exercise in a list, or takes it out when `change` is null. `copy` tells apart the same exercise listed twice. */
 export function changeItem(items: PlanItem[], exerciseId: string, copy: number, change: Partial<PlanItem> | null): PlanItem[] {
