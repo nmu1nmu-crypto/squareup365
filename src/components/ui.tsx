@@ -182,10 +182,10 @@ export const ScrollLock = createContext<{ locked: boolean; lock: (on: boolean) =
 /**
  * Page scaffold. `tab` screens have no header, so they clear the status bar themselves and carry the
  * glow. `footer` is a bar with a line above it; `panel` draws its own background. `float` is one button that
- * stays put above the menu. `fill` stretches a short page down to the menu. On a page with no menu it stretches to the bottom, and that page must hide its header, because iOS lays the page out behind it. `hero` fills the top of a page that hides its header, out to the edges. `tight` closes up the gaps on a page that has a lot to show at once. Left and
+ * stays put above the menu. `header` is a page's own title and buttons, which stay in view above everything that scrolls. `fill` stretches a short page down to the menu. On a page with no menu it stretches to the bottom, and that page must hide its header, because iOS lays the page out behind it. `hero` fills the top of a page that hides its header, out to the edges, and its `bar` of buttons stays in view over it. `tight` closes up the gaps on a page that has a lot to show at once. Left and
  * right insets matter on iPhone Duo, where the system bars can sit on the side of the screen.
  */
-export function Screen({ children, tab, footer, panel, float, hero, fill, tight }: PropsWithChildren<{ tab?: boolean; tight?: boolean; fill?: boolean; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode } }>) {
+export function Screen({ children, tab, header, footer, panel, float, hero, fill, tight }: PropsWithChildren<{ tab?: boolean; tight?: boolean; fill?: boolean; header?: ReactNode; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode; bar: ReactNode } }>) {
   const t = useTheme();
   const { two } = useLayout();
   const menu = useMenuSpace() + (float ? FLOAT_SPACE : 0);
@@ -197,17 +197,33 @@ export function Screen({ children, tab, footer, panel, float, hero, fill, tight 
   useScrollToTop(scroll);
   const [locked, lock] = useState(false);
   const scrolling = useMemo(() => ({ locked, lock }), [locked]);
+  // The top of the page looks plain until something has gone under it.
+  const [moved, setMoved] = useState(false);
+  const pinned = !!header || !!hero;
+  const edge = two ? 28 : tight ? 16 : 20;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView ref={scroll} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
-        {tab && <Glow />}
+      {/* The light stays behind a title that stays put, so the title never needs a background of its own. */}
+      {tab && !!header && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}><Glow /></View>}
+      {header && (
+        <SafeAreaView edges={['top', 'left', 'right']} style={{ borderBottomWidth: 1, borderColor: moved ? t.line : 'transparent' }}>
+          <View style={[styles.header, { paddingHorizontal: edge }, !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 7, gap: 8 }]}>{header}</View>
+        </SafeAreaView>
+      )}
+      <ScrollView ref={scroll} onScroll={pinned ? (e) => setMoved(e.nativeEvent.contentOffset.y > 2) : undefined} scrollEventThrottle={32} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
+        {tab && !header && <Glow />}
         {hero?.content}
-        <SafeAreaView edges={tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: two ? 28 : 20 }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }, tight && { paddingHorizontal: two ? 28 : 16, paddingTop: 8, paddingBottom: 12, gap: 8 }]}>
+        <SafeAreaView edges={header ? (tab ? ['left', 'right'] : ['left', 'right', 'bottom']) : tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: edge }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 12, gap: 8 }, !!header && { paddingTop: tight ? 0 : 8 }]}>
           <ScrollLock value={scrolling}>{children}</ScrollLock>
         </SafeAreaView>
       </ScrollView>
-      {/* Keeps the clock on the card's colour once the hero has scrolled away. */}
-      {hero && <View pointerEvents="none" style={[styles.strip, { height: top, backgroundColor: hero.color }]} />}
+      {/* Keeps the clock on the card's colour once the hero has scrolled away, and then the buttons too. */}
+      {hero && (
+        <View pointerEvents="box-none" style={[styles.strip, moved && { backgroundColor: hero.color, borderColor: t.line }]}>
+          <View pointerEvents="none" style={{ height: top, backgroundColor: hero.color }} />
+          <SafeAreaView pointerEvents="box-none" edges={['left', 'right']}>{hero.bar}</SafeAreaView>
+        </View>
+      )}
       {float && <View pointerEvents="box-none" style={[styles.float, { bottom: under || 16 }]}>{float}</View>}
       {footer && (
         <SafeAreaView edges={['left', 'right', 'bottom']} style={{ borderTopWidth: 1, borderColor: t.line, backgroundColor: t.bg }}>
@@ -279,7 +295,8 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1 },
   stepButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   field: { height: 50, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
-  strip: { position: 'absolute', top: 0, left: 0, right: 0 },
+  strip: { position: 'absolute', top: 0, left: 0, right: 0, borderBottomWidth: 1, borderColor: 'transparent' },
+  header: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: 7, gap: 16 },
   float: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 14 },
   page: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: 32, gap: 16 },
   footer: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12 },

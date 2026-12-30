@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { BackCareAdvice } from '@/components/back-care';
 import { ReadyItems, ReadyWords } from '@/components/ready-items';
 import { ReadyWeekPage } from '@/components/ready-week';
-import { RoutineHero, STAGE } from '@/components/routine-hero';
+import { RoutineBar, RoutineHero, STAGE } from '@/components/routine-hero';
 import { Button, Card, Columns, Row, Screen, T } from '@/components/ui';
 import { RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
@@ -35,8 +35,8 @@ function ReadyRoutinePage({ id }: { id: string }) {
 
   return (
     <Screen
-      hero={{ color: STAGE, content: (
-        <RoutineHero exerciseId={readyLead(r.id)} height={300} fallback="/ready">
+      hero={{ color: STAGE, bar: <RoutineBar fallback="/ready" />, content: (
+        <RoutineHero exerciseId={readyLead(r.id)} height={300}>
           <ReadyWords card={r} facts={[[estimateMinutes(r.items, r.restSeconds), 'minutes'], [r.timesPerWeek, 'days a week'], [r.restSeconds, 'seconds rest']]} kit={kit} />
         </RoutineHero>
       ) }}

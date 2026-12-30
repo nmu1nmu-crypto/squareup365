@@ -53,13 +53,16 @@ export default function Explore() {
   const across = two ? 340 : Math.min(380, width - edge * 2 - 16);
 
   return (
-    <Screen fill>
-      <View style={styles.bar}>
-        {/* A page opened from a link has nothing behind it. */}
-        <IconButton round icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/routines'))} />
-        <T v="strong" header style={styles.title}>Explore</T>
-        <View style={styles.bar} />
-      </View>
+    <Screen
+      fill
+      header={
+        <View style={styles.bar}>
+          {/* A page opened from a link has nothing behind it. */}
+          <IconButton round icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/routines'))} />
+          <T v="strong" header style={styles.title}>Explore</T>
+          <View style={styles.bar} />
+        </View>
+      }>
       <View style={{ gap: 2 }}>
         <Row>
           <Pressable accessibilityRole="button" accessibilityLabel={`${CATEGORIES.find((k) => k.id === kind)!.title}, ${cards.length} to choose from. Change the kind of workout`} onPress={() => setSheet('kind')} style={({ pressed }) => [styles.kind, { opacity: pressed ? 0.7 : 1 }]}>

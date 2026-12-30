@@ -179,16 +179,20 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     <Screen
       tab
       tight={!focus}
-      panel={just ? <SetTimer setLabel="" startedAt={workout.startedAt} restSeconds={rest} action="End workout" onAction={() => setMenu('end')} /> : count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} load={load} target={target} startedAt={workout.startedAt} restSeconds={rest} action={action} onAction={advance} />}>
-      <Row>
-        <View style={{ flex: 1 }}>
-          <T v="strong" tone="text" header={!focus} numberOfLines={focus ? undefined : 1} style={!focus && { fontSize: 17, lineHeight: 22 }}>{workout.title}</T>
-          {focus ? <T v="small">Exercise {index + 1} of {count}{run.length > 1 && (upIn !== index && restEndsAt !== null ? `, next ${getExercise(workout.exercises[upIn].exerciseId)!.name}` : `, superset ${run.indexOf(index) + 1} of ${run.length}`)}</T> : count > 0 && <T v="small" numberOfLines={1}>{just ? (doneSets ? `${started} of ${plural(count, 'exercise')} done` : 'Train at your own pace') : doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
-        </View>
-        <IconButton icon="more" label="Workout options" onPress={() => setMenu('workout')} />
-        {!just && <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />}
-      </Row>
-      {!focus && !just && count > 0 && <Bar fraction={doneSets / allSets} height={4} />}
+      panel={just ? <SetTimer setLabel="" startedAt={workout.startedAt} restSeconds={rest} action="End workout" onAction={() => setMenu('end')} /> : count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} load={load} target={target} startedAt={workout.startedAt} restSeconds={rest} action={action} onAction={advance} />}
+      header={
+        <>
+          <Row>
+            <View style={{ flex: 1 }}>
+              <T v="strong" tone="text" header={!focus} numberOfLines={focus ? undefined : 1} style={!focus && { fontSize: 17, lineHeight: 22 }}>{workout.title}</T>
+              {focus ? <T v="small">Exercise {index + 1} of {count}{run.length > 1 && (upIn !== index && restEndsAt !== null ? `, next ${getExercise(workout.exercises[upIn].exerciseId)!.name}` : `, superset ${run.indexOf(index) + 1} of ${run.length}`)}</T> : count > 0 && <T v="small" numberOfLines={1}>{just ? (doneSets ? `${started} of ${plural(count, 'exercise')} done` : 'Train at your own pace') : doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
+            </View>
+            <IconButton icon="more" label="Workout options" onPress={() => setMenu('workout')} />
+            {!just && <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />}
+          </Row>
+          {!focus && !just && count > 0 && <Bar fraction={doneSets / allSets} height={4} />}
+        </>
+      }>
       {focus && exercise ? (
         <Focus exercise={exercise} sets={entry.sets} timedId={timed?.s.id} onEdit={() => setTimer({ timerSmall: true })} guided={big} onGuide={() => guide(exercise.id)} />
       ) : (

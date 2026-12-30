@@ -38,8 +38,7 @@ export default function History() {
   const earned = awards(workouts, goalsOf(profile).week);
 
   return (
-    <Screen tab>
-      <T v="title" header>History</T>
+    <Screen tab header={<T v="title" header>History</T>}>
       <Columns>
         <>
           <WeekCard from={from} thisWeek={thisWeek} oldest={done.length ? weekStart(done[done.length - 1].finishedAt!).getTime() : thisWeek} workouts={workouts} stats={stats} onWeek={setWeek} />

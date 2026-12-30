@@ -44,15 +44,19 @@ export default function Routines() {
   };
 
   return (
-    <Screen tab float={<ExploreButton />}>
-      <Row>
-        <T v="title" header numberOfLines={1} style={[{ flex: 1 }, width < 380 && { fontSize: width < 340 ? 18 : 24 }]}>Routines</T>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <GoalPill now={now} />
-          <RoundButton icon="more" label="Page options" onPress={() => setMenu(true)} />
-          <RoundButton primary icon="plus" label="New routine" onPress={() => setMaking(true)} />
-        </View>
-      </Row>
+    <Screen
+      tab
+      float={<ExploreButton />}
+      header={
+        <Row>
+          <T v="title" header numberOfLines={1} style={[{ flex: 1 }, width < 380 && { fontSize: width < 340 ? 18 : 24 }]}>Routines</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <GoalPill now={now} />
+            <RoundButton icon="more" label="Page options" onPress={() => setMenu(true)} />
+            <RoundButton primary icon="plus" label="New routine" onPress={() => setMaking(true)} />
+          </View>
+        </Row>
+      }>
       <Columns>
         <UpNext now={now} week={week} />
         <>

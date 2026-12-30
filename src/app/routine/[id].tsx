@@ -5,7 +5,7 @@ import { BackCareNote } from '@/components/back-care';
 import { Poster } from '@/components/demo';
 import { Dose } from '@/components/dose';
 import { DragList } from '@/components/drag-list';
-import { RoutineHero, STAGE } from '@/components/routine-hero';
+import { RoutineBar, RoutineHero, STAGE } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { Joined } from '@/components/superset';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
@@ -83,17 +83,18 @@ function Editor({ routine }: { routine: Routine }) {
 
   return (
     <Screen
-      hero={{ color: STAGE, content: (
-        <RoutineHero
-          exerciseId={leadOf(routine)}
-          height={190}
+      hero={{ color: STAGE, bar: (
+        <RoutineBar
           fallback="/routines"
           actions={
             <>
               <IconButton round icon="share" label="Share" disabled={!items.length} onPress={() => void share()} />
               <IconButton round icon="more" label="Routine options" onPress={() => setChoice({ id, mode: 'menu' })} />
             </>
-          }>
+          }
+        />
+      ), content: (
+        <RoutineHero below exerciseId={leadOf(routine)} height={190}>
           <View style={{ gap: 4 }}>
             <TextInput accessibilityLabel="Routine name" placeholder="Name this routine" placeholderTextColor={t.muted} value={routine.title} onChangeText={(v) => updateRoutine(id, { title: v })} maxLength={40} returnKeyType="done" style={[styles.name, { color: t.text, fontSize: nameSize }]} />
             <T>{infoOf(items, routine.restSeconds)}</T>

@@ -14,7 +14,7 @@ import { weekRoutines } from '@/lib/week';
 import { DayPicker } from './choices';
 import { Icon } from './icon';
 import { ReadyItems, ReadyWords } from './ready-items';
-import { RoutineHero, STAGE } from './routine-hero';
+import { RoutineBar, RoutineHero, STAGE } from './routine-hero';
 import { Sheet } from './sheet';
 import { Button, Card, Columns, Screen, T } from './ui';
 
@@ -35,8 +35,8 @@ export function ReadyWeekPage({ week: w }: { week: ReadyWeek }) {
 
   return (
     <Screen
-      hero={{ color: STAGE, content: (
-        <RoutineHero exerciseId={readyLead(w.id)} height={300} fallback="/ready">
+      hero={{ color: STAGE, bar: <RoutineBar fallback="/ready" />, content: (
+        <RoutineHero exerciseId={readyLead(w.id)} height={300}>
           <ReadyWords card={w} facts={[[least === most ? most : `${least}–${most}`, 'minutes'], [usualDays(w).length, 'days a week'], [w.workouts.length, 'workouts']]} kit={kitFor(all)} />
         </RoutineHero>
       ) }}

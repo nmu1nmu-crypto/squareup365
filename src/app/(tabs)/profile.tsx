@@ -54,8 +54,7 @@ export default function ProfileTab() {
 
   return (
     <TextStep value={1}>
-      <Screen tab>
-        <T v="title" header>Profile</T>
+      <Screen tab header={<T v="title" header>Profile</T>}>
         <Columns>
           <>
             <Tours />

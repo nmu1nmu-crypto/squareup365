@@ -186,15 +186,19 @@ function Today() {
   const quickStart = <QuickStartSheet open={quick} week={bySession ? sessions : week} onClose={() => setQuick(false)} />;
   if (whole && bySession && sessions.length) {
     return (
-      <Screen tab fill>
-        <Row>
-          <View style={{ flex: 1 }}>
-            <T v="small" tone="muted">{longDate(now)}</T>
-            <T v="title" header style={titleSize}>All sessions</T>
-            <T v="small">{round.done} of {sessions.length} done, in order on any day</T>
-          </View>
-          {buttons}
-        </Row>
+      <Screen
+        tab
+        fill
+        header={
+          <Row>
+            <View style={{ flex: 1 }}>
+              <T v="small" tone="muted">{longDate(now)}</T>
+              <T v="title" header style={titleSize}>All sessions</T>
+              <T v="small">{round.done} of {sessions.length} done, in order on any day</T>
+            </View>
+            {buttons}
+          </Row>
+        }>
         <SessionList sessions={sessions} next={round.next} below={ORDER_BUTTON} onOpen={(d) => setPicked(d.at)} onStart={(d) => start(sessionOf(d.routine, d.items))} />
         <Button kind="quiet" icon="swap" label="Change the order" onPress={() => setOrdering(true)} style={styles.round} />
         <SessionOrderSheet open={ordering} sessions={sessions} started={round.done > 0} onClose={() => setOrdering(false)} />
@@ -204,14 +208,18 @@ function Today() {
   }
   if (whole && !bySession) {
     return (
-      <Screen tab fill>
-        <Row>
-          <View style={{ flex: 1 }}>
-            <T v="small" tone="muted">{dayRange(week[0].at, week[6].at)}{planned > 0 && `, ${done} of ${planned} done`}</T>
-            <T v="title" header style={titleSize}>This week</T>
-          </View>
-          {buttons}
-        </Row>
+      <Screen
+        tab
+        fill
+        header={
+          <Row>
+            <View style={{ flex: 1 }}>
+              <T v="small" tone="muted">{dayRange(week[0].at, week[6].at)}{planned > 0 && `, ${done} of ${planned} done`}</T>
+              <T v="title" header style={titleSize}>This week</T>
+            </View>
+            {buttons}
+          </Row>
+        }>
         <WeekList week={week} onOpen={(d) => setPicked(d.at)} onStart={(d) => start(sessionOf(d.routine!, d.items))} />
         {!planned && <Button icon="today" label="Plan my week" onPress={() => router.push('/plan')} style={styles.round} />}
         {quickStart}
@@ -220,8 +228,9 @@ function Today() {
   }
 
   return (
-    <Screen tab>
-      <View>
+    <Screen
+      tab
+      header={
         <Row>
           <View style={{ flex: 1 }}>
             <T v="small" tone="muted">{longDate(bySession ? now : day.at)}</T>
@@ -229,8 +238,9 @@ function Today() {
           </View>
           {buttons}
         </Row>
-        {bySession ? <T v="small">Do the next one whenever it suits you.</T> : !profile.hideQuotes && day.today && <T v="small">{quoteFor(now)}</T>}
-      </View>
+      }>
+      {/* Close under the title, but it scrolls away. */}
+      {bySession ? <T v="small" style={styles.under}>Do the next one whenever it suits you.</T> : !profile.hideQuotes && day.today && <T v="small" style={styles.under}>{quoteFor(now)}</T>}
       {bySession ? <SessionStrip sessions={sessions} next={round.next} done={round.done} open={session?.at} onPick={(d) => setPicked(d.at)} /> : <WeekStrip week={week} open={day.at} onPick={(d) => setPicked(d.today && !weekView ? null : d.at)} />}
       <Columns>
         {card}
@@ -359,6 +369,7 @@ function Tile({ letter, number, label, done, on, bright, dot, wide, onPress }: {
 const ORDER_BUTTON = 64;
 
 const styles = StyleSheet.create({
+  under: { marginTop: -8 },
   day: { width: '100%', maxWidth: 52, height: 52, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
   card: { backgroundColor: '#000', borderRadius: 26, padding: 16, gap: 10 },
   main: { borderRadius: 26 },
