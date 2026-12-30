@@ -40,8 +40,8 @@ const KIT_FILTERS: { value: KitFilter; label: string; title: string }[] = [
   { value: 'mine', label: 'My equipment', title: 'Only what I have equipment for' },
 ];
 
-/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap. `startAt` opens on one body part, and `without` leaves an exercise out. Those in `added` get a green tick and can't be picked again. Your own exercises have an x to delete them. */
-export function ExerciseList({ onPick, map, startAt, without, added }: { added?: string[]; map?: boolean; startAt?: BodyPart; without?: string; onPick: (e: Exercise, locked: boolean) => void }) {
+/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap, folded away until it's opened. `startAt` opens with those body parts chosen, and `without` leaves an exercise out. Those in `added` get a green tick and can't be picked again. Your own exercises have an x to delete them. */
+export function ExerciseList({ onPick, map, startAt, without, added }: { added?: string[]; map?: boolean; startAt?: BodyPart[]; without?: string; onPick: (e: Exercise, locked: boolean) => void }) {
   const t = useTheme();
   const { width, two } = useLayout();
   const entitlement = useEntitlement();
@@ -50,25 +50,30 @@ export function ExerciseList({ onPick, map, startAt, without, added }: { added?:
   const [choosing, setChoosing] = useState(false);
   const profile = useStore((s) => s.profile);
   const custom = useStore((s) => s.customExercises);
-  const [group, setGroup] = useState<BodyPart | Special | null>(startAt ?? null);
+  // Any number at once. An exercise shows if it's in one of them, and with none chosen everything shows.
+  const [groups, setGroups] = useState<(BodyPart | Special)[]>(startAt ?? []);
+  const [mapOpen, setMapOpen] = useState(false);
   // Kept after the question closes, so its text doesn't vanish while it fades out.
   const [chosen, setChosen] = useState<Exercise | null>(null);
   const [asking, setAsking] = useState(false);
-  const part = !group || isSpecial(group) ? null : group;
+  const toggle = (g: BodyPart | Special) => setGroups((now) => (now.includes(g) ? now.filter((x) => x !== g) : [...now, g]));
   const columns = width >= 900 ? 4 : two ? 3 : 2;
 
   const place = useMemo(() => new Map(EXERCISES.map((e, i) => [e.id, i])), []);
   const index = useMemo(() => exerciseIndex([...custom.filter((c) => !c.deletedAt).map(toExercise), ...EXERCISES].filter((e) => e.id !== without)), [custom, without]);
   const found = useMemo(() => searchExercises(index, query), [index, query]);
   const shown = useMemo(
-    () => found.items.filter((e) => (kit !== 'none' || noEquipment(e)) && (kit !== 'mine' || !profile || fits(e, profile)) && inGroup(e, group)),
-    [found, group, kit, profile],
+    () => found.items.filter((e) => (kit !== 'none' || noEquipment(e)) && (kit !== 'mine' || !profile || fits(e, profile)) && (!groups.length || groups.some((g) => inGroup(e, g)))),
+    [found, groups, kit, profile],
   );
   const searching = query.trim() !== '';
   // Something we don't have. A search about pain gets advice instead.
   const missing = searching && found.backCare === undefined && (found.close || !found.items.length);
   // Matches that the chosen muscle or equipment filter is hiding.
-  const hidden = searching && !shown.length ? found.items.length : 0;
+  const hidden = searching ? found.items.length - shown.length : 0;
+  const showHidden = (label: string) => <Button kind="quiet" label={label} onPress={() => { setGroups([]); setKit(null); }} />;
+
+  const chosenLabel = groups.length ? groups.map(labelOf).join(', ') : 'All muscles';
 
   return (
     <>
@@ -76,27 +81,31 @@ export function ExerciseList({ onPick, map, startAt, without, added }: { added?:
       {/* While you search, the map and unused muscle buttons step aside so results sit right under the box. */}
       {map && !searching && (
         <Card style={styles.map}>
-          <View style={{ flex: 1, paddingTop: 16, gap: 2 }}>
-            <T v="small" tone="soft">Tap a muscle</T>
-            <T v="heading" style={width < 600 && { fontSize: 17, lineHeight: 22 }}>{group ? labelOf(group) : 'All muscles'}</T>
-            <T v="small">{plural(shown.length, 'exercise')}</T>
-          </View>
-          <BodyMap levels={part ? { [part]: 1 } : {}} onToggle={(p) => setGroup(p === part ? null : p)} height={width < 340 ? 168 : width < 380 ? 204 : 236} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Tap a muscle, ${chosenLabel}`} accessibilityState={{ expanded: mapOpen }} aria-expanded={mapOpen} onPress={() => setMapOpen(!mapOpen)} style={({ pressed }) => [styles.mapHead, { opacity: pressed ? 0.6 : 1 }]}>
+            <Icon name="figure" size={22} color={t.ink} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T v="strong">Tap a muscle</T>
+              <T v="small" tone="muted">{chosenLabel} · {plural(shown.length, 'exercise')}</T>
+            </View>
+            <Icon name={mapOpen ? 'up' : 'down'} size={20} color={t.muted} />
+          </Pressable>
+          {mapOpen && <BodyMap levels={Object.fromEntries(groups.filter((g) => !isSpecial(g)).map((g) => [g, 1]))} onToggle={toggle} height={width < 340 ? 168 : width < 380 ? 204 : 236} />}
         </Card>
       )}
       <FilterBar
         label="Filters"
         filters={[
           { key: 'kit', label: KIT_FILTERS.find((k) => k.value === kit)?.label ?? 'Equipment', icon: 'exercises', on: !!kit, onPress: () => setChoosing(true) },
-          ...(searching ? (group ? [null, group] : []) : [null, ...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])]).map((p) => ({ key: p ?? 'all', label: p ? labelOf(p) : 'All', on: p === group, onPress: () => setGroup(p) })),
+          ...(!searching || groups.length ? [{ key: 'all', label: 'All', on: !groups.length, onPress: () => setGroups([]) }] : []),
+          ...(searching ? groups : [...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])]).map((g) => ({ key: g, label: labelOf(g), on: groups.includes(g), onPress: () => toggle(g) })),
         ]}
       />
-      {(group === 'backCare' || found.backCare) && <BackCareNote />}
+      {(groups.includes('backCare') || found.backCare) && <BackCareNote />}
       {missing && <AskForIt kind="exercise" query={query} />}
-      {hidden > 0 ? (
+      {hidden > 0 && !shown.length ? (
         <View style={{ gap: 10, alignItems: 'flex-start' }}>
           <T tone="muted">Nothing matches with the filters you picked.</T>
-          <Button kind="quiet" label={`Show ${plural(hidden, 'exercise')} without filters`} onPress={() => { setGroup(null); setKit(null); }} />
+          {showHidden(`Show ${plural(hidden, 'exercise')} without filters`)}
         </View>
       ) : !shown.length ? (
         <T tone="muted">{kit ? 'Nothing matches. Try another word or body part, or turn off the equipment filter.' : 'Nothing matches. Try another word or body part.'}</T>
@@ -127,6 +136,7 @@ export function ExerciseList({ onPick, map, startAt, without, added }: { added?:
           );
         })}
       </View>
+      {hidden > 0 && shown.length > 0 && showHidden(`Show ${hidden} more without filters`)}
       <Sheet open={choosing} onClose={() => setChoosing(false)} title="Equipment">
         <View>
           {[{ value: null, title: 'Show everything' }, ...KIT_FILTERS].map((k, i) => <SheetRow key={k.title} first={i === 0} icon={i === 0 ? 'list' : i === 1 ? 'figure' : 'exercises'} title={k.title} on={k.value === kit} onPress={() => { setKit(k.value); setChoosing(false); }} />)}
@@ -152,7 +162,8 @@ export function DeleteExercise({ open, exercise, onClose, onDeleted }: { open: b
 }
 
 const styles = StyleSheet.create({
-  map: { flexDirection: 'row', paddingVertical: 8, paddingRight: 6, gap: 0, backgroundColor: '#000' },
+  map: { paddingVertical: 6, gap: 4, backgroundColor: '#000' },
+  mapHead: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
   item: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   lock: { position: 'absolute', top: 8, right: 8, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' },
