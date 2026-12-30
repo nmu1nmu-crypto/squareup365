@@ -28,6 +28,8 @@ export type Exercise = {
   id: string;
   name: string;
   bodyPart: BodyPart;
+  /** Also listed under this body part's filter. Plans, balance and progress still go by `bodyPart` alone. */
+  alsoUnder?: BodyPart;
   level: 'Beginner' | 'Intermediate';
   equipment: string;
   /** What you must have. Any one item from each group will do. */
@@ -492,6 +494,33 @@ export const EXERCISES: Exercise[] = [
       'Lean back slightly and lift your chest.',
       'Pull the bar to your upper chest, driving elbows down.',
       'Let the bar rise slowly until your arms are straight.',
+    ],
+  },
+  {
+    id: 'single-arm-lat-pulldown',
+    name: 'Single-arm lat pulldown',
+    bodyPart: 'back',
+    level: 'Beginner',
+    perSide: true,
+    equipment: 'Cable machine with single handle',
+    needs: [['cable', 'lat-pulldown']],
+    load: 'machine',
+    manual: true,
+    startKg: 10,
+    stepKg: 2.5,
+    tempo: { lower: 2, pause: 0.5, lift: 1 },
+    liftWord: 'Pull',
+    muscles: [
+      { name: 'Lats', part: 'back', effort: 'main' },
+      { name: 'Biceps', part: 'biceps', effort: 'strong' },
+      { name: 'Rear delts', part: 'shoulders', effort: 'light' },
+      { name: 'Mid back', part: 'back', effort: 'light' },
+    ],
+    cues: [
+      'Clip a single handle to the high pulley. Sit with your thighs snug under the pad.',
+      'Start with your arm straight above you and your other hand on your thigh.',
+      'Pull your elbow down towards your hip without leaning or twisting.',
+      'Let your arm rise slowly until it is straight. Finish one side, then swap.',
     ],
   },
   {
@@ -974,6 +1003,7 @@ export const EXERCISES: Exercise[] = [
     id: 'face-pull',
     name: 'Face pull',
     bodyPart: 'shoulders',
+    alsoUnder: 'back',
     level: 'Beginner',
     small: true,
     equipment: 'Cable machine with rope',
@@ -4672,6 +4702,9 @@ export const EXERCISES: Exercise[] = [
     ],
   },
 ];
+
+/** Whether an exercise is listed when you filter by a body part. */
+export const isUnder = (e: Exercise, part: BodyPart) => e.bodyPart === part || e.alsoUnder === part;
 
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 let custom = new Map<string, Exercise>();

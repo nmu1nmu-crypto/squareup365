@@ -1,4 +1,4 @@
-import { EXERCISES } from '@/data/exercises';
+import { EXERCISES, isUnder } from '@/data/exercises';
 import { toExercise } from '@/lib/library';
 import { exerciseIndex, searchEquipment, searchExercises } from '@/lib/search';
 
@@ -19,6 +19,8 @@ describe('exercise search', () => {
     ['ohp', 'Barbell overhead press'],
     ['front raises', 'Dumbbell front raise'],
     ['plate raise', 'Plate front raise'],
+    ['one arm lat pulldown', 'Single-arm lat pulldown'],
+    ['lat pulldown', 'Lat pulldown'],
     ['pec deck', 'Pec fly machine'],
     ['flyes', 'Dumbbell fly'],
     ['farmers walk', 'Farmer’s carry'],
@@ -116,4 +118,11 @@ describe('equipment search', () => {
     expect(searchEquipment('machines').items).toEqual(expect.arrayContaining(['leg-press', 'hip-abductor', 'cable']));
     expect(searchEquipment('bench').items.every((i) => i.includes('bench'))).toBe(true);
   });
+});
+
+it('lists face pulls under Back as well as Shoulders', () => {
+  const under = (part: 'back' | 'shoulders') => EXERCISES.filter((e) => isUnder(e, part)).map((e) => e.id);
+  expect(under('back')).toEqual(expect.arrayContaining(['face-pull', 'single-arm-lat-pulldown']));
+  expect(under('shoulders')).toContain('face-pull');
+  expect(under('shoulders')).not.toContain('single-arm-lat-pulldown');
 });
