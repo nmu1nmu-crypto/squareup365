@@ -2,12 +2,12 @@ import type { IconName } from '@/components/icon';
 import { EXERCISES, getExercise, type Exercise } from '@/data/exercises';
 import type { Aim, AimKind, Change, Check, Feel, Review } from './ask-types';
 import { call, cleanWorkouts, libraryOf, weeklySets } from './coach';
-import { fromUnit, toUnit } from './format';
+import { dose, fromUnit, plural, toUnit } from './format';
 import { splice } from './list';
 import { isLeftOut } from './movements';
 import { nights, type Recovery } from './readiness';
 import { redact } from './redact';
-import { nameOf } from './routine';
+import { nameOf, restWords } from './routine';
 import { experienceOf, fits, suits } from './setup';
 import { useStore } from './store';
 import { estimateMinutes, finished, newId, targetReps } from './training';
@@ -81,6 +81,32 @@ export function progressLine(a: Aim, unit: Unit): string | null {
   // Home scales are out by about this much from one week to the next (docs/training-evidence.md).
   const noise = measure === 'bodyFat' && Math.abs(by) >= 0.05 && Math.abs(by) < 1.5 ? ' Scales can be out by that much, so look at the trend over a few months.' : '';
   return `${showCount(measure, a.start, unit)} at the start, ${showCount(measure, last.value, unit)} now. ${moved}${noise}`;
+}
+
+/** The last number for a goal, and how far it has come from the start to the target, from 0 to 1. */
+export function standing(a: Aim): { now?: number; way?: number } {
+  const now = a.checks.findLast((c) => c.value !== undefined)?.value ?? a.start;
+  if (now === undefined || a.start === undefined || a.target === undefined || a.start === a.target) return { now };
+  return { now, way: Math.min(1, Math.max(0, (now - a.start) / (a.target - a.start))) };
+}
+
+/** What a change that was used did, such as "Swapped Leg press for Goblet squat". */
+export function madeLine(c: Change): string {
+  const [from, to] = [c.exerciseId, c.toId].map((id) => (id && getExercise(id)?.name) || 'an exercise');
+  if (c.kind === 'rest') return `Set the rest to ${restWords(c.restSeconds!)}`;
+  if (c.kind === 'swap') return `Swapped ${from} for ${to}`;
+  if (c.kind === 'add') return `Added ${to}`;
+  if (c.kind === 'remove') return `Took out ${from}`;
+  return `Changed ${from} to ${dose(getExercise(c.exerciseId!), c.sets!, c.reps!)}`;
+}
+
+/** How the suggested changes are going, in a sentence. Null when nothing was suggested. */
+export function madeSummary(changes: Change[]): string | null {
+  const made = changes.filter((c) => c.used).length;
+  if (!changes.length) return null;
+  if (!made) return `${plural(changes.length, 'suggested change')} to look at.`;
+  if (made < changes.length) return `Workout optimised with ${made} of ${changes.length} suggested changes.`;
+  return `Workout optimised with ${made === 1 ? 'the suggested change' : made === 2 ? 'both suggested changes' : `all ${made} suggested changes`}.`;
 }
 
 /** True when words typed for one workout are really about a longer goal, which My goal handles. */

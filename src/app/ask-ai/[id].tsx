@@ -6,7 +6,7 @@ import { GoalFinds } from '@/components/goal-finds';
 import { Icon } from '@/components/icon';
 import { Button, Card, Columns, Confirm, Field, Row, Screen, Segmented, T } from '@/components/ui';
 import { getExercise } from '@/data/exercises';
-import { aimOf, aimTitle, askAgain, checkedIn, FEELS, healthFacts, isDue, problemWith, progressLine, readCount, showCount, stillFits, withChanges } from '@/lib/ask';
+import { aimOf, aimTitle, askAgain, checkedIn, FEELS, healthFacts, isDue, madeLine, problemWith, progressLine, readCount, showCount, stillFits, withChanges } from '@/lib/ask';
 import type { Aim, Change, Feel } from '@/lib/ask-types';
 import { cancelReminder, remindAt } from '@/lib/check-in-alert';
 import { coachAvailable } from '@/lib/coach';
@@ -34,6 +34,8 @@ function Answer({ aim }: { aim: Aim }) {
   const routines = useStore((s) => s.routines);
   const recovery = useRecovery();
   const [asking, setAsking] = useState(false);
+  // Changes already made when the page opens are summed up instead. Ones made now stay until next time, marked as done.
+  const [before] = useState(() => aim.review?.changes.map((c) => !!c.used) ?? []);
   const { review } = aim;
   const due = isDue(aim, now);
   const check = () => router.push({ pathname: '/ask-ai', params: { goal: aim.id } });
@@ -41,6 +43,8 @@ function Answer({ aim }: { aim: Aim }) {
   const open = (c: Change) => !c.used && stillFits(c, find(c.routineId), profile);
   const changes = review?.changes ?? [];
   const left = changes.filter(open);
+  const made = changes.filter((c, i) => c.used && before[i]);
+  const shown = changes.filter((c) => !made.includes(c));
   const { measure } = aimOf(aim.kind);
   const progress = progressLine(aim, profile.unit);
   const facts = recovery ? healthFacts(recovery) : [];
@@ -86,13 +90,13 @@ function Answer({ aim }: { aim: Aim }) {
               <T>{review.ask}</T>
             </Card>
           )}
-          {!!review?.good.length && <Points title="Already working" icon="check" list={review.good} />}
+          {made.length > 0 ? <Optimised made={made} all={changes} routines={routines} /> : !!review?.good.length && <Points title="Already working" icon="check" list={review.good} />}
         </>
         <>
           {!review && <GoalFinds kind={aim.kind} />}
-          {changes.length > 0 && <T v="heading" header>Suggested changes</T>}
+          {shown.length > 0 && <T v="heading" header>Suggested changes</T>}
           {aim.routineIds.flatMap((id) => find(id) ?? []).map((r) => {
-            const mine = changes.filter((c) => c.routineId === r.id);
+            const mine = shown.filter((c) => c.routineId === r.id);
             if (!mine.length) return null;
             const after = withChanges(r, mine.filter(open));
             const [was, will] = [estimateMinutes(r.items, r.restSeconds), estimateMinutes(after.items, after.restSeconds)];
@@ -125,6 +129,31 @@ function Answer({ aim }: { aim: Aim }) {
         }}
       />
     </Screen>
+  );
+}
+
+/** Takes the place of what was already working once changes have been made. */
+function Optimised({ made, all, routines }: { made: Change[]; all: Change[]; routines: Routine[] }) {
+  const t = useTheme();
+  return (
+    <Card tinted>
+      <T v="heading" header>Workout optimised</T>
+      <T>{made.length < all.length ? `${made.length} of ${all.length} suggested changes ${made.length === 1 ? 'is' : 'are'} in your routines.` : all.length === 1 ? 'The suggested change is in your routine.' : `All ${all.length} suggested changes are in your routines.`}</T>
+      {[...new Set(made.map((c) => c.routineId))].map((id) => {
+        const r = routines.find((x) => x.id === id);
+        return (
+          <View key={id} style={{ gap: 6 }}>
+            {r && <T v="strong">{nameOf(r)}</T>}
+            {made.filter((c) => c.routineId === id).map((c) => (
+              <View key={madeLine(c)} style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ marginTop: 2 }}><Icon name="check" size={18} color={t.ink} /></View>
+                <T style={{ flex: 1 }}>{madeLine(c)}</T>
+              </View>
+            ))}
+          </View>
+        );
+      })}
+    </Card>
   );
 }
 

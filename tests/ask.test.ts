@@ -1,5 +1,5 @@
 import { EXERCISES, getExercise } from '@/data/exercises';
-import { askContext, checkReview, checkedIn, healthFacts, monthLater, problemWith, progressLine, stillFits, typedCount, withChanges, type Asking } from '@/lib/ask';
+import { askContext, checkReview, checkedIn, healthFacts, madeLine, madeSummary, monthLater, problemWith, progressLine, standing, stillFits, typedCount, withChanges, type Asking } from '@/lib/ask';
 import type { Aim } from '@/lib/ask-types';
 import { coachContext } from '@/lib/coach';
 import { everythingJson } from '@/lib/export';
@@ -97,6 +97,22 @@ describe('goal numbers', () => {
     expect(progressLine(checkedIn(aim, { value: 18.2 }), 'kg')).toBe('19% at the start, 18.2% now. Down 0.8. Scales can be out by that much, so look at the trend over a few months.');
     expect(progressLine(checkedIn(aim, { value: 16.9 }), 'kg')).toBe('19% at the start, 16.9% now. Down 2.1.');
     expect(checkedIn(aim, { value: 18 }, now).checkAt).toBe(monthLater(now));
+  });
+  it('knows how far along a goal is', () => {
+    const aim = { ...asking, id: 'a', createdAt: now, checkAt: now, checks: [] } as Aim;
+    expect(standing(aim)).toEqual({ now: 19, way: 0 });
+    expect(standing(checkedIn(aim, { value: 17.5 }))).toEqual({ now: 17.5, way: 0.5 });
+    expect(standing(checkedIn(aim, { value: 20 })).way).toBe(0);
+    expect(standing(checkedIn(aim, { value: 15 })).way).toBe(1);
+    expect(standing({ ...aim, start: undefined })).toEqual({ now: undefined });
+  });
+  it('sums up the changes that were made', () => {
+    const [swap, rest] = answer([change({ exerciseId: 'back-squat', toId: 'leg-press', sets: 3, reps: 10 }), change({ kind: 'rest', restSeconds: 60 })])!.changes;
+    expect([swap, rest].map(madeLine)).toEqual(['Swapped Barbell back squat for Leg press', 'Set the rest to 60 seconds']);
+    expect(madeSummary([])).toBeNull();
+    expect(madeSummary([swap, rest])).toBe('2 suggested changes to look at.');
+    expect(madeSummary([{ ...swap, used: true }, rest])).toBe('Workout optimised with 1 of 2 suggested changes.');
+    expect(madeSummary([{ ...swap, used: true }, { ...rest, used: true }])).toBe('Workout optimised with both suggested changes.');
   });
   it('reads sleep on the phone', () => {
     const asleep = [20, 21, 22, 23, 24].map((d) => ({ from: new Date(`2026-12-${d}T00:00`).getTime(), to: new Date(`2026-12-${d}T06:10`).getTime() }));

@@ -29,7 +29,7 @@ const STOPS: Stop[] = [
   },
   {
     title: 'Set your goal',
-    text: 'Pick a goal on Routines to find a routine that fits it. Come back any time to check whether your routines still suit it.',
+    text: 'Tap My goal on Routines to pick one and find a routine that fits it. Come back any time to check whether your routines still suit it.',
     picture: require('../../assets/tour/goal.webp'),
     open: { label: 'Open My goal', href: '/ask-ai' },
   },

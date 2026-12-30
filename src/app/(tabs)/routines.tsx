@@ -1,15 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Figure } from '@/components/figure';
+import { GoalPill } from '@/components/goal-pill';
 import { Icon } from '@/components/icon';
 import { NewRoutineSheet } from '@/components/new-routine-sheet';
 import { Sheet, SheetRow } from '@/components/sheet';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
 import { archive, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
-import { aimOf, aimTitle, isDue, progressLine, showCount } from '@/lib/ask';
-import { plural, shortDate } from '@/lib/format';
+import { plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { leadOf } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
@@ -27,6 +27,8 @@ export default function Routines() {
   const profile = useStore((s) => s.profile)!;
   const all = useStore((s) => s.routines);
   const workouts = useStore((s) => s.workouts);
+  // The title makes room for the buttons on the narrowest phones.
+  const { width } = useWindowDimensions();
   const [making, setMaking] = useState(false);
   const [menu, setMenu] = useState(false);
   const [choice, setChoice] = useState<RoutineChoice | null>(null);
@@ -44,17 +46,15 @@ export default function Routines() {
   return (
     <Screen tab float={<ExploreButton />}>
       <Row>
-        <T v="title" header style={{ flex: 1 }}>Routines</T>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <T v="title" header numberOfLines={1} style={[{ flex: 1 }, width < 380 && { fontSize: width < 340 ? 18 : 24 }]}>Routines</T>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <GoalPill now={now} />
           <RoundButton icon="more" label="Page options" onPress={() => setMenu(true)} />
           <RoundButton primary icon="plus" label="New routine" onPress={() => setMaking(true)} />
         </View>
       </Row>
       <Columns>
-        <>
-          <UpNext now={now} week={week} />
-          <MyGoal now={now} />
-        </>
+        <UpNext now={now} week={week} />
         <>
           <T v="heading" header>My routines</T>
           {mine.length ? (
@@ -83,26 +83,6 @@ export default function Routines() {
         </View>
       </Sheet>
     </Screen>
-  );
-}
-
-/** One home for the goal: pick it here, then see how it's going and check the routines against it whenever you like. */
-function MyGoal({ now }: { now: number }) {
-  const aims = useStore((s) => s.aims);
-  const unit = useStore((s) => s.profile!.unit);
-  const aim = aims.find((a) => isDue(a, now)) ?? aims[0];
-  if (!aim)
-    return (
-      <Card style={{ paddingVertical: 6 }}>
-        <LinkRow icon="target" title="What’s your goal?" detail="Find a routine that fits it, or check the ones you have" onPress={() => router.push('/ask-ai')} />
-      </Card>
-    );
-  const { measure } = aimOf(aim.kind);
-  const numbers = progressLine(aim, unit)?.split(/\. (?!\d)/)[0].replace(/[.:]$/, '') ?? (measure && aim.start !== undefined ? `${showCount(measure, aim.start, unit)} now${aim.target === undefined ? '' : `, aiming for ${showCount(measure, aim.target, unit)}`}` : null);
-  return (
-    <Card tinted style={{ paddingVertical: 6 }}>
-      <LinkRow icon="target" title={`My goal: ${aimTitle(aim).toLowerCase()}`} detail={[numbers, isDue(aim, now) ? 'Time to check in' : `Next check on ${shortDate(aim.checkAt)}`].filter(Boolean).join('. ')} onPress={() => router.push({ pathname: '/ask-ai/[id]', params: { id: aim.id } })} />
-    </Card>
   );
 }
 
