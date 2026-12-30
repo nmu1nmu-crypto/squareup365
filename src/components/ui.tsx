@@ -29,7 +29,7 @@ function useType(v: keyof typeof VARIANTS, fontSize = VARIANTS[v].fontSize) {
 
 type Tone = 'text' | 'body' | 'muted' | 'accent' | 'soft' | 'onAccent' | 'danger';
 
-export function T({ v = 'body', tone, style, children, header, ...rest }: PropsWithChildren<{ v?: keyof typeof VARIANTS; tone?: Tone; style?: StyleProp<TextStyle>; header?: boolean; numberOfLines?: number }>) {
+export function T({ v = 'body', tone, style, children, header, ...rest }: PropsWithChildren<{ v?: keyof typeof VARIANTS; tone?: Tone; style?: StyleProp<TextStyle>; header?: boolean; numberOfLines?: number; maxFontSizeMultiplier?: number }>) {
   const t = useTheme();
   const key = tone ?? (v === 'body' || v === 'small' ? 'body' : 'text');
   const color = t[key === 'accent' ? 'ink' : key];

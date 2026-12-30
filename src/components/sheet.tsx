@@ -65,8 +65,8 @@ export function Sheet({ open, onClose, title, detail, cross, children }: PropsWi
               onResponderMove={slide}
               onResponderRelease={letGo}
               onResponderTerminate={back}
-              style={styles.handle}>
-              <View style={[styles.bar, { backgroundColor: t.muted }]} />
+              style={[styles.handle, !fixed && { paddingBottom: 7 }]}>
+              <SlideBar />
               {fixed && (
                 <View style={[styles.top, cross && { paddingRight: 12 }]}>
                   {heading}
@@ -83,6 +83,11 @@ export function Sheet({ open, onClose, title, detail, cross, children }: PropsWi
       </View>
     </Modal>
   );
+}
+
+/** Marks the top of something that closes when it is slid down. */
+export function SlideBar() {
+  return <View style={[styles.bar, { backgroundColor: useTheme().muted }]} />;
 }
 
 /** One choice in a sheet. `on` marks the current one with a tick. */
@@ -107,8 +112,8 @@ const styles = StyleSheet.create({
   safe: { width: '100%', maxWidth: 520, maxHeight: '100%', alignSelf: 'center', padding: 10 },
   sheet: { borderRadius: 32, borderWidth: 1, flexShrink: 1, overflow: 'hidden' },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  handle: { paddingTop: 10, ...(Platform.OS === 'web' && { cursor: 'grab', touchAction: 'none', userSelect: 'none' }) } as ViewStyle,
-  bar: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, opacity: 0.6, marginBottom: 7 },
+  handle: { paddingTop: 10, gap: 7, ...(Platform.OS === 'web' && { cursor: 'grab', touchAction: 'none', userSelect: 'none' }) } as ViewStyle,
+  bar: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, opacity: 0.6 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 18, paddingBottom: 12 },
   inside: { paddingHorizontal: 18, paddingBottom: 16, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingVertical: 10 },
