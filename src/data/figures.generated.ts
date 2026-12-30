@@ -23,6 +23,7 @@ export const FIGURES: Record<string, Partial<Record<Body, [number, number, numbe
   'bent-over-row': { male: [162, 14, 414, 372], female: [162, 8, 416, 376] },
   'one-arm-row': { male: [134, 12, 438, 380], female: [170, 8, 368, 384] },
   'lat-pulldown': { male: [234, 0, 266, 414], female: [232, 0, 262, 412] },
+  'single-arm-lat-pulldown': { male: [252, 2, 190, 400], female: [260, 2, 188, 400] },
   'pull-up': { male: [236, 110, 246, 312], female: [236, 110, 248, 312] },
   'seated-cable-row': { male: [76, 6, 552, 412], female: [76, 6, 552, 412] },
   'band-row': { male: [36, 14, 650, 374], female: [36, 12, 650, 376] },

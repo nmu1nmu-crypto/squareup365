@@ -104,6 +104,7 @@ const EXERCISE_WORDS: Record<string, string> = {
   'reverse-fly': 'flye rear delt raise',
   'chest-supported-fly': 'flye',
   'lat-pulldown': 'pull down',
+  'single-arm-lat-pulldown': 'one arm pull down unilateral',
   'pull-up': 'chins',
   'strap-row': 'inverted row trx',
   'y-raise': 'prone',

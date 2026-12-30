@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, type BodyPart, type Exercise } from '@/data/exercises';
+import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, isUnder, type BodyPart, type Exercise } from '@/data/exercises';
 import { plural } from '@/lib/format';
 import { toExercise } from '@/lib/library';
 import { useLayout } from '@/lib/hooks';
@@ -28,7 +28,7 @@ const SPECIAL = {
 type Special = keyof typeof SPECIAL;
 const isSpecial = (g: BodyPart | Special): g is Special => g in SPECIAL;
 const labelOf = (g: BodyPart | Special) => (isSpecial(g) ? SPECIAL[g].label : BODY_PART_LABEL[g]);
-const inGroup = (e: Exercise, g: BodyPart | Special | null) => !g || (isSpecial(g) ? SPECIAL[g].has(e) : e.bodyPart === g);
+const inGroup = (e: Exercise, g: BodyPart | Special | null) => !g || (isSpecial(g) ? SPECIAL[g].has(e) : isUnder(e, g));
 
 /** Green in every theme, because a tick means done. */
 const ADDED = THEMES.green;
