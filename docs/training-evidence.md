@@ -61,7 +61,7 @@ Checked 24 December 2026. Long sessions have their own limits, below. Ski routin
 
 ## Mobility
 
-Added 25 December 2026. The Mobility routines on Explore aren't strength or cardio training, so the rules above don't apply to them. `tests/ready-routines.test.ts` checks these instead.
+Added 25 December 2026. The Warm-up & Stretch and Mobility routines on Explore aren't strength or cardio training, so the rules above don't apply to them. `tests/ready-routines.test.ts` checks these instead.
 
 | Rule | Based on | How sure |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ Added 29 December 2026. Exercises joined as a superset are done back to back, wi
 | Core comes last in each superset, so it isn't tired just before the first squat or deadlift | Our judgement | Practical choice |
 | Minutes count one rest a round, and 15 seconds to get to the next exercise | Our estimate | Practical choice |
 
-## Sports
+## Ski Ready and Cycling
 
 | Rule | Based on | How sure |
 | --- | --- | --- |

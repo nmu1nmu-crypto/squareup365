@@ -20,6 +20,8 @@ import { estimateMinutes, listed } from '@/lib/training';
 import type { Goal } from '@/lib/types';
 
 const bareOf = (r: ReadyCard) => ('workouts' in r ? r.workouts.every(needsNothing) : needsNothing(r));
+/** True for a kind with no levels, like Mobility. */
+const suitsAll = (id: Category) => !ON_EXPLORE.some((r) => r.level && r.category === id);
 const GAP = 12;
 
 /** Ready-made routines, one big poster at a time. The name at the top changes the kind of workout. */
@@ -28,7 +30,7 @@ export default function Explore() {
   const { two, width } = useLayout();
   const edge = two ? 28 : 20;
   const routines = useStore((s) => s.routines);
-  const [kind, setKind] = useState<Category>('full');
+  const [kind, setKind] = useState<Category>(CATEGORIES[0].id);
   const [level, setLevel] = useState<Level | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [bare, setBare] = useState(false);
@@ -44,10 +46,8 @@ export default function Explore() {
   const fitting = ON_EXPLORE.filter((r) => (!level || !r.level || r.level === level) && (!goal || r.goal === goal) && (!bare || bareOf(r)));
   const of = (id: Category) => fitting.filter((r) => r.category === id);
   const cards = of(kind);
-  /** The kind with the most that fit, for when this one has none. Mobility has no goal and fits any level, so it only comes up when nothing else does. */
-  const other = cards.length ? undefined : [...CATEGORIES].filter((c) => of(c.id).length).sort((a, b) => Number(a.id === 'mobility') - Number(b.id === 'mobility') || of(b.id).length - of(a.id).length)[0];
-  // Nothing to choose from when every card in this kind suits everyone.
-  const allLevels = !ON_EXPLORE.some((r) => r.level && r.category === kind);
+  /** The kind with the most that fit, for when this one has none. The ones without a goal fit any level, so they only come up when nothing else does. */
+  const other = cards.length ? undefined : [...CATEGORIES].filter((c) => of(c.id).length).sort((a, b) => Number(suitsAll(a.id)) - Number(suitsAll(b.id)) || of(b.id).length - of(a.id).length)[0];
   const mine = cardsOf(routines.filter(listed).map((r) => r.readyId));
   const filters = [goal && goalOf(goal).label, bare && 'No equipment'].filter(Boolean).join(', ');
   const across = two ? 340 : Math.min(380, width - edge * 2 - 16);
@@ -68,7 +68,8 @@ export default function Explore() {
           </Pressable>
           <RoundButton icon="filter" label={filters ? `Goal and equipment: ${filters}` : 'Goal and equipment'} primary={!!filters} onPress={() => setSheet('filter')} />
         </Row>
-        {allLevels ? <View style={styles.level}><T tone="muted">For all levels</T></View> : <View accessibilityRole="radiogroup" accessibilityLabel="Level" style={styles.levels}>
+        {/* Nothing to choose from when every card in this kind suits everyone. */}
+        {suitsAll(kind) ? <View style={styles.level}><T tone="muted">For all levels</T></View> : <View accessibilityRole="radiogroup" accessibilityLabel="Level" style={styles.levels}>
           {[null, ...LEVELS].map((l) => (
             <Pressable key={l ?? 'all'} accessibilityRole="radio" accessibilityState={{ checked: level === l }} aria-checked={level === l} hitSlop={{ left: 8, right: 8 }} onPress={() => setLevel(l)} style={styles.level}>
               <T v="strong" tone={level === l ? 'accent' : 'muted'}>{l ?? 'All'}</T>
@@ -123,7 +124,7 @@ export default function Explore() {
         </Card>
       )}
 
-      <Sheet open={sheet === 'kind'} onClose={close} title="What do you want to do?">
+      <Sheet open={sheet === 'kind'} onClose={close} cross title="What do you want to do?">
         <View>
           {CATEGORIES.map((k, i) => {
             const n = of(k.id).length;
