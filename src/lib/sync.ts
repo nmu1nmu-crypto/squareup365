@@ -23,19 +23,23 @@ export function ownedBy(s: { ownerId: string | null; accountId: string | null },
   return owner === null || owner === userId;
 }
 
-/** Newer edit wins, per workout. */
+/** Newer edit wins, per workout. Like `merge`, it returns the same list when nothing is new. */
 export function mergeWorkouts(local: Workout[], remote: Workout[]): Workout[] {
-  return merge(local, remote).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+  const all = merge(local, remote);
+  return all === local ? local : all.sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
 }
 
-/** Newer edit wins, per item. */
+/** Newer edit wins, per item. Returns the same list when nothing is new, because a new one looks like an edit and would start another sync. */
 export function merge<X extends { id: string; updatedAt: number }>(local: X[], remote: X[]): X[] {
   const all = new Map(local.map((x) => [x.id, x]));
+  let changed = false;
   for (const x of remote) {
     const mine = all.get(x.id);
-    if (!mine || x.updatedAt > mine.updatedAt) all.set(x.id, x);
+    if (mine && x.updatedAt <= mine.updatedAt) continue;
+    all.set(x.id, x);
+    changed = true;
   }
-  return [...all.values()];
+  return changed ? [...all.values()] : local;
 }
 
 /** Everything the user made that is backed up. Measurements from Apple Health stay on the device. */
