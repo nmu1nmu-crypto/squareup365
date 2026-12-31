@@ -70,7 +70,9 @@ header('Cache-Control: ' . ($routine ? 'public, max-age=300' : 'no-store'));
 header('X-Robots-Tag: noindex');
 
 $path = $code ? "r/$code" : 'r/' . ($inside ? "?d=$inside" : '');
-$open = $code ? "squareup365://r/$code" : "squareup365://shared?d=$inside";
+// The button carries the routine itself, because builds before 79 can't open squareup365://r/<code>.
+if ($code && $routine) $inside = rtrim(strtr(base64_encode((string) json_encode($data)), '+/', '-_'), '=');
+$open = $inside && strlen($inside) <= 20000 ? "squareup365://shared?d=$inside" : "squareup365://r/$code";
 $title = $routine ? $routine['title'] : 'Shared routine';
 $about = $routine ? $routine['facts'] . '. Tap to add it to squareUpGym.' : 'A routine shared from squareUpGym.';
 $pictures = $routine ? array_values(array_filter(array_column($routine['list'], 'picture'))) : [];
