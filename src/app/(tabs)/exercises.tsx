@@ -16,7 +16,7 @@ export default function Exercises() {
         <LinkRow icon="heart" title="Back care" detail="Gentle moves, with advice to read first" onPress={() => router.push('/back-care')} />
         <LinkRow icon="figure" title="Stretch & mobility" detail="Warm up before training, stretch after" onPress={() => router.push('/stretch')} />
       </Card>
-      <ExerciseList map onPick={(e, locked) => (locked ? router.push('/premium') : router.push({ pathname: '/exercise/[id]', params: { id: e.id } }))} />
+      <ExerciseList tour onPick={(e, locked) => (locked ? router.push('/premium') : router.push({ pathname: '/exercise/[id]', params: { id: e.id } }))} />
     </Screen>
   );
 }

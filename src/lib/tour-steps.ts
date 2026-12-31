@@ -62,7 +62,7 @@ export const TOUR_STEPS: TourStep[] = [
   { part: 'Look around', path: '/', tap: 'routines', leads: '/routines', title: () => 'All your routines are in here', text: () => 'Tap Routines.' },
   { part: 'Look around', path: '/routines', tap: 'new', title: () => 'Want something new?', text: () => 'Tap the plus.' },
   { part: 'Look around', path: '/routines', sheet: true, lit: ['ways'], next: 'Next', title: () => 'Four ways to get a routine', text: () => 'Pick a ready-made one from Explore, or have one built around your time and equipment.' },
-  { part: 'Look around', path: '/exercises', tap: 'history', lit: ['search', 'muscles'], leads: '/history', title: () => 'Look up any exercise', text: () => 'Search, or tap a muscle. Every one has a video. Now tap History.' },
+  { part: 'Look around', path: '/exercises', tap: 'history', lit: ['search', 'muscles'], leads: '/history', title: () => 'Look up any exercise', text: () => 'Search, or pick a muscle. Every one has a video. Now tap History.' },
   { part: 'Look around', path: '/history', next: 'Finish the tour', title: () => 'See how you’re doing', text: (t) => `Every workout you finish goes here.${t.examples ? ' These are examples until you’ve done your own.' : ''}` },
 ];
 

@@ -53,7 +53,7 @@ const STOPS: Stop[] = [
   },
   {
     title: 'Learn any exercise',
-    text: 'Search, or open Tap a muscle and pick one on the body. Each exercise has a video and tips on doing it well.',
+    text: 'Search, or pick a muscle from the row of buttons. Each exercise has a video and tips on doing it well.',
     picture: require('../../assets/tour/exercises.webp'),
     open: { label: 'Open Exercises', href: '/exercises', tab: true },
   },

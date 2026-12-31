@@ -11,14 +11,13 @@ import { fits, noEquipment } from '@/lib/setup';
 import { useStore } from '@/lib/store';
 import { THEMES, useTheme } from '@/lib/theme';
 import { BackCareNote } from './back-care';
-import { BodyMap } from './body-map';
 import { Poster } from './demo';
 import { AskForIt } from './feedback';
 import { FilterBar } from './filter-bar';
 import { Icon } from './icon';
 import { SearchBox } from './search-box';
 import { Sheet, SheetRow } from './sheet';
-import { Button, Card, Confirm, T } from './ui';
+import { Button, Confirm, T } from './ui';
 
 /** Groups that aren't a muscle. */
 const SPECIAL = {
@@ -41,8 +40,8 @@ const KIT_FILTERS: { value: KitFilter; label: string; title: string }[] = [
   { value: 'mine', label: 'My equipment', title: 'Only what I have equipment for' },
 ];
 
-/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `map` adds a figure to tap, folded away until it's opened. `startAt` opens with those body parts chosen, and `without` leaves an exercise out. Those in `added` get a green tick and can't be picked again. Your own exercises have an x to delete them. */
-export function ExerciseList({ onPick, map, startAt, without, added }: { added?: string[]; map?: boolean; startAt?: BodyPart[]; without?: string; onPick: (e: Exercise, locked: boolean) => void }) {
+/** Searchable library grid, shared by the Exercises tab and the add-exercise picker. `tour` marks the search box and muscle buttons for the guided tour to point at. `startAt` opens with those body parts chosen, and `without` leaves an exercise out. Those in `added` get a green tick and can't be picked again. Your own exercises have an x to delete them. */
+export function ExerciseList({ onPick, tour, startAt, without, added }: { added?: string[]; tour?: boolean; startAt?: BodyPart[]; without?: string; onPick: (e: Exercise, locked: boolean) => void }) {
   const t = useTheme();
   const { width, two } = useLayout();
   const entitlement = useEntitlement();
@@ -53,7 +52,6 @@ export function ExerciseList({ onPick, map, startAt, without, added }: { added?:
   const custom = useStore((s) => s.customExercises);
   // Any number at once. An exercise shows if it's in one of them, and with none chosen everything shows.
   const [groups, setGroups] = useState<(BodyPart | Special)[]>(startAt ?? []);
-  const [mapOpen, setMapOpen] = useState(false);
   // Kept after the question closes, so its text doesn't vanish while it fades out.
   const [chosen, setChosen] = useState<Exercise | null>(null);
   const [asking, setAsking] = useState(false);
@@ -74,33 +72,20 @@ export function ExerciseList({ onPick, map, startAt, without, added }: { added?:
   const hidden = searching ? found.items.length - shown.length : 0;
   const showHidden = (label: string) => <Button kind="quiet" label={label} onPress={() => { setGroups([]); setKit(null); }} />;
 
-  const chosenLabel = groups.length ? groups.map(labelOf).join(', ') : 'All muscles';
-
   return (
     <>
-      <SearchBox ref={map ? spot('search') : undefined} label="Search exercises" placeholder="Search by name, muscle or equipment" value={query} onChange={setQuery} />
-      {/* While you search, the map and unused muscle buttons step aside so results sit right under the box. */}
-      {map && !searching && (
-        <Card style={styles.map}>
-          <Pressable ref={spot('muscles')} accessibilityRole="button" accessibilityLabel={`Tap a muscle, ${chosenLabel}`} accessibilityState={{ expanded: mapOpen }} aria-expanded={mapOpen} onPress={() => setMapOpen(!mapOpen)} style={({ pressed }) => [styles.mapHead, { opacity: pressed ? 0.6 : 1 }]}>
-            <Icon name="figure" size={22} color={t.ink} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <T v="strong">Tap a muscle</T>
-              <T v="small" tone="muted">{chosenLabel} · {plural(shown.length, 'exercise')}</T>
-            </View>
-            <Icon name={mapOpen ? 'up' : 'down'} size={20} color={t.muted} />
-          </Pressable>
-          {mapOpen && <BodyMap levels={Object.fromEntries(groups.filter((g) => !isSpecial(g)).map((g) => [g, 1]))} onToggle={toggle} height={width < 340 ? 168 : width < 380 ? 204 : 236} />}
-        </Card>
-      )}
-      <FilterBar
-        label="Filters"
-        filters={[
-          { key: 'kit', label: KIT_FILTERS.find((k) => k.value === kit)?.label ?? 'Equipment', icon: 'exercises', on: !!kit, onPress: () => setChoosing(true) },
-          ...(!searching || groups.length ? [{ key: 'all', label: 'All', on: !groups.length, onPress: () => setGroups([]) }] : []),
-          ...(searching ? groups : [...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])]).map((g) => ({ key: g, label: labelOf(g), on: groups.includes(g), onPress: () => toggle(g) })),
-        ]}
-      />
+      <SearchBox ref={tour ? spot('search') : undefined} label="Search exercises" placeholder="Search by name, muscle or equipment" value={query} onChange={setQuery} />
+      {/* While you search, unused muscle buttons step aside so results sit right under the box. */}
+      <View ref={tour ? spot('muscles') : undefined} collapsable={false}>
+        <FilterBar
+          label="Filters"
+          filters={[
+            { key: 'kit', label: KIT_FILTERS.find((k) => k.value === kit)?.label ?? 'Equipment', icon: 'exercises', on: !!kit, onPress: () => setChoosing(true) },
+            ...(!searching || groups.length ? [{ key: 'all', label: 'All', on: !groups.length, onPress: () => setGroups([]) }] : []),
+            ...(searching ? groups : [...BODY_PARTS, ...(Object.keys(SPECIAL) as Special[])]).map((g) => ({ key: g, label: labelOf(g), on: groups.includes(g), onPress: () => toggle(g) })),
+          ]}
+        />
+      </View>
       {(groups.includes('backCare') || found.backCare) && <BackCareNote />}
       {missing && <AskForIt kind="exercise" query={query} />}
       {hidden > 0 && !shown.length ? (
@@ -163,8 +148,6 @@ export function DeleteExercise({ open, exercise, onClose, onDeleted }: { open: b
 }
 
 const styles = StyleSheet.create({
-  map: { paddingVertical: 6, gap: 4, backgroundColor: '#000' },
-  mapHead: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -6 },
   item: { flex: 1, borderRadius: 20, borderWidth: 1, overflow: 'hidden' },
   lock: { position: 'absolute', top: 8, right: 8, padding: 6, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)' },
