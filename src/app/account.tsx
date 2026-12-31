@@ -1,9 +1,10 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { SignInButton } from '@/components/sign-in-button';
 import { DeleteAccount } from '@/components/delete-account';
 import { Button, Card, Columns, Confirm, Row, Screen, Switchy, T } from '@/components/ui';
-import { quickSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, signOut } from '@/lib/account';
+import { quickSignIn, codeSignIn, eraseDevice, hasBackup, sendCode, signInRequired, signOut } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { sync } from '@/lib/sync';
@@ -44,7 +45,15 @@ function Account() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   // Someone who began without an account hasn't been asked about backup, so point it out once they have one.
-  const signedIn = () => (useStore.getState().backup ? null : 'You’re signed in. Turn on Backup to keep a copy of your workouts.');
+  const signedIn = async () => {
+    setFresh(true);
+    if (useStore.getState().backup) return null;
+    return (await hasBackup())
+      ? 'You’re signed in, and this account has a backup. Turn on Backup to bring it back. Your saved settings and week replace the ones here, and workouts from both are kept.'
+      : 'You’re signed in. Turn on Backup to keep a copy of your workouts.';
+  };
+  // Signed in just now, often sent here by something that needs an account, so there is a way back to it.
+  const [fresh, setFresh] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   if (!supabase)
@@ -108,6 +117,7 @@ function Account() {
         </>
       )}
       {status && <T v="small" tone="soft">{status}</T>}
+      {fresh && user && router.canGoBack() && <Button label="Continue" onPress={() => router.back()} />}
       <DeleteAccount open={deleting} onClose={() => setDeleting(false)} run={(job) => void run(async () => { await job(); return null; })} />
     </Card>
   );

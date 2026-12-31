@@ -6,12 +6,12 @@ import { SignInButton } from '@/components/sign-in-button';
 import { Glow } from '@/components/glow';
 import { HealthArt, ShieldArt } from '@/components/setup-art';
 import { Lifter } from '@/components/lifter';
-import { Button, Card, Confirm, Field, IconButton, LinkRow, T } from '@/components/ui';
+import { Button, Confirm, Field, IconButton, T } from '@/components/ui';
 import { Enter, GrowScene, INTRO_MS, LiftingLogo, MusclesScene, SCENE, SCENE_MS, TimerScene } from '@/components/welcome-scenes';
 import { answerBackup, quickSignIn, codeSignIn, eraseDevice, hasBackup, sendCode, signInRequired, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { HEALTH_WAY_OUT } from '@/lib/health-sync';
-import { useLayout, useReducedMotion } from '@/lib/hooks';
+import { useBack, useLayout, useReducedMotion } from '@/lib/hooks';
 import { useTour } from '@/lib/practice';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
@@ -40,12 +40,15 @@ export default function Welcome() {
   const [otherAccount, setOtherAccount] = useState(false);
   const [erasing, setErasing] = useState(false);
   const still = useReducedMotion();
+  const signedIn = useStore((s) => s.signedIn);
   const t = useTheme();
   // Found a backup on the server, so the privacy step offers to bring it back.
   const [restoring, setRestoring] = useState(false);
+  const [resent, setResent] = useState(false);
 
   const go = (next: Step) => {
     setProblem(null);
+    setResent(false);
     setStep(next);
   };
   const run = async (job: () => Promise<void>) => {
@@ -72,6 +75,8 @@ export default function Welcome() {
   /** Moves to whatever is still unanswered. Each of these can also be reached by closing the app part of the way through. */
   const next = async () => {
     const s = useStore.getState();
+    // Looking for a backup can take a few seconds, so it gets a page that says so.
+    if (s.backup === null && !s.profile && step !== 'check') return go('check');
     if (s.backup === null && (s.profile || (await hasBackup()))) {
       setRestoring(!s.profile);
       go('privacy');
@@ -79,7 +84,16 @@ export default function Welcome() {
     else if (healthAvailable() && !s.health) go('health');
     else end();
   };
-  const answer = (yes: boolean) => run(async () => { await answerBackup(yes); await next(); });
+  const answer = (yes: boolean) => run(async () => {
+    await answerBackup(yes);
+    if (yes && restoring && !useStore.getState().profile) {
+      // Going on would ask them everything again, as if the backup were gone.
+      useStore.setState({ backup: null });
+      throw new Error('Couldn’t bring your training back. Check your connection and try again. Your backup is safe.');
+    }
+    await next();
+  });
+  useBack(step === 'email' ? () => go('hello') : step === 'code' ? () => go('email') : null);
   const skip = () => void run(async () => { useStore.setState({ backup: false }); await next(); });
 
   const trouble = problem && (
@@ -111,7 +125,12 @@ export default function Welcome() {
           <Enter still={still} delay={1500}><T v="title" header style={{ fontSize: 32, lineHeight: 40, textAlign: 'center' }}>Ready to square up?</T></Enter>
         </View>
       )}
-      {step === 'check' && <View style={styles.intro}><LiftingLogo size={150} still={still} /></View>}
+      {step === 'check' && (
+        <View style={styles.intro}>
+          <LiftingLogo size={150} still={still} />
+          {signedIn && <Enter still={still} delay={600}><T style={{ textAlign: 'center' }}>Looking for your backup</T></Enter>}
+        </View>
+      )}
       {step === 'hello' && (
         <Hello still={still}>
           {trouble}
@@ -131,18 +150,19 @@ export default function Welcome() {
         <Page still={still} onBack={() => go('hello')}>
           <Heading title="What’s your email?" text="We’ll send you a sign-in code. There’s no password to remember." />
           <T v="strong">Email</T>
-          <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} autoComplete="email" inputMode="email" />
+          <Field label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} autoComplete="email" inputMode="email" autoFocus />
           <Button label={busy ? 'Sending' : 'Email me a code'} disabled={busy || !email.includes('@')} onPress={() => void run(async () => { await sendCode(email); setCode(''); go('code'); })} />
           {trouble}
         </Page>
       )}
       {step === 'code' && (
         <Page still={still} onBack={() => go('email')}>
-          <Heading title="Check your email" text={`Enter the code we sent to ${email.trim()}.`} />
+          <Heading title="Check your email" text={`Enter the code we sent to ${email.trim()}. It can take a few minutes, and may land in your junk folder.`} />
           <T v="strong">Code</T>
-          <Field label="Code" value={code} onChangeText={setCode} autoComplete="one-time-code" inputMode="numeric" style={{ fontWeight: '600', fontSize: 22, letterSpacing: 6 }} />
+          <Field label="Code" value={code} onChangeText={setCode} autoComplete="one-time-code" inputMode="numeric" autoFocus style={{ fontWeight: '600', fontSize: 22, letterSpacing: 6 }} />
           <Button label={busy ? 'Signing in' : 'Sign in'} disabled={busy || code.trim().length < 6} onPress={() => void run(async () => { await codeSignIn(email, code); await next(); })} />
-          <Quiet label="Send a new code" disabled={busy} onPress={() => void run(() => sendCode(email))} />
+          <Quiet label="Send a new code" disabled={busy} onPress={() => void run(async () => { setResent(false); await sendCode(email); setCode(''); setResent(true); })} />
+          {resent && <View accessibilityLiveRegion="polite"><T v="small" style={{ textAlign: 'center' }}>New code sent. Only the newest one works.</T></View>}
           {trouble}
         </Page>
       )}
@@ -151,18 +171,14 @@ export default function Welcome() {
           still={still}
           footer={
             <>
-              <Button label={busy ? 'One moment' : 'Agree and continue'} disabled={busy} onPress={() => void answer(true)} />
-              <Quiet label="Keep my data on this device" disabled={busy} onPress={() => void answer(false)} />
+              {trouble}
+              <Button label={busy ? 'One moment' : restoring ? 'Bring it back' : 'Back up my training'} disabled={busy} onPress={() => void answer(true)} />
+              <Quiet label={restoring ? 'Start fresh instead' : 'Keep it on this device only'} disabled={busy} onPress={() => void answer(false)} />
             </>
           }>
           <ShieldArt />
-          <Heading center title={restoring ? 'Bring your training back?' : 'You decide what we keep'} text={restoring ? 'This account has a backup. Agree, and your workouts and measurements come back, and stay backed up.' : 'Agree, and your workouts and measurements are backed up for your next phone.'} />
-          <Card style={{ paddingVertical: 4, gap: 0 }}>
-            <LinkRow title="Terms" onPress={() => router.push('/legal')} />
-            <View style={{ height: 1, backgroundColor: t.line }} />
-            <LinkRow title="Privacy Policy" onPress={() => router.push('/legal')} />
-          </Card>
-          <T v="small" tone="muted" style={{ textAlign: 'center' }}>Your backup is stored in London, never sold, and deleted when you delete your account.{healthAvailable() && ' Anything read from Apple Health stays on this device.'}</T>
+          <Heading center title={restoring ? 'Bring your training back?' : 'Back up your training?'} text={restoring ? 'This account has a backup. Your workouts, measurements and settings come back, and stay backed up.' : 'We’ll keep a copy of your workouts, measurements and settings in your account, ready for your next phone.'} />
+          <T v="small" tone="muted" style={{ textAlign: 'center' }}>Your backup is stored in London, never sold, and deleted when you delete your account.{healthAvailable() && ' Anything read from Apple Health stays on this device.'} You can change this in your profile. <Legal label="Privacy Policy" /></T>
         </Page>
       )}
       {step === 'health' && (
@@ -307,10 +323,15 @@ function Quiet({ label, onPress, disabled }: { label: string; onPress: () => voi
   );
 }
 
+const Legal = ({ label }: { label: string }) => <Text accessibilityRole="link" onPress={() => router.push('/legal')} style={styles.link}>{label}</Text>;
+
 function Terms() {
-  const open = () => router.push('/legal');
-  const link = (label: string) => <Text accessibilityRole="link" onPress={open} style={styles.link}>{label}</Text>;
-  return <T v="small" tone="muted" style={{ textAlign: 'center' }}>By continuing you agree to our {link('Terms')} and confirm you’ve read our {link('Privacy Policy')}.</T>;
+  return (
+    <T v="small" tone="muted" style={{ textAlign: 'center' }}>
+      {supabase && !signInRequired && 'An account is optional. It’s for backup, the AI and feedback. '}
+      By continuing you agree to our <Legal label="Terms" /> and confirm you’ve read our <Legal label="Privacy Policy" />.
+    </T>
+  );
 }
 
 const styles = StyleSheet.create({
