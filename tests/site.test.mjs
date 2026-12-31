@@ -95,7 +95,8 @@ test('the shared routine page shows what was sent, safely', { skip: !php && 'nee
   assert.ok(html.includes('content="https://squareupgym.com/img/ex/leg-press.jpg"'));
   assert.ok(html.includes('<b>3 × 12</b>') && html.includes('<b>3 × 1:30 min</b>') && html.includes('&lt;script&gt;x'));
   assert.ok(!html.includes('<script>x') && !html.includes('<b>Legs'));
-  assert.ok(html.includes('href="squareup365://r/k7qm2xab"'));
+  const button = /href="squareup365:\/\/shared\?d=([\w-]+)"/.exec(html);
+  assert.deepEqual(JSON.parse(Buffer.from(button[1], 'base64url').toString()), routine, 'the button works on builds that only know the long link');
 
   const inside = Buffer.from(JSON.stringify(routine)).toString('base64url');
   const [ok, long] = await get(`d=${inside}`);
