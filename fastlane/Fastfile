@@ -55,6 +55,14 @@ platform :ios do
       bundle.create_capability(apple_id, settings: [{ key: "APPLE_ID_AUTH_APP_CONSENT", options: [{ key: "PRIMARY_APP_CONSENT" }] }])
       UI.success("Turned on Sign in with Apple")
     end
+    # Lets links to squareupgym.com/r/ open the app.
+    links = Spaceship::ConnectAPI::BundleIdCapability::Type::ASSOCIATED_DOMAINS
+    if bundle.get_capabilities.any? { |c| c.capability_type == links }
+      UI.message("Associated Domains is on")
+    else
+      bundle.create_capability(links)
+      UI.success("Turned on Associated Domains")
+    end
     unless Spaceship::ConnectAPI::App.find(BUNDLE_ID)
       UI.user_error!(
         "No app in App Store Connect uses #{BUNDLE_ID} yet. Create it once (App Store Connect > Apps > + > " \

@@ -2,11 +2,13 @@ import { READY_WEEKS } from '@/data/ready-weeks';
 import { items, READY_ROUTINES } from '@/data/routines';
 import { withChanges } from '@/lib/ask';
 import { itemsOf } from '@/lib/routine';
-import { readShared, shareText } from '@/lib/share';
+import { listText, longLink, pack, readShared } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { endsRound, joinNext, leaveRun, moveItem, nextInRun, runsOf } from '@/lib/superset';
 import { estimateMinutes, minutesLeft } from '@/lib/training';
 import type { Profile } from '@/lib/types';
+
+const message = (r: Parameters<typeof pack>[0], custom: Parameters<typeof pack>[1]) => listText(r, longLink(pack(r, custom)));
 
 type Row = { id: string; group?: number };
 const rows = (text: string): Row[] => [...text.matchAll(/(\w)(\d?)/g)].map(([, id, g]) => ({ id, ...(g && { group: Number(g) }) }));
@@ -77,7 +79,7 @@ describe('in a workout', () => {
     expect(minutesLeft(s().active!, 120)).toBeLessThanOrEqual(before);
     s().swapExercise(1, 'knee-push-up');
     expect(show(s().active!.exercises.map((e) => ({ id: e.exerciseId[0], group: e.group })))).toBe('gk p');
-    expect(readShared(shareText({ title: 'Two', items: two, restSeconds: 120 }, []))!.items).toEqual(two);
+    expect(readShared(message({ title: 'Two', items: two, restSeconds: 120 }, []))!.items).toEqual(two);
     expect(withChanges({ items: two, restSeconds: 120 }, [{ kind: 'swap', exerciseId: 'push-up', toId: 'knee-push-up', sets: 3, reps: 10 } as never]).items[1]).toMatchObject({ exerciseId: 'knee-push-up', group: 1 });
   });
 });

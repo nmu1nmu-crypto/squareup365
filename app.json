@@ -9,6 +9,7 @@
     "ios": {
       "supportsTablet": true,
       "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:squareupgym.com"],
       "bundleIdentifier": "com.squareup365.app",
       "infoPlist": {
         "CFBundleDisplayName": "squareUpGym",

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PropsWithChildren, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState, type PropsWithChildren, type ReactNode, type Ref } from 'react';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
@@ -14,8 +14,8 @@ import { IconButton, ScrollLock, T } from './ui';
 const FAR = 90;
 const FAST = 0.3;
 
-/** Sits at the bottom on phones, and in the middle on wide windows. Sliding the bar or the title down closes it. `cross` adds an x that stays put while a long list scrolls, for one that can fill the screen and leave nothing beside it to tap. */
-export function Sheet({ open, onClose: close, title, detail, cross, children }: PropsWithChildren<{ open: boolean; onClose: () => void; title: string; detail?: string; cross?: boolean }>) {
+/** Sits at the bottom on phones, and in the middle on wide windows. Sliding the bar or the title down closes it. `cross` adds an x that stays put while a long list scrolls, for one that can fill the screen and leave nothing beside it to tap. `footer` is for buttons that stay put under the list. */
+export function Sheet({ open, onClose: close, title, detail, cross, footer, children }: PropsWithChildren<{ open: boolean; onClose: () => void; title: string; detail?: string; cross?: boolean; footer?: ReactNode }>) {
   const t = useTheme();
   const { two } = useLayout();
   const { height, fontScale } = useWindowDimensions();
@@ -88,6 +88,7 @@ export function Sheet({ open, onClose: close, title, detail, cross, children }: 
               {!fixed && heading}
               <ScrollLock value={{ locked, lock }}>{children}</ScrollLock>
             </ScrollView>
+            {footer && <View style={[styles.footer, { borderColor: t.line }]}>{footer}</View>}
           </Animated.View>
         </SafeAreaView>
         {toured && <TourLayer onDone={onClose} />}
@@ -127,6 +128,7 @@ const styles = StyleSheet.create({
   bar: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, opacity: 0.6 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 18, paddingBottom: 12 },
   inside: { paddingHorizontal: 18, paddingBottom: 16, gap: 12 },
+  footer: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 16, gap: 8, borderTopWidth: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingVertical: 10 },
   icon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
 });

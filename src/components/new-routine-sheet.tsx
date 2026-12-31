@@ -16,7 +16,7 @@ export function NewRoutineSheet({ open, onClose }: { open: boolean; onClose: () 
     { icon: 'explore', title: 'Explore', detail: `${ON_EXPLORE.length} ready-made routines, by level.`, onPress: go(() => '/ready') },
     { icon: 'figure', title: 'Build a workout', detail: 'Describe it or tap the muscles, and get one that fits your time and equipment.', onPress: go(() => '/trainer') },
     { icon: 'edit', title: 'Start from scratch', detail: 'Pick every exercise, set and rep yourself.', onPress: go(() => ({ pathname: '/routine/[id]', params: { id: useStore.getState().createRoutine() } })) },
-    { icon: 'share', title: 'From a friend', detail: 'Paste a routine someone shared with you.', onPress: go(() => '/shared') },
+    { icon: 'share', title: 'From a friend', detail: 'Tap the link they sent, or paste it here.', onPress: go(() => '/shared') },
   ];
   return (
     <Sheet open={open} onClose={onClose} title="New routine">

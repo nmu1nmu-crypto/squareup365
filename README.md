@@ -98,6 +98,13 @@ Before anyone outside the Supabase team can sign in by email:
 
 On launch day, put the store addresses in `src/data/stores.json`, run `npm run build:site` and publish. Each store's badge replaces its "Coming soon" label, and `/get.html` starts sending phones to their store. The QR code (`site/img/qr-get.svg`) always opens `/get.html`, so it never changes and is safe to print. Keep that address, and `/icon-512.png`, `/privacy.html` and `/terms.html`, which the sign-in email uses.
 
+### Shared routines
+
+A routine is shared as `squareupgym.com/r/<code>`. The app saves it with `share_routine` and reads it with `shared_routine` (the `shared_routines` migration). Signed out or offline, the whole routine goes inside the link instead (`/r/?d=…`).
+
+- iPhones with the app open it straight in the app, because `app.json` lists the domain and `site/.well-known/apple-app-site-association` lists the app. iPhones read that file when the app is installed or updated, so publish the website before a build that changes it. `src/app/+native-intent.ts` receives the link.
+- Everyone else sees `site/r/index.php`, which also gives chat apps the title and picture. It is written by `npm run build:site` from `scripts/shared-routine.php`. Run that after adding exercises, so the page knows them.
+
 GymPal chat needs two secrets on the `coach` function (Edge Functions > Secrets): `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`. It asks Claude Haiku 5.5 first. When Claude says the credit or spend limit has run out, the same question goes to GLM 5.3 through OpenRouter (`supabase/functions/coach/ai.ts`). Every request tries Claude first, so it switches back by itself when the credit renews. Other Claude errors don't switch. Keep auto-reload off in the Claude Console, or the credit never runs out and extra use is charged. Each person gets 40 requests a day.
 
 `EXPO_PUBLIC_COACH_ENABLED=1` in `.env` shows the chat in the app. People must be signed in to use it.

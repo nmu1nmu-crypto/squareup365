@@ -2,10 +2,12 @@ import { EXERCISES, getExercise } from '@/data/exercises';
 import { amount, bestLabel, countLabel, dose, loadLabel } from '@/lib/format';
 import { personalBests, weekSummary } from '@/lib/progress';
 import { PRESETS } from '@/lib/setup';
-import { readShared, shareText } from '@/lib/share';
+import { listText, longLink, pack, readShared } from '@/lib/share';
 import { buildSession, recentSets } from '@/lib/trainer';
 import { buildPlan, estimateMinutes, monthStats, startSets, suggest, targetReps, timedReps, validateCoachPlan } from '@/lib/training';
 import type { Profile, SetEntry, Workout } from '@/lib/types';
+
+const message = (r: Parameters<typeof pack>[0], custom: Parameters<typeof pack>[1]) => listText(r, longLink(pack(r, custom)));
 
 const plank = getExercise('plank')!;
 const run = getExercise('treadmill-run')!;
@@ -56,7 +58,7 @@ describe('timed exercises', () => {
   });
   it('survive being shared', () => {
     const items = [{ exerciseId: 'treadmill-run', sets: 1, reps: 1200 }, { exerciseId: 'crunch', sets: 3, reps: 12 }];
-    const text = shareText({ title: 'Mix', items, restSeconds: 60 }, []);
+    const text = message({ title: 'Mix', items, restSeconds: 60 }, []);
     expect(text).toContain('Treadmill run: 1 × 20 min');
     expect(readShared(text)!.items).toEqual(items);
   });
