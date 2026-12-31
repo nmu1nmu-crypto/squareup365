@@ -13,12 +13,12 @@ import { plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { leadOf } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
-import { did, spot } from '@/lib/practice';
 import { dayNames, infoOf, itemsOf, nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { THEMES, Tint, useTheme } from '@/lib/theme';
 import { readyTint, tintOf } from '@/lib/tint';
 import { listed, nextRoutine } from '@/lib/training';
+import { did, spot } from '@/lib/practice';
 import type { Routine } from '@/lib/types';
 import { daysOf, nextPlanned, progressOf, roundOf, thisWeek, type WeekDay } from '@/lib/week';
 
