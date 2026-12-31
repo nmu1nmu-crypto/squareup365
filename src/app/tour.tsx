@@ -12,13 +12,19 @@ type Stop = { title: string; text: string; picture: number; open?: { label: stri
 const STOPS: Stop[] = [
   {
     title: 'Start from Today',
-    text: `Today shows the workout planned for you. Tap Start workout, or the three dots to pick a different one.${Platform.OS === 'ios' ? ' You can also hold the app’s icon on your Home Screen to start.' : ''}`,
+    text: `Today shows the workout planned for you. Tap Start workout, or the three dots to start a different one.${Platform.OS === 'ios' ? ' You can also hold the app’s icon on your Home Screen to start.' : ''}`,
     picture: require('../../assets/tour/today.webp'),
     open: { label: 'Open Today', href: '/', tab: true },
   },
   {
+    title: 'Plan by day or by session',
+    text: 'Tap the list button at the top of Today to see your whole week. No fixed days? Pick Next session there, and do each workout when it suits you.',
+    picture: require('../../assets/tour/sessions.webp'),
+    open: { label: 'Open Today', href: '/', tab: true },
+  },
+  {
     title: 'Log each set',
-    text: 'Tap Start set, lift, then tap Finish set. Your rest is timed for you, and your weights are kept for next time.',
+    text: 'Tap Start set, lift, then tap Finish set. Your rest is timed, then the next set starts by itself. Tap the video to see how to do the exercise. Rather not count sets? Tap the three dots at the top and pick Just train.',
     picture: require('../../assets/tour/workout.webp'),
   },
   {
@@ -35,25 +41,25 @@ const STOPS: Stop[] = [
   },
   {
     title: 'Or pick a ready-made one',
-    text: 'Explore has routines for every level. Swipe through them, and tap the name at the top to change the type.',
+    text: 'Tap Explore routines on Routines. Swipe through them, and tap the name at the top to switch between warm-ups, full body, HIIT and more.',
     picture: require('../../assets/tour/explore.webp'),
     open: { label: 'Open Explore', href: '/ready' },
   },
   {
     title: 'Build a workout',
-    text: 'Describe what you fancy, or tap the muscles. You get a workout that fits your time, energy and equipment.',
+    text: 'Tap the plus on Routines, then Build a workout. Describe what you fancy or tap the muscles, and you get a workout that fits your time, energy and equipment.',
     picture: require('../../assets/tour/build.webp'),
     open: { label: 'Build a workout', href: '/trainer' },
   },
   {
     title: 'Learn any exercise',
-    text: 'Search, or tap a muscle on the body. Each exercise has a video and tips on doing it well.',
+    text: 'Search, or open Tap a muscle and pick one on the body. Each exercise has a video and tips on doing it well.',
     picture: require('../../assets/tour/exercises.webp'),
     open: { label: 'Open Exercises', href: '/exercises', tab: true },
   },
   {
     title: 'See how you’re doing',
-    text: 'History keeps every workout you finish. Tap a day on the calendar to look back at it.',
+    text: 'History keeps every workout you finish. Tap a coloured day on the calendar to look back at it.',
     picture: require('../../assets/tour/history.webp'),
     open: { label: 'Open History', href: '/history', tab: true },
   },
