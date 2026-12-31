@@ -123,6 +123,7 @@ The first run registers `com.squareup365.app` with Apple, then stops until the a
 - `App/` holds the state (`Trainer.swift`), Apple Health (`Health.swift`), the phone link (`PhoneLink.swift`) and the Action button. `Views/` holds the screens.
 - The phone sends its plan whenever a routine, a setting or a workout changes (`src/lib/watch-plan.ts`, `src/lib/watch.ts`, `modules/watch-link`). A finished workout waits on the watch until the phone lists it as received, and lands in History once.
 - The set screen has two looks, Numbers and Picture, chosen under Preferences in Profile. The row only shows when an Apple Watch is paired.
+- Double Tap presses the one big button on screen (`handGestureShortcut`). The Action button on an Ultra calls `Trainer.press()`, which does the same next step from any page, and starts the next session when none is running. Both buttons together pause and resume.
 - The watch saves the workout, heart rate and calories to Apple Health, and the phone then doesn't save it again. Health numbers never leave the watch any other way. Heart rate zones need watchOS 27, and a build made with Xcode 27.
 - `targets/watch/pictures` holds small pictures made by `npm run sync-media`. Commit them with the clips.
 - The "Check the watch app" workflow compiles it, runs the tests and takes a picture of every screen (`scripts/watch-screens.sh`, posed by `App/Demo.swift`). Put `[phone]` in the commit message to also compile the phone app with the watch app inside.
