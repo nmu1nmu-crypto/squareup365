@@ -12,19 +12,19 @@ import { placeOf, TOUR_STEPS, type SpotId } from '@/lib/tour-steps';
 import { Bar, T } from './ui';
 
 /** How often it looks where things are, so it keeps up with a page that moves, grows or is folded. */
-const LOOK_MS = 100;
+export const LOOK_MS = 100;
 /** If the thing to tap can't be found for this long, the bubble gets a button, so nobody is stuck. */
 const LOST_MS = 2000;
 /** Space around what is lit. */
-const EDGE = 4;
-const INK = '#14161B';
+export const EDGE = 4;
+export const INK = '#14161B';
 const PAPER = '#F4F5F7';
 /** Round things keep their shape. */
 const RADIUS: Partial<Record<SpotId, number>> = { new: 28, routines: 24, history: 24 };
 
 type Seen = { w: number; h: number; at: Partial<Record<SpotId, Box>> };
 
-const measure = (view: Host) => new Promise<Box>((done) => view.measureInWindow((x, y, w, h) => done({ x, y, w, h })));
+export const measure = (view: Host) => new Promise<Box>((done) => view.measureInWindow((x, y, w, h) => done({ x, y, w, h })));
 
 /**
  * One step: the page goes dark but for what matters, and a bubble says what to do. Taps only get through to what is lit
@@ -163,13 +163,13 @@ export function TourLayer({ onDone }: { onDone?: () => void }) {
   );
 }
 
-const rounded = ({ x, y, w, h }: Box, radius: number) => {
+export const rounded = ({ x, y, w, h }: Box, radius: number) => {
   const r = Math.min(radius, w / 2, h / 2);
   return `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 };
 
 /** The bubble's corner that points at what to tap. */
-function arrowAt(side: 'above' | 'below' | 'left' | 'right', b: Box, at: { x: number; y: number }, size: { w: number; h: number }) {
+export function arrowAt(side: 'above' | 'below' | 'left' | 'right', b: Box, at: { x: number; y: number }, size: { w: number; h: number }) {
   const along = (n: number, max: number) => Math.min(max - 40, Math.max(24, n)) - 8;
   if (side === 'below') return { top: -6, left: along(b.x + b.w / 2 - at.x, size.w) };
   if (side === 'above') return { bottom: -6, left: along(b.x + b.w / 2 - at.x, size.w) };
@@ -178,7 +178,7 @@ function arrowAt(side: 'above' | 'below' | 'left' | 'right', b: Box, at: { x: nu
 }
 
 /** A white line around what to tap, which breathes unless the phone is set to reduce motion. */
-function Pulse({ box, radius }: { box: Box; radius: number }) {
+export function Pulse({ box, radius }: { box: Box; radius: number }) {
   const still = useReducedMotion();
   const [glow] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -191,7 +191,8 @@ function Pulse({ box, radius }: { box: Box; radius: number }) {
   return <Animated.View pointerEvents="none" style={[styles.pulse, { left: box.x - 1, top: box.y - 1, width: box.w + 2, height: box.h + 2, borderRadius: Math.min(radius + 1, box.h / 2 + 1), opacity: glow }]} />;
 }
 
-const styles = StyleSheet.create({
+/** Shared with the tip on Today, so the two look alike. */
+export const styles = StyleSheet.create({
   cover: { position: 'absolute', ...(Platform.OS === 'web' && { cursor: 'auto' }) },
   pulse: { position: 'absolute', borderWidth: 3, borderColor: PAPER },
   bubble: { position: 'absolute', borderRadius: 24, backgroundColor: PAPER, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18 },
