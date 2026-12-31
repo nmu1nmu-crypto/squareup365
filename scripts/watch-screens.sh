@@ -17,7 +17,7 @@ shoot() { # <device> <folder> <screen>...
   for spec in "${@:3}"; do
     IFS=: read -r screen look theme <<<"$spec"
     SIMCTL_CHILD_SCREEN=$screen SIMCTL_CHILD_LOOK=${look:-numbers} SIMCTL_CHILD_THEME=${theme:-green} xcrun simctl launch --terminate-running-process "$device" $id >/dev/null
-    sleep 4
+    sleep "${WAIT:-4}"
     xcrun simctl io "$device" screenshot "build/screens/$2-$screen${look:+-$look}${theme:+-$theme}.png" 2>/dev/null
   done
   xcrun simctl shutdown "$device"

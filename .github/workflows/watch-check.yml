@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   rules:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -28,9 +28,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # GitHub is often short of Apple silicon Macs, so the older tools run on Intel.
           # The newest tools have heart rate zones and the Ultra 4. The other ones are what TestFlight builds use.
           - { mac: xcode-27, large: Apple Watch Ultra 4 (49mm), small: Apple Watch SE 3 (40mm) }
-          - { mac: macos-26, large: Apple Watch Ultra 3 (49mm), small: Apple Watch SE 3 (40mm) }
+          - { mac: macos-26-intel, large: Apple Watch Ultra 3 (49mm), small: Apple Watch SE 3 (40mm) }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:
@@ -43,7 +44,7 @@ jobs:
         run: |
           xcodebuild -version && swift --version
           set -o pipefail
-          xcodebuild -project ios/SquareUp365.xcodeproj -target SquareUpWatch -configuration Debug -sdk watchsimulator SYMROOT="$PWD/build/watch" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|warning: .*targets/watch|BUILD" || { tail -40 build.log; exit 1; }
+          xcodebuild -project ios/SquareUp365.xcodeproj -target SquareUpWatch -configuration Debug -sdk watchsimulator SYMROOT="$PWD/build/watch" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|warning: .*targets/watch|BUILD" || { tail -40 build.log; exit 1; }
       - name: Take pictures
         run: bash scripts/watch-screens.sh "${{ matrix.large }}" "${{ matrix.small }}"
       - uses: actions/upload-artifact@v4
