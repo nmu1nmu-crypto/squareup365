@@ -37,7 +37,12 @@ enum Demo {
     if screen == "just" || screen == "justlist" { s.tick(0, now); s.tick(1, now) }
     s.touchedAt = now
     if screen != "none" {
-      trainer.health.pose(heart: 128, calories: 96, zone: screen == "cardio" ? 3 : 2, average: 117, highest: 152, line: (0..<200).map { 112 + 26 * sin(Double($0) / 9) + 9 * sin(Double($0) / 3.7) + Double($0) / 14 })
+      let line: [Double] = (0..<200).map { i in
+        let x = Double(i)
+        let slow = 26 * sin(x / 9), quick = 9 * sin(x / 3.7)
+        return 112 + slow + quick + x / 14
+      }
+      trainer.health.pose(heart: 128, calories: 96, zone: screen == "cardio" ? 3 : 2, average: 117, highest: 152, line: line)
     }
     if screen == "effort" || screen == "summary" {
       while !s.finishSet(now) { s.endRest(now) }

@@ -168,8 +168,8 @@ extension Health: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
   #if compiler(>=6.4)
   @available(watchOS 27.0, *)
   nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didUpdateWorkoutZone zoneUpdate: HKLiveWorkoutZoneUpdate) {
-    let all = zoneUpdate.group.zoneDurations
-    let place = zoneUpdate.newZoneDuration.flatMap { now in all.firstIndex { $0.zone.index == now.zone.index } }
+    let all = zoneUpdate.zoneGroup?.zoneDurations ?? []
+    let place = zoneUpdate.currentZoneDuration.flatMap { now in all.firstIndex { $0.zone.index == now.zone.index } }
     Task { @MainActor in
       self.zones = max(1, all.count)
       self.zone = place.map { $0 + 1 }

@@ -98,7 +98,8 @@ private func session(_ items: [Plan.Item]) -> Session {
   #expect(s.workout.exercises[0].sets[1].reps == 20)
   s.startHold(t0)
   #expect(s.swapsAt == t0 + 30 * second && s.due == t0 + 60 * second)
-  #expect(s.finishSet(t0 + 60 * second))
+  let over = s.finishSet(t0 + 60 * second)
+  #expect(over)
   #expect(s.workout.exercises[1].sets[0].reps == 30)
 }
 
