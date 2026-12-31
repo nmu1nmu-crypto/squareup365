@@ -13,7 +13,7 @@ import { plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { leadOf } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
-import { dayNames, infoOf, itemsOf, nameOf } from '@/lib/routine';
+import { dayNames, infoOf, itemsOf, nameOf, sessionNames } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { THEMES, Tint, useTheme } from '@/lib/theme';
 import { readyTint, tintOf } from '@/lib/tint';
@@ -80,8 +80,8 @@ export default function Routines() {
       <RoutineSheet choice={choice} onClose={() => setChoice(null)} />
       <Sheet open={menu} onClose={() => setMenu(false)} title="Routines page">
         <View>
-          <SheetRow first icon="spark" title="Plan a new week for me" detail="From your goal, days, time and equipment" onPress={option(() => router.push('/plan'))} />
-          <SheetRow icon="sort" title={byName ? 'Sort by day' : 'Sort by name'} onPress={option(() => useStore.getState().updateProfile({ routinesByName: !byName }))} />
+          <SheetRow first icon="spark" title={profile.bySession ? 'Plan new sessions for me' : 'Plan a new week for me'} detail={profile.bySession ? 'From your goal, time and equipment' : 'From your goal, days, time and equipment'} onPress={option(() => router.push('/plan'))} />
+          <SheetRow icon="sort" title={byName ? (profile.bySession ? 'Sort by session' : 'Sort by day') : 'Sort by name'} onPress={option(() => useStore.getState().updateProfile({ routinesByName: !byName }))} />
           {/* Also here, because the Explore button can cover the row at the end of the list. */}
           {archived > 0 && <SheetRow icon="archive" title="Archived routines" detail="Bring one back or delete it" onPress={option(() => router.push('/archived'))} />}
         </View>
@@ -143,7 +143,7 @@ function UpNext({ now, week }: { now: number; week: WeekDay[] }) {
         {planned > 0 && (
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: i < done ? t.onAccent : `${t.onAccent}47` }]} />)}
+              {Array.from({ length: planned }, (_, i) => <View key={i} style={[styles.bar, { backgroundColor: (round ? round.sessions[i].workout : i < done) ? t.onAccent : `${t.onAccent}47` }]} />)}
             </View>
             <Row>
               <T v="small" tone="onAccent">{round ? (done === planned ? 'All sessions done' : `${plural(planned - done, 'session')} left`) : done === planned ? 'All done this week' : `${plural(planned - done, 'workout')} left this week`}</T>
@@ -170,7 +170,7 @@ function List({ routines, week, onChoose }: { routines: Routine[]; week: WeekDay
   const when = (r: Routine) => {
     const days = daysOf(profile, r.id);
     const turns = sessions.filter((d) => d.routine.id === r.id).map((d) => d.n);
-    if (profile.bySession) return turns.length ? `Session ${turns.join(' and ')}` : 'Not one of your sessions';
+    if (profile.bySession) return turns.length ? sessionNames(turns) : 'Not one of your sessions';
     if (days.length) return dayNames(days);
     const once = week.find((d) => d.routine?.id === r.id && !d.past);
     return once ? `${once.today ? 'Today' : WEEKDAYS[once.weekday]}, this week only` : 'No set day';

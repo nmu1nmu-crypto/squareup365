@@ -9,7 +9,7 @@ import { Button, Card, IconButton, RoundButton, Row, Screen, Switchy, T } from '
 import { usualDays } from '@/data/ready-weeks';
 import { CATEGORIES, LEVELS, type Category, type Level } from '@/data/routines';
 import { ON_EXPLORE, type ReadyCard } from '@/lib/explore';
-import { useLayout } from '@/lib/hooks';
+import { useBySession, useLayout } from '@/lib/hooks';
 import { readyLead } from '@/lib/lead';
 import { GOALS, goalOf } from '@/lib/options';
 import { aimOf, cardsOf, needsNothing } from '@/lib/routine';
@@ -159,10 +159,11 @@ export default function Explore() {
 function Poster({ card: r, width, stage, onStage, mine }: { card: ReadyCard; width: number; stage: number; onStage: (height: number) => void; mine: boolean }) {
   const t = useTheme();
   const week = 'workouts' in r ? r : null;
+  const bySession = useBySession();
   const minutes = Math.max(...('workouts' in r ? r.workouts : [r]).map((x) => estimateMinutes(x.items, r.restSeconds)));
   const days = 'workouts' in r ? usualDays(r).length : r.timesPerWeek;
   const aim = aimOf({ goal: r.goal, items: 'workouts' in r ? r.workouts.flatMap((w) => w.items) : r.items });
-  const facts: [number, string][] = [[minutes, week ? 'minutes or less' : 'minutes'], [days, 'days a week'], ...(week ? [[week.workouts.length, 'workouts'] as [number, string]] : [])];
+  const facts: [number, string][] = [[minutes, week ? 'minutes or less' : 'minutes'], [days, !bySession ? 'days a week' : week ? 'sessions' : 'times a week'], ...(week ? [[week.workouts.length, 'workouts'] as [number, string]] : [])];
   // Every poster is the same height, so the first one to be measured speaks for all of them.
   const height = Math.min(stage || width * 0.8, width * 0.95);
   return (

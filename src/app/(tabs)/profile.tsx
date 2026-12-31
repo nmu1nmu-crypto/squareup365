@@ -92,7 +92,7 @@ export default function ProfileTab() {
             </Group>
           </>
           <>
-            <Group title={TRAINER_NAME} note={`${TRAINER_NAME} uses these to suggest exercises and weights, and to plan a new week.`}>
+            <Group title={TRAINER_NAME} note={`${TRAINER_NAME} uses these to suggest exercises and weights, and to plan ${profile.bySession ? 'new sessions' : 'a new week'}.`}>
               <Lines>
                 {choice('Goal', profile.goal, GOALS, (goal) => updateProfile({ goal }))}
                 {choice('Lifting experience', experienceOf(profile), EXPERIENCE, (experience) => updateProfile({ experience }))}
@@ -109,7 +109,7 @@ export default function ProfileTab() {
             <Group title="Routines">
               <Lines>
                 <LinkRow title="My routines" value={`${routines}`} onPress={() => router.navigate('/routines')} />
-                <LinkRow title="Plan a new week" onPress={() => router.push('/plan')} />
+                <LinkRow title={profile.bySession ? 'Plan new sessions' : 'Plan a new week'} onPress={() => router.push('/plan')} />
                 <LinkRow title="Add a shared routine" onPress={() => router.push('/shared')} />
               </Lines>
             </Group>

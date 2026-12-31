@@ -3,15 +3,16 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { getExercise } from '@/data/exercises';
 import { dose } from '@/lib/format';
+import { useBySession } from '@/lib/hooks';
 import { WEEKDAYS } from '@/lib/options';
-import { changeItem, EMPTY_TITLE, indexOfItem, infoOf, nameOf, pairItem, sourceOf } from '@/lib/routine';
+import { changeItem, EMPTY_TITLE, indexOfItem, infoOf, nameOf, pairItem, sessionNames, sourceOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { partnerOf, runAt } from '@/lib/superset';
 import { offerUndo } from '@/lib/undo';
 import { listed, startSets, targetReps } from '@/lib/training';
 import type { PlanItem, Routine } from '@/lib/types';
-import { daysOf, planFor, thisWeek, type SessionDay, type WeekDay, type When } from '@/lib/week';
-import { DayPicker } from './choices';
+import { daysOf, planFor, roundOf, thisWeek, type SessionDay, type WeekDay, type When } from '@/lib/week';
+import { DayPicker, SessionPicker } from './choices';
 import { DragList } from './drag-list';
 import { Dose } from './dose';
 import { Sheet, SheetRow } from './sheet';
@@ -54,7 +55,6 @@ function ChangeDay({ open, day, scope, setScope, onClose }: { open: boolean; day
   return (
     <Sheet open={open} onClose={onClose} title={session ? `Session ${day.n}` : day.today ? 'Today’s routine' : `${WEEKDAYS[day.weekday]}’s routine`}>
       <Segmented label="For how long" options={[{ value: 'once', label: session ? 'Just this time' : day.today ? 'Just today' : `This ${WEEKDAYS[day.weekday]}` }, { value: 'every', label: session ? 'Every time' : `Every ${WEEKDAYS[day.weekday]}` }]} value={scope} onChange={setScope} />
-      {session && scope === 'every' && <T v="small" tone="muted">Also changes {WEEKDAYS[day.weekday]} when you plan by day.</T>}
       {routines.length > 0 && (
         <View>
           <T v="strong">My routines</T>
@@ -62,13 +62,44 @@ function ChangeDay({ open, day, scope, setScope, onClose }: { open: boolean; day
         </View>
       )}
       {session ? scope === 'every' && !only && <SheetRow first icon="trash" title="Take this session out" detail="The routine stays in your list" onPress={() => pick(null)} /> : <SheetRow first icon="moon" on={current === null} title={day.today ? 'Rest today' : `Make ${WEEKDAYS[day.weekday]} a rest day`} onPress={() => pick(null)} />}
-      <SheetRow first icon="explore" title="Explore ready-made routines" detail="Add one, then choose its days" onPress={() => { onClose(); router.push('/ready'); }} />
+      <SheetRow first icon="explore" title="Explore ready-made routines" detail={`Add one, then choose its ${session ? 'sessions' : 'days'}`} onPress={() => { onClose(); router.push('/ready'); }} />
     </Sheet>
   );
 }
 
+type WhenProps = { routine: Routine; onSaved?: () => void; label?: string };
+/** Chooses when a routine is done: on which days, or in which sessions. */
+export function RoutineDays(p: WhenProps) {
+  return useBySession() ? <InSessions {...p} /> : <OnDays {...p} />;
+}
+
+function InSessions({ routine, onSaved, label = 'Save sessions' }: WhenProps) {
+  const profile = useStore((s) => s.profile)!;
+  const routines = useStore((s) => s.routines);
+  const [edit, setEdit] = useState<{ slots: number[]; extra: number } | null>(null);
+  // The usual routine of each session. A change for this round only doesn't count here.
+  const sessions = roundOf({ profile, routines }, []).sessions.map((d) => ({ slot: d.weekday, n: d.n, usual: routines.find((r) => r.id === profile.week?.days[d.weekday])! }));
+  const saved = sessions.filter((d) => d.usual.id === routine.id).map((d) => d.slot);
+  const { slots, extra } = edit ?? { slots: saved, extra: 0 };
+  const changed = slots.join() !== saved.join() || extra > 0;
+  const replaced = sessions.filter((d) => slots.includes(d.slot) && d.usual.id !== routine.id).map((d) => `${nameOf(d.usual)} in session ${d.n}`);
+  const gone = sessions.filter((d) => saved.includes(d.slot) && !slots.includes(d.slot)).map((d) => d.n);
+  const renumbers = gone.length > 0 && (extra > 0 || sessions.length > Math.max(...gone));
+  return (
+    <View style={{ gap: 12 }}>
+      {/* In a sheet, its title already asks which ones. */}
+      {!onSaved && <T v="strong">Sessions</T>}
+      <SessionPicker sessions={sessions} value={slots} extra={extra} room={7 - sessions.length} onChange={(s, e) => setEdit({ slots: s, extra: e })} />
+      {!sessions.length && !extra && <T v="small" tone="muted">Tap the plus to make this your first session.</T>}
+      {replaced.length > 0 && <T v="small" tone="soft">Replaces {replaced.join(', ')}.</T>}
+      {gone.length > 0 && <T v="small" tone="soft">Takes out {sessionNames(gone).toLowerCase()}.{renumbers && ' The ones after move up.'}</T>}
+      {(changed || !!onSaved) && <Button label={label} disabled={!changed} onPress={() => { useStore.getState().setRoutineSessions(routine.id, slots, extra); setEdit(null); onSaved?.(); }} />}
+    </View>
+  );
+}
+
 /** Chooses the weekdays for a routine, and says which ones it would take over. */
-export function RoutineDays({ routine, onSaved, label = 'Save days' }: { routine: Routine; onSaved?: () => void; label?: string }) {
+function OnDays({ routine, onSaved, label = 'Save days' }: WhenProps) {
   const profile = useStore((s) => s.profile)!;
   const routines = useStore((s) => s.routines);
   const saved = daysOf(profile, routine.id);
@@ -109,6 +140,7 @@ export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoi
   const active = useStore((s) => s.active);
   // Found even once it is archived or deleted, so the words stay while the sheet fades out.
   const r = routines.find((x) => x.id === last?.id);
+  const bySession = useBySession();
   if (!r) return null;
   const { startRoutine, createRoutine, deleteRoutine } = useStore.getState();
   const free = !editing && !active && r.items.length > 0;
@@ -119,8 +151,8 @@ export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoi
   const name = nameOf(r);
   const words = {
     menu: { title: name, detail: `${infoOf(r.items, r.restSeconds)}. ${sourceOf(r).label}.` },
-    days: { title: name, detail: 'Which days do you do it on?' },
-    added: { title: 'Added to your routines', detail: `Put ${name} in your week?` },
+    days: { title: name, detail: bySession ? 'Which sessions is it?' : 'Which days do you do it on?' },
+    added: { title: 'Added to your routines', detail: `Put ${name} in your ${bySession ? 'sessions' : 'week'}?` },
     delete: { title: `Delete ${name}?`, detail: 'This can’t be undone. Workouts you already did with it stay in your history.' },
   }[mode ?? 'menu'];
   return (
@@ -139,7 +171,7 @@ export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoi
       ) : (
         <View>
           {free && <SheetRow first icon="play" title="Start now" onPress={then(() => { startRoutine(r.id); router.navigate('/'); })} />}
-          {!editing && <SheetRow first={!free} icon="today" title="Choose its days" onPress={() => setMode('days')} />}
+          {!editing && <SheetRow first={!free} icon="today" title={`Choose its ${bySession ? 'sessions' : 'days'}`} onPress={() => setMode('days')} />}
           {!editing && <SheetRow icon="edit" title="Edit name and exercises" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: r.id } }))} />}
           <SheetRow first={editing} icon="copy" title="Make a copy" detail="To change without touching this one" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: `${name} copy`, items: r.items, restSeconds: r.restSeconds }) } }))} />
           <SheetRow icon="archive" title="Archive" detail="Moves to your Archived list" onPress={then(() => archive(r))} />
@@ -180,7 +212,7 @@ export function QuickStartSheet({ open, week, onClose }: { open: boolean; week: 
 export function SessionOrderSheet({ open, sessions, started, onClose }: { open: boolean; sessions: SessionDay[]; started: boolean; onClose: () => void }) {
   const { moveSession, startRound } = useStore.getState();
   return (
-    <Sheet open={open} onClose={onClose} title="Change the order" detail="Drag a session, or use the arrows. It also moves to the other day when you plan by day.">
+    <Sheet open={open} onClose={onClose} title="Change the order" detail="Drag a session, or use the arrows.">
       <DragList items={sessions} keyOf={(d) => d.at} onMove={moveSession}>
         {(d, i, handle) => (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 56 }}>

@@ -240,6 +240,22 @@ export function setRoutineDays(p: Profile, routineId: string, days: number[], no
   return withWeek(p, { days: weekOf(p).days.map((id, i) => (days.includes(i) ? routineId : id === routineId ? null : id)) }, now);
 }
 
+/** Keeps a routine in exactly these sessions, by their place in the week, and adds it as `extra` new ones after the last. */
+export function setRoutineSessions(s: Weekly, routineId: string, slots: number[], extra: number, now = Date.now()): Profile {
+  let profile = setRoutineDays(s.profile, routineId, slots, now);
+  for (let n = 0; n < extra; n++) {
+    const used = weekOf(profile).days.map((id) => !!live(s.routines, id));
+    const last = used.lastIndexOf(true);
+    // Leaves a day off after the last one where that fits. With no room there it takes any day off, and moves to the end.
+    const slot = last < 5 ? last + (last < 0 ? 1 : 2) : last === 5 ? 6 : used.indexOf(false);
+    if (slot < 0) break;
+    profile = setRoutineDays(profile, routineId, [...daysOf(profile, routineId), slot], now);
+    const order = used.flatMap((on, i) => (on || i === slot ? [i] : []));
+    if (slot < last) profile = moveSession({ ...s, profile }, order.indexOf(slot), order.length - 1, now);
+  }
+  return profile;
+}
+
 /** Makes these the whole week, one routine on each of their days. Other routines stay in the list, but without a day. */
 export function setWeek(p: Profile, days: { day: number; routineId: string }[], now = Date.now()): Profile {
   return withWeek(p, { days: Array.from({ length: 7 }, (_, i) => days.find((d) => d.day === i)?.routineId ?? null), once: {}, turn: {} }, now);
