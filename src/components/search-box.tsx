@@ -1,12 +1,14 @@
+import type { Ref } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import type { Host } from '@/lib/page-scroll';
 import { useTheme } from '@/lib/theme';
 import { Icon } from './icon';
 
 /** The search field used everywhere, outlined in the app's colour so it stands out, with an x to empty it. */
-export function SearchBox({ label, placeholder, value, onChange, inset }: { label: string; placeholder: string; value: string; onChange: (v: string) => void; inset?: boolean }) {
+export function SearchBox({ ref, label, placeholder, value, onChange, inset }: { ref?: Ref<Host>; label: string; placeholder: string; value: string; onChange: (v: string) => void; inset?: boolean }) {
   const t = useTheme();
   return (
-    <View style={[styles.box, { backgroundColor: inset ? t.inset : t.card, borderColor: t.outline }]}>
+    <View ref={ref} collapsable={false} style={[styles.box, { backgroundColor: inset ? t.inset : t.card, borderColor: t.outline }]}>
       <Icon name="search" size={18} color={t.muted} />
       <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.muted} autoCorrect={false} autoCapitalize="none" returnKeyType="search" style={[styles.input, { color: t.text }]} />
       {value !== '' && (

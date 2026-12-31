@@ -13,6 +13,7 @@ import { plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { leadOf } from '@/lib/lead';
 import { WEEKDAYS } from '@/lib/options';
+import { did, spot } from '@/lib/practice';
 import { dayNames, infoOf, itemsOf, nameOf } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { THEMES, Tint, useTheme } from '@/lib/theme';
@@ -53,7 +54,7 @@ export default function Routines() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <GoalPill now={now} />
             <RoundButton icon="more" label="Page options" onPress={() => setMenu(true)} />
-            <RoundButton primary icon="plus" label="New routine" onPress={() => setMaking(true)} />
+            <RoundButton ref={spot('new')} primary icon="plus" label="New routine" onPress={() => { setMaking(true); did('new'); }} />
           </View>
         </Row>
       }>

@@ -2,7 +2,7 @@ import { requireOptionalNativeModule, type NativeModule } from 'expo';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { useStore } from './store';
+import { practising, useStore } from './store';
 import { dateKey, roundOf, thisWeek } from './week';
 
 /** Whether Quick start is showing on Today. A shortcut on the app icon can open it too. */
@@ -32,7 +32,7 @@ export function useAppShortcut(ready: boolean) {
     if (!native || !ready) return;
     const check = async () => {
       const shortcut = await native.take();
-      if (!shortcut) return;
+      if (!shortcut || practising()) return;
       router.dismissTo('/');
       runShortcut(shortcut);
     };

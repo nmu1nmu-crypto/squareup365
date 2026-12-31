@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Exercise } from '@/data/exercises';
 import { ratingOf, effortsFor } from '@/lib/effort';
 import { countUnit, fromUnit, shortRounds, weightNumber } from '@/lib/format';
 import { MAX_SECONDS } from '@/lib/training';
+import { spot } from '@/lib/practice';
 import { useStore } from '@/lib/store';
 import { offerUndo } from '@/lib/undo';
+import type { Host } from '@/lib/page-scroll';
 import { useTheme } from '@/lib/theme';
 import type { SetEntry } from '@/lib/types';
 import { Icon } from './icon';
@@ -66,6 +68,7 @@ export function SetRows({ workoutId, index, exercise, sets, onDone, timedId }: P
         {sets.map((s, i) => {
           const effort = ratingOf(exercise, s.rpe);
           const now = s.id === timedId && !s.done;
+          const at = (id: 'weight' | 'reps') => (i === 0 && workoutId === null ? spot(id) : undefined);
           const from = { kg: !s.done && !!s.old?.kg, reps: !s.done && !!s.old?.reps };
           return (
           <SwipeRow compact key={s.id} actions={sets.length > 1 ? [{ icon: 'trash', label: 'Remove', danger: true, onPress: () => removeWithUndo(workoutId, index, sets, i) }] : []}>
@@ -74,14 +77,14 @@ export function SetRows({ workoutId, index, exercise, sets, onDone, timedId }: P
                 <T v="label" tone={s.done ? 'onAccent' : 'body'} style={{ fontSize: 13 }}>{i + 1}</T>
               </View>
               {weighted && (
-                <NumberField now={now} old={from.kg} label={`Set ${i + 1} weight in ${unit}`} suffix={exercise.load === 'pair' ? `${unit} each` : unit} wide={exercise.load === 'pair'} decimal value={weightNumber(s.kg, unit)} onCommit={(v) => editSet(workoutId, index, i, { kg: Math.min(1000, fromUnit(v, unit)) })} />
+                <NumberField ref={at('weight')} now={now} old={from.kg} label={`Set ${i + 1} weight in ${unit}`} suffix={exercise.load === 'pair' ? `${unit} each` : unit} wide={exercise.load === 'pair'} decimal value={weightNumber(s.kg, unit)} onCommit={(v) => editSet(workoutId, index, i, { kg: Math.min(1000, fromUnit(v, unit)) })} />
               )}
               {exercise.timed === 'cardio' && !short ? (
-                <NumberField now={now} old={from.reps} label={`Set ${i + 1} minutes`} suffix={count} decimal value={String(Math.round(s.reps / 6) / 10)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.cardio, Math.round(v * 60)) })} />
+                <NumberField ref={at('reps')} now={now} old={from.reps} label={`Set ${i + 1} minutes`} suffix={count} decimal value={String(Math.round(s.reps / 6) / 10)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.cardio, Math.round(v * 60)) })} />
               ) : exercise.timed ? (
-                <NumberField now={now} old={from.reps} label={`Set ${i + 1} seconds`} suffix={count} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.hold, Math.round(v)) })} />
+                <NumberField ref={at('reps')} now={now} old={from.reps} label={`Set ${i + 1} seconds`} suffix={count} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(MAX_SECONDS.hold, Math.round(v)) })} />
               ) : (
-                <NumberField now={now} old={from.reps} label={`Set ${i + 1} ${exercise.steps ? 'steps' : 'reps'}`} suffix={count} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(200, Math.round(v)) })} />
+                <NumberField ref={at('reps')} now={now} old={from.reps} label={`Set ${i + 1} ${exercise.steps ? 'steps' : 'reps'}`} suffix={count} value={String(s.reps)} onCommit={(v) => editSet(workoutId, index, i, { reps: Math.min(200, Math.round(v)) })} />
               )}
               {rates && (
                 <Pressable accessibilityRole="button" accessibilityLabel={`Set ${i + 1} effort, ${effort ? effort.title : 'not rated'}. Tap to rate`} onPress={() => setRating(i)} style={({ pressed }) => [styles.effort, { backgroundColor: effort ? t.tint : 'transparent', opacity: pressed ? 0.6 : 1 }]}>
@@ -122,12 +125,12 @@ function EffortSheet({ exercise, set, rpe, onClose, onPick }: { exercise: Exerci
 }
 
 /** `old` is a number still standing from last time, shown in grey until it's changed or the set is done. */
-function NumberField({ value, onCommit, label, decimal, suffix, wide, old, now }: { old: boolean; /** Part of the set being timed. */ now: boolean; suffix: string; wide?: boolean; value: string; onCommit: (v: number) => void; label: string; decimal?: boolean }) {
+function NumberField({ ref, value, onCommit, label, decimal, suffix, wide, old, now }: { ref?: Ref<Host>; old: boolean; /** Part of the set being timed. */ now: boolean; suffix: string; wide?: boolean; value: string; onCommit: (v: number) => void; label: string; decimal?: boolean }) {
   const t = useTheme();
   const [text, setText] = useState(value);
   const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.cell, styles.box, wide && { flex: 1.35 }, { backgroundColor: t.inset, borderColor: focused ? t.accent : now ? t.outline : t.line }]}>
+    <View ref={ref} collapsable={false} style={[styles.cell, styles.box, wide && { flex: 1.35 }, { backgroundColor: t.inset, borderColor: focused ? t.accent : now ? t.outline : t.line }]}>
     <TextInput
       accessibilityLabel={old ? `${label}, same as last time` : label}
       value={focused ? text : value}

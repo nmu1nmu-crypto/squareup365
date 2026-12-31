@@ -10,6 +10,7 @@ import { useBigTimer } from '@/components/set-timer';
 import { T } from '@/components/ui';
 import { clock } from '@/lib/format';
 import { MENU_HEIGHT, useAndroidKeyboard, useLayout, useMenuGap, useNow, useReducedMotion } from '@/lib/hooks';
+import { spot } from '@/lib/practice';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
@@ -70,6 +71,7 @@ export default function TabLayout() {
                 accessibilityState={{ selected: on }}
                 aria-selected={on}
                 style={{ ...styles.tab, ...(two ? { ...styles.railTab, ...(on && { backgroundColor: t.raised }) } : { flex: 1 }) }}>
+                {(tab.name === 'routines' || tab.name === 'history') && <View ref={spot(tab.name)} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />}
                 <View style={styles.icon}>{today ? <Lifter size={29} color={color} /> : <Icon name={tab.icon} size={24} color={color} />}</View>
                 {today && startedAt ? <Clock startedAt={startedAt} color={color} /> : <T v="label" numberOfLines={1} style={[styles.label, { color }]}>{tab.label}</T>}
               </TabTrigger>

@@ -4,6 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Path } from 'react-native-svg';
 import { clock } from '@/lib/format';
 import { useAndroidKeyboard, useLayout, useMenuSpace, useNow } from '@/lib/hooks';
+import { spot } from '@/lib/practice';
 import { useStore, type TimerStyle } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { DashRing } from './charts';
@@ -83,7 +84,7 @@ function Small(props: Props) {
       <View style={[styles.small, { backgroundColor: t.card, borderColor: t.line }]}>
         {going && <View pointerEvents="none" style={styles.progress}><Bar fraction={r.fraction} color={r.color} height={3} /></View>}
         <View style={styles.smallRow}>
-          <Pressable accessibilityRole={grows ? 'button' : 'timer'} accessibilityLabel={`${label}, ${r.time}${grows ? '. Show the full timer' : ''}`} disabled={!grows} onPress={() => setTimer({ timerSmall: false })} style={({ pressed }) => [styles.reading, { opacity: pressed ? 0.6 : 1 }]}>
+          <Pressable ref={spot('reading')} accessibilityRole={grows ? 'button' : 'timer'} accessibilityLabel={`${label}, ${r.time}${grows ? '. Show the full timer' : ''}`} disabled={!grows} onPress={() => setTimer({ timerSmall: false })} style={({ pressed }) => [styles.reading, { opacity: pressed ? 0.6 : 1 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
               <T v="label" tone="body" numberOfLines={1} style={[{ flexShrink: 1 }, r.resting && { color: r.color }]}>{label}</T>
               {grows && <Icon name="up" size={14} color={r.resting ? r.color : t.body} />}
@@ -91,7 +92,7 @@ function Small(props: Props) {
             <T v="title" numberOfLines={1} style={{ fontSize: 24, lineHeight: 28 }}>{r.time}</T>
           </Pressable>
           {r.resting && !stacked && <RestSteps size="compact" />}
-          <Button label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
+          <Button ref={spot('action')} label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
         </View>
         {stacked && <RestSteps size="row" />}
       </View>
@@ -110,6 +111,7 @@ function RestSteps({ size }: { size: 'full' | 'compact' | 'row' }) {
       {[-REST_STEP, REST_STEP].map((step) => (
         <Button
           key={step}
+          ref={step > 0 ? spot('plus10') : undefined}
           kind="quiet"
           label={`${step < 0 ? '−' : '+'}${REST_STEP}${size === 'compact' ? '' : 's'}`}
           spoken={`${step < 0 ? 'Take off' : 'Add'} ${REST_STEP} seconds of rest`}

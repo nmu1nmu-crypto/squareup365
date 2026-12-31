@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import type { Exercise } from '@/data/exercises';
+import { spot } from '@/lib/practice';
 import { T } from './ui';
 
 /** How to do an exercise in a few lines, under its enlarged video. The rest is on the exercise's own page. */
 export function FormGuide({ exercise }: { exercise: Exercise }) {
   return (
-    <View style={{ gap: 6, paddingHorizontal: 4 }}>
+    <View ref={spot('steps')} collapsable={false} style={{ gap: 6, paddingHorizontal: 4 }}>
       {exercise.cues.length ? (
         exercise.cues.map((cue, i) => (
           <View key={cue} style={{ flexDirection: 'row', gap: 8 }}>

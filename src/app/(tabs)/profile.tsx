@@ -16,6 +16,7 @@ import { loadOwner, loadSent, useFeedback } from '@/lib/feedback';
 import { signOut, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
+import { startTour } from '@/lib/practice';
 import { changeRestAlerts, useRestAlertsOn } from '@/lib/rest-alert';
 import { VOICES, voiceOf, type RestVoice } from '@/lib/rest-lines';
 import { hush, say } from '@/lib/rest-voice';
@@ -158,9 +159,16 @@ export default function ProfileTab() {
 /** The guided tours. Add the watch's own once there is a watch app: Apple turns away apps that show unfinished features. */
 function Tours() {
   const t = useTheme();
+  // The practice needs the workout page to itself.
+  const busy = useStore((s) => s.active !== null);
   return (
     <Group title="Guided tours">
       <View style={styles.tours}>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={startTour} style={({ pressed }) => [styles.tour, { backgroundColor: t.tint, borderColor: t.outline, opacity: busy ? 0.6 : pressed ? 0.7 : 1 }]}>
+          <Icon name="play" size={26} color={t.accent} />
+          <T v="strong">Try a practice workout</T>
+          {busy && <T v="small">Finish your workout first</T>}
+        </Pressable>
         <Pressable accessibilityRole="button" onPress={() => router.push('/tour')} style={({ pressed }) => [styles.tour, { backgroundColor: t.tint, borderColor: t.outline, opacity: pressed ? 0.7 : 1 }]}>
           <Icon name="phone" size={26} color={t.accent} />
           <T v="strong">{TOUR_TITLE}</T>

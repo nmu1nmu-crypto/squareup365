@@ -12,6 +12,7 @@ import { answerBackup, appleSignIn, codeSignIn, eraseDevice, hasBackup, sendCode
 import { healthAvailable } from '@/lib/health';
 import { HEALTH_WAY_OUT } from '@/lib/health-sync';
 import { useLayout, useReducedMotion } from '@/lib/hooks';
+import { useTour } from '@/lib/practice';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { WrongAccountError } from '@/lib/sync';
@@ -61,7 +62,11 @@ export default function Welcome() {
       setBusy(false);
     }
   };
-  const finish = () => useStore.setState({ greeted: true, welcomed: true });
+  const finish = () => {
+    // New people are offered a practice workout on Today. Anyone with workouts already knows their way.
+    if (!useStore.getState().workouts.length) useTour.setState({ at: 'offer' });
+    useStore.setState({ greeted: true, welcomed: true });
+  };
   // People who just answered the questions go straight to Today. People coming back get a hello first.
   const end = () => (useStore.getState().greeted ? finish() : go('done'));
   /** Moves to whatever is still unanswered. Each of these can also be reached by closing the app part of the way through. */

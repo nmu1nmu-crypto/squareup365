@@ -197,6 +197,30 @@ function publishExercises({ customExercises }: { customExercises: CustomExercise
 
 const IDLE = { running: null, restStartedAt: null, restEndsAt: null, lastSetMs: null };
 
+/** What the practice tour may change on screen. Everything the person has made is in here, so nothing done during the tour can stay. */
+const PRACTISED = ['profile', 'active', 'running', 'restStartedAt', 'restEndsAt', 'lastSetMs', 'timerShows', 'timerSmall', 'weekView', 'workouts', 'routines', 'customExercises', 'measures', 'aims'] as const satisfies (keyof State)[];
+type Practised = Pick<State, (typeof PRACTISED)[number]>;
+/** The person's own data while the practice tour has the screens. This is what gets saved on the device then, so closing the app halfway loses nothing. */
+let kept: Practised | null = null;
+
+/** True while the screens show practice data. None of it may be backed up, sent to Apple Health or announced. */
+export const practising = (): boolean => kept !== null;
+
+/** Puts the person's data aside and shows `view` instead. */
+export function beginPractice(view: Partial<Practised>): void {
+  const s = useStore.getState();
+  kept ??= Object.fromEntries(PRACTISED.map((k) => [k, s[k]])) as Practised;
+  useStore.setState(view);
+}
+
+/** Throws away everything done since `beginPractice`. */
+export function endPractice(): void {
+  if (!kept) return;
+  const own = kept;
+  kept = null;
+  useStore.setState(own);
+}
+
 /** Looking at the other time lasts until the next set or rest starts. Total stays until you change it. */
 const follow = (s: TimerShows): TimerShows => (s === 'total' ? 'total' : 'auto');
 
@@ -416,7 +440,10 @@ export const useStore = create<State & Actions>()(
         setHealth: (health) => set({ health }),
         saveAim: (aim) => set((s) => ({ aims: s.aims.some((a) => a.id === aim.id) ? s.aims.map((a) => (a.id === aim.id ? aim : a)) : [aim, ...s.aims] })),
         deleteAim: (id) => set((s) => ({ aims: s.aims.filter((a) => a.id !== id) })),
-        reset: () => set({ ...initial }),
+        reset: () => {
+          kept = null;
+          set({ ...initial });
+        },
       };
     },
     {
@@ -431,7 +458,7 @@ export const useStore = create<State & Actions>()(
         return { ...s, draftTheme: move(s.draftTheme), profile: s.profile && { ...s.profile, theme: move(s.profile.theme) } };
       },
       storage: createJSONStorage(() => storage),
-      partialize: ({ hydrated: _, plan: __, ...s }: State & Actions & Saved) => s,
+      partialize: ({ hydrated: _, plan: __, ...s }: State & Actions & Saved) => ({ ...s, ...kept }),
       onRehydrateStorage: () => () =>
         // Before December 2026 the weekly plan was kept apart from the person's routines. Turn it into routines once.
         useStore.setState((s: State & Saved) => ({ hydrated: true, plan: undefined, ...(s.profile && settle({ profile: s.profile, routines: s.routines }, s.plan ?? null)) })),

@@ -1,8 +1,9 @@
-import { useScrollToTop } from 'expo-router';
-import { Children, createContext, use, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { useFocusEffect, useScrollToTop } from 'expo-router';
+import { Children, createContext, use, useCallback, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLayout, useMenuSpace } from '@/lib/hooks';
+import { type Host, pageScroll } from '@/lib/page-scroll';
 import { useTheme } from '@/lib/theme';
 import { Glow } from './glow';
 import { Icon, type IconName } from './icon';
@@ -47,12 +48,13 @@ export function Card({ children, style, tinted }: PropsWithChildren<{ style?: St
 }
 
 /** `spoken` is what a screen reader says when the label is too short to make sense on its own. */
-export function Button({ label, spoken, onPress, icon, kind = 'primary', disabled, style, color: fill, onColor }: { label: string; spoken?: string; onPress: () => void; icon?: IconName; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; color?: string; onColor?: string }) {
+export function Button({ ref, label, spoken, onPress, icon, kind = 'primary', disabled, style, color: fill, onColor }: { ref?: Ref<Host>; label: string; spoken?: string; onPress: () => void; icon?: IconName; kind?: 'primary' | 'quiet' | 'danger'; disabled?: boolean; style?: StyleProp<ViewStyle>; color?: string; onColor?: string }) {
   const t = useTheme();
   const color = kind === 'primary' ? (onColor ?? t.onAccent) : kind === 'danger' ? t.danger : t.text;
   const type = useType('strong');
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityState={{ disabled: !!disabled }}
@@ -76,10 +78,10 @@ export function IconButton({ icon, label, onPress, active, disabled, round }: { 
 }
 
 /** The round buttons beside a tab's title. */
-export function RoundButton({ icon, label, onPress, primary }: { icon: IconName; label: string; onPress: () => void; primary?: boolean }) {
+export function RoundButton({ ref, icon, label, onPress, primary }: { ref?: Ref<Host>; icon: IconName; label: string; onPress: () => void; primary?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.round, { backgroundColor: primary ? t.accent : t.raised, opacity: pressed ? 0.8 : 1 }]}>
+    <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.round, { backgroundColor: primary ? t.accent : t.raised, opacity: pressed ? 0.8 : 1 }]}>
       <Icon name={icon} size={24} color={primary ? t.onAccent : t.text} />
     </Pressable>
   );
@@ -200,6 +202,15 @@ export function Screen({ children, tab, header, footer, panel, float, hero, fill
   // The top of the page looks plain until something has gone under it.
   const [moved, setMoved] = useState(false);
   const pinned = !!header || !!hero;
+  // Lets the practice tour bring what it talks about into view.
+  const down = useRef(0);
+  useFocusEffect(useCallback(() => {
+    const by = (points: number | 'top') => scroll.current?.scrollTo({ y: points === 'top' ? 0 : down.current + points, animated: false });
+    pageScroll.by = by;
+    return () => {
+      if (pageScroll.by === by) pageScroll.by = null;
+    };
+  }, []));
   const edge = two ? 28 : tight ? 16 : 20;
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -210,7 +221,7 @@ export function Screen({ children, tab, header, footer, panel, float, hero, fill
           <View style={[styles.header, { paddingHorizontal: edge }, !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 7, gap: 8 }]}>{header}</View>
         </SafeAreaView>
       )}
-      <ScrollView ref={scroll} onScroll={pinned ? (e) => setMoved(e.nativeEvent.contentOffset.y > 2) : undefined} scrollEventThrottle={32} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
+      <ScrollView ref={scroll} onScroll={pinned ? (e) => { down.current = e.nativeEvent.contentOffset.y; setMoved(down.current > 2); } : undefined} scrollEventThrottle={32} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
         {tab && !header && <Glow />}
         {hero?.content}
         <SafeAreaView edges={header ? (tab ? ['left', 'right'] : ['left', 'right', 'bottom']) : tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: edge }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 12, gap: 8 }, !!header && { paddingTop: tight ? 0 : 8 }]}>
@@ -256,10 +267,10 @@ export function Row({ children, style }: PropsWithChildren<{ style?: StyleProp<V
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Bar({ fraction, color, height = 8 }: { fraction: number; color?: string; height?: number }) {
+export function Bar({ fraction, color, track, height = 8 }: { fraction: number; color?: string; track?: string; height?: number }) {
   const t = useTheme();
   return (
-    <View style={{ height, borderRadius: height / 2, backgroundColor: t.line, overflow: 'hidden' }}>
+    <View style={{ height, borderRadius: height / 2, backgroundColor: track ?? t.line, overflow: 'hidden' }}>
       <View style={{ height, borderRadius: height / 2, width: `${Math.min(1, Math.max(0, fraction)) * 100}%`, backgroundColor: color ?? t.accent }} />
     </View>
   );

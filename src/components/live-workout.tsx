@@ -7,9 +7,10 @@ import { getExercise, type Exercise } from '@/data/exercises';
 import { amount, plural, setsLabel, weight, weightNumber } from '@/lib/format';
 import { logWorkout } from '@/lib/health-sync';
 import { useLayout, useNow } from '@/lib/hooks';
+import { did, spot } from '@/lib/practice';
 import { DEFAULT_REST } from '@/lib/setup';
 import { EMPTY_TITLE, itemsOf } from '@/lib/routine';
-import { useStore } from '@/lib/store';
+import { practising, useStore } from '@/lib/store';
 import { endsRound, nextInRun, runAt } from '@/lib/superset';
 import { useTheme } from '@/lib/theme';
 import { minutesLeft, timedReps } from '@/lib/training';
@@ -152,6 +153,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   }, [count, newest]);
 
   const end = (keep?: 'all' | 'time') => {
+    // Nothing is kept of a practice workout.
+    if (practising()) return did('finish');
     const saved = finish(keep);
     if (!saved) return;
     logWorkout(saved);
@@ -164,7 +167,10 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     setChosen(null);
     offerUndo(`${getExercise(gone.exerciseId)!.name} removed`, () => insertExercise(i, gone));
   };
-  const guide = (id: string) => setGuided(guided === id ? null : id);
+  const guide = (id: string) => {
+    setGuided(guided === id ? null : id);
+    did('video');
+  };
   const big = !!exercise && guided === exercise.id;
   const pick = (act: () => void) => () => {
     setMenu(null);
@@ -188,7 +194,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
               {focus ? <T v="small">Exercise {index + 1} of {count}{run.length > 1 && (upIn !== index && restEndsAt !== null ? `, next ${getExercise(workout.exercises[upIn].exerciseId)!.name}` : `, superset ${run.indexOf(index) + 1} of ${run.length}`)}</T> : count > 0 && <T v="small" numberOfLines={1}>{just ? (doneSets ? `${started} of ${plural(count, 'exercise')} done` : 'Train at your own pace') : doneSets < allSets ? `${doneSets} of ${allSets} sets · about ${minutesLeft(workout, rest)} min left` : `All ${plural(allSets, 'set')} done`}</T>}
             </View>
             <IconButton icon="more" label="Workout options" onPress={() => setMenu('workout')} />
-            {!just && <Button label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />}
+            {!just && <Button ref={spot('finish')} label="Finish" disabled={!doneSets} onPress={() => (doneSets < allSets && !practising() ? setAsking(true) : end())} style={{ minHeight: 46, paddingHorizontal: 14 }} />}
           </Row>
           {!focus && !just && count > 0 && <Bar fraction={doneSets / allSets} height={4} />}
         </>
@@ -202,7 +208,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
             <Card style={styles.current}>
               {/* The same picture grows in place, so the clip plays on without starting again. */}
               <View style={big ? styles.topBig : styles.top}>
-                <Pressable accessibilityRole="button" accessibilityLabel={guideLabel(exercise, big)} accessibilityState={{ expanded: big }} onPress={() => guide(exercise.id)} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }, big && { width: '100%', maxWidth: height * 0.5 * CLIP, alignSelf: 'center' }]}>
+                <Pressable ref={spot('video')} accessibilityRole="button" accessibilityLabel={guideLabel(exercise, big)} accessibilityState={{ expanded: big }} onPress={() => guide(exercise.id)} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }, big && { width: '100%', maxWidth: height * 0.5 * CLIP, alignSelf: 'center' }]}>
                   <MovingPoster exercise={exercise} compact whole paused={restEndsAt !== null} asked={big} />
                   <GrowMark big={big} />
                 </Pressable>
@@ -210,7 +216,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
                   <View>
                     <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
                       <T v="heading" header style={{ flex: 1, fontSize: 18, lineHeight: 22 }}>{exercise.name}</T>
-                      <Pressable accessibilityRole="button" accessibilityLabel={`Change ${exercise.name}`} hitSlop={10} onPress={() => setMenu('exercise')} style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
+                      <Pressable ref={spot('change')} accessibilityRole="button" accessibilityLabel={`Change ${exercise.name}`} hitSlop={10} onPress={() => { setMenu('exercise'); did('change'); }} style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
                         <Icon name="more" size={20} color={t.body} />
                       </Pressable>
                     </View>
@@ -262,8 +268,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           </>
         ) : menu === 'exercise' && exercise ? (
           <View>
-            <SheetRow first icon="swap" title="Swap for another" detail="If it’s busy or doesn’t suit you" onPress={pick(() => { setChosen(index); router.push({ pathname: '/add-exercise', params: { live: String(index), swap: exercise.id } }); })} />
-            {!complete && index < count - 1 && <SheetRow icon="down" title="Do it later" detail="Moves it to the end" onPress={pick(() => { postponeExercise(index); setChosen(index); setRest(null); })} />}
+            <SheetRow ref={spot('swap')} first icon="swap" title="Swap for another" detail="If it’s busy or doesn’t suit you" onPress={pick(() => { setChosen(index); router.push({ pathname: '/add-exercise', params: { live: String(index), swap: exercise.id } }); })} />
+            {!complete && index < count - 1 && <SheetRow ref={spot('later')} icon="down" title="Do it later" detail="Moves it to the end" onPress={pick(() => { postponeExercise(index); setChosen(index); setRest(null); })} />}
             <SheetRow icon="figure" title="See how to do it" onPress={pick(() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } }))} />
             <SheetRow icon="trash" title="Remove from this workout" onPress={pick(() => remove(index))} />
           </View>

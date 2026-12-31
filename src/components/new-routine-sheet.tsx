@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { ON_EXPLORE } from '@/lib/explore';
+import { spot } from '@/lib/practice';
 import { useStore } from '@/lib/store';
 import type { IconName } from './icon';
 import { Sheet, SheetRow } from './sheet';
@@ -19,7 +20,7 @@ export function NewRoutineSheet({ open, onClose }: { open: boolean; onClose: () 
   ];
   return (
     <Sheet open={open} onClose={onClose} title="New routine">
-      <View>{ways.map((w, i) => <SheetRow key={w.title} {...w} first={i === 0} />)}</View>
+      <View ref={spot('ways')} collapsable={false}>{ways.map((w, i) => <SheetRow key={w.title} {...w} first={i === 0} />)}</View>
     </Sheet>
   );
 }

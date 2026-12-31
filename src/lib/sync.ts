@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { useStore } from './store';
+import { practising, useStore } from './store';
 import { supabase } from './supabase';
 import { mergeWeekly } from './week';
 import type { CustomExercise, Measure, Profile, Routine, Workout } from './types';
@@ -74,7 +74,8 @@ export function sync(): Promise<void> {
 }
 
 async function run(): Promise<void> {
-  if (!supabase || !useStore.getState().signedIn) return;
+  // Practice is never backed up. The end of the tour puts the real data back, which syncs again.
+  if (!supabase || practising() || !useStore.getState().signedIn) return;
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return;
@@ -100,8 +101,8 @@ async function run(): Promise<void> {
     pull<{ data: Workout; synced_at: string }>('workouts', 'data, synced_at', user.id, state.pullCursor),
     pull<RecordRow>('records', 'kind, data, synced_at', user.id, state.recordCursor),
   ]);
-  // Signing out, erasing or turning backup off while this was loading wins.
-  const wanted = () => useStore.getState().signedIn && useStore.getState().backup;
+  // Signing out, erasing, turning backup off or starting the practice tour while this was loading wins.
+  const wanted = () => !practising() && useStore.getState().signedIn && useStore.getState().backup;
   if (!wanted()) return;
   const pulled = workouts.rows.map((r) => r.data);
   const of = <X>(kind: Kind) => records.rows.filter((r) => r.kind === kind).map((r) => r.data as X);
