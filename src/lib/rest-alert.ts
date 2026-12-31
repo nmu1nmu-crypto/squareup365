@@ -98,14 +98,20 @@ export function useRestAlert() {
 }
 
 /** Whether rest alerts are allowed. Checked again on coming back from the phone's settings. Null until known. */
-export function useRestAlertsOn(): boolean | null {
+export const useRestAlertsOn = () => useAllowed(Notifications.getPermissionsAsync);
+
+/** Android delivers alerts late to save battery unless the person allows exact ones. Null on iPhone, which is always on time. */
+export const useAlertsOnTime = () => useAllowed(Platform.OS === 'android' ? Notifications.getExactAlarmPermissionsAsync : null);
+
+function useAllowed(ask: (() => Promise<{ granted: boolean }>) | null): boolean | null {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
-    const check = () => void Notifications.getPermissionsAsync().then((p) => setOn(p.granted)).catch(() => undefined);
+    if (!ask) return;
+    const check = () => void ask().then((p) => setOn(p.granted)).catch(() => undefined);
     check();
     const sub = AppState.addEventListener('change', (state) => state === 'active' && check());
     return () => sub.remove();
-  }, []);
+  }, [ask]);
   return on;
 }
 
@@ -114,4 +120,9 @@ export async function changeRestAlerts(): Promise<void> {
   const now = await Notifications.getPermissionsAsync();
   if (!now.granted && now.canAskAgain) await allowed();
   else await Linking.openSettings();
+}
+
+/** Opens Android's own switch for exact alerts. */
+export async function allowAlertsOnTime(): Promise<void> {
+  await Notifications.requestExactAlarmPermissionsAsync().catch(() => Linking.openSettings());
 }

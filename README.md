@@ -121,6 +121,14 @@ If the build is cancelled after 15 minutes with no Mac assigned, GitHub had none
 
 The first run registers `com.squareup365.app` with Apple, then stops until the app exists in App Store Connect. `IOS_DIST_CERT_P12` and `IOS_DIST_CERT_PASSWORD` are optional. Without them each run makes a temporary certificate and Apple emails when it is revoked. If a stopped run leaves one behind, run the workflow with its ID in the `tidy` box.
 
+## Android builds (Google Play)
+
+The "Android to Google Play" workflow checks the app on a simulated phone (`scripts/try-android.sh`, `.maestro/first-run.yaml`), then builds and signs the bundle for Google Play. It needs two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`: the upload key, a PKCS12 keystore with the alias `upload`. It is this app's own, not squareUp's. Without them the build still runs, but nothing can be uploaded. If the key is lost, reset it in Play Console.
+
+Google wants the first bundle uploaded by hand: download it from the run's page and add it in Play Console under Testing > Internal testing. After that, add the secret `PLAY_SERVICE_ACCOUNT_JSON` (a service account with "Release to testing tracks" for this app) and the variable `PLAY_RELEASE_STATUS` set to `completed`, and each run goes to the internal testers by itself.
+
+Android has no Apple Health, Sign in with Apple or icon shortcuts, so sign-in is by email code. Android delivers alerts on time only if the person allows exact ones, which Profile offers. Links to squareupgym.com/r/ open the website there, whose button opens the app.
+
 ## Layout
 
 Screens follow the window width, not the device, so folding, unfolding and split screen all work. Under 600 points is one column, 600 and up is two, and 900 and up gets a denser exercise grid. See `src/lib/hooks.ts`.

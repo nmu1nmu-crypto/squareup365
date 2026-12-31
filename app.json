@@ -36,7 +36,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.squareup365.app"
+      "package": "com.squareup365.app",
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -46,6 +52,7 @@
     "scheme": "squareup365",
     "backgroundColor": "#07080A",
     "plugins": [
+      ["./plugins/android-name", "squareUpGym"],
       [
         "expo-router",
         {
@@ -68,6 +75,7 @@
         "expo-notifications",
         {
           "enableRemoteNotifications": false,
+          "icon": "./assets/android-icon-monochrome.png",
           "sounds": [
             "./assets/voice/rest_amelia_ten.wav",
             "./assets/voice/rest_amelia_next.wav",

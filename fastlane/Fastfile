@@ -144,6 +144,24 @@ platform :ios do
   end
 end
 
+platform :android do
+  desc "Send the signed bundle to Google Play's internal testers"
+  lane :internal do
+    upload_to_play_store(
+      package_name: "com.squareup365.app",
+      json_key_data: ENV.fetch("PLAY_SERVICE_ACCOUNT_JSON"),
+      track: "internal",
+      # Google only takes drafts until the app has been released to testers once in Play Console.
+      release_status: ENV.fetch("PLAY_RELEASE_STATUS", "draft"),
+      aab: "build/squareUpGym.aab",
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    )
+  end
+end
+
 def create_temporary_certificate(keychain_path, keychain_password)
   get_certificates(
     development: false,

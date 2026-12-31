@@ -17,7 +17,7 @@ import { signOut, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { EXPERIENCE, GOALS, PLACES, REST_OPTIONS, UNITS } from '@/lib/options';
 import { startTour } from '@/lib/practice';
-import { changeRestAlerts, useRestAlertsOn } from '@/lib/rest-alert';
+import { allowAlertsOnTime, changeRestAlerts, useAlertsOnTime, useRestAlertsOn } from '@/lib/rest-alert';
 import { VOICES, voiceOf, type RestVoice } from '@/lib/rest-lines';
 import { hush, say } from '@/lib/rest-voice';
 import { DEFAULT_REST, experienceOf } from '@/lib/setup';
@@ -45,6 +45,7 @@ export default function ProfileTab() {
   const own = useStore((s) => s.customExercises.filter((c) => !c.deletedAt).length);
   const aims = useStore((s) => s.aims.length);
   const alerts = useRestAlertsOn();
+  const onTime = useAlertsOnTime();
   const [noMail, setNoMail] = useState(false);
   const opener = (title: string) => ({ open: open === title, onToggle: () => setOpen(open === title ? null : title) });
   const choice = <V extends string | number>(title: string, value: V, options: { value: V; label: string }[], onChange: (v: V) => void) => (
@@ -118,6 +119,7 @@ export default function ProfileTab() {
               <Group title="Notifications" note="Tells you when rest is over, even with your phone locked.">
                 <Lines>
                   <LinkRow title="Rest timer alerts" value={alerts ? 'On' : 'Off'} onPress={() => void changeRestAlerts()} />
+                  {alerts && onTime === false && <LinkRow title="Get alerts exactly on time" value="Allow" onPress={() => void allowAlertsOnTime()} />}
                 </Lines>
               </Group>
             )}
