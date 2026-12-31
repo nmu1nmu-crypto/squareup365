@@ -13,12 +13,6 @@ shoot() { # <device> <folder> <screen>...
   xcrun simctl bootstatus "$device" >/dev/null
   xcrun simctl install "$device" "$app"
   echo "$(date +%T) $2: ready"
-  echo "$2: a whole workout on the Action button"
-  local said="$PWD/build/screens/$2-press.txt"
-  SIMCTL_CHILD_SCREEN=press xcrun simctl launch --stdout="$said" "$device" $id >/dev/null
-  for _ in {1..240}; do grep -qE "WRONG|session after" "$said" 2>/dev/null && break; sleep 1; done
-  cat "$said" || true
-  if grep -q WRONG "$said" || ! grep -q "session after" "$said"; then echo "::error::The Action button run failed on $2"; failed=1; fi
   for spec in "${@:3}"; do
     IFS=: read -r screen look theme <<<"$spec"
     SIMCTL_CHILD_SCREEN=$screen SIMCTL_CHILD_LOOK=${look:-numbers} SIMCTL_CHILD_THEME=${theme:-green} xcrun simctl launch --terminate-running-process "$device" $id >/dev/null
@@ -26,6 +20,15 @@ shoot() { # <device> <folder> <screen>...
     xcrun simctl io "$device" screenshot "build/screens/$2-$screen${look:+-$look}${theme:+-$theme}.png" 2>/dev/null
     echo "$(date +%T) $2: $spec"
   done
+  echo "$2: a whole workout on the Action button"
+  local said="$PWD/build/screens/$2-press.txt"
+  # The first launch sometimes comes to nothing on GitHub's Macs, so it gets a second go.
+  for _ in 1 2; do
+    SIMCTL_CHILD_SCREEN=press xcrun simctl launch --terminate-running-process --stdout="$said" "$device" $id >/dev/null
+    for _ in {1..60}; do grep -qE "WRONG|session after" "$said" 2>/dev/null && break 2; sleep 1; done
+  done
+  cat "$said" || true
+  if grep -q WRONG "$said" || ! grep -q "session after" "$said"; then echo "::error::The Action button run failed on $2"; failed=1; fi
   xcrun simctl shutdown "$device"
   return $failed
 }

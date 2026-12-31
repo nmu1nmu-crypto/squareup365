@@ -66,8 +66,8 @@ struct SummaryView: View {
         Button("Done") { trainer.home() }.buttonStyle(Pill(fill: look.accent, ink: look.onAccent, height: 46)).handGestureShortcut(.primaryAction)
       }
       .foot()
-      .glow(look)
       .heading("Saved")
+      .glow(look)
     }
   }
 
