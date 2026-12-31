@@ -13,8 +13,9 @@ adb shell pidof com.squareup365.app || echo "The app is not running"
 (cd "$out" && "$HOME/.maestro/bin/maestro" test "$OLDPWD/.maestro/first-run.yaml")
 result=$?
 adb exec-out screencap -p > "$out/last.png"
-adb logcat -d -b main,system,crash | grep -E " F |AndroidRuntime|ReactNative|squareup365" | grep -vE "PackageManager|dex2oat" | tail -150
-[ $result = 0 ] || find "$HOME/.maestro/tests" -name maestro.log -exec tail -60 {} \;
+find "$HOME/.maestro/tests" -name '*.png' -exec cp -n {} "$out" \;
+adb logcat -d -b main,system,crash | grep -E " F |AndroidRuntime: |ReactNativeJS|FATAL" | tail -60
+[ $result = 0 ] || find "$HOME/.maestro/tests" -name maestro.log -exec tail -20 {} \;
 sudo apt-get install -y -qq imagemagick > /dev/null 2>&1
 for picture in "$out"/*.png; do
   name="$(basename "$picture" .png)"
