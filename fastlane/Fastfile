@@ -16,6 +16,8 @@ default_platform(:ios)
 
 BUNDLE_ID = "com.squareup365.app"
 APP_NAME = "SquareUp365"
+# The Apple Watch app inside it, which Apple signs separately.
+WATCH_BUNDLE_ID = "com.squareup365.app.watchkitapp"
 # Lanes run from fastlane/, actions from the repo root.
 PROJECT = "ios/SquareUp365.xcodeproj"
 WORKSPACE = "ios/SquareUp365.xcworkspace"
@@ -33,21 +35,24 @@ platform :ios do
 
   desc "Register the bundle ID and check the App Store Connect app exists"
   lane :prepare do
-    if Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
-      UI.message("Bundle ID #{BUNDLE_ID} is registered")
-    else
-      Spaceship::ConnectAPI::BundleId.create(name: APP_NAME, identifier: BUNDLE_ID, platform: "IOS")
-      UI.success("Registered bundle ID #{BUNDLE_ID}")
-    end
-    # Saving workouts to Apple Health needs this switched on for the app ID. It only affects this app.
-    bundle = Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
+    # Saving workouts to Apple Health needs HealthKit switched on for both app IDs. It only affects these two.
     health = Spaceship::ConnectAPI::BundleIdCapability::Type::HEALTHKIT
-    if bundle.get_capabilities.any? { |c| c.capability_type == health }
-      UI.message("HealthKit is on")
-    else
-      bundle.create_capability(health)
-      UI.success("Turned on HealthKit")
+    { BUNDLE_ID => APP_NAME, WATCH_BUNDLE_ID => "#{APP_NAME} Watch" }.each do |id, name|
+      if Spaceship::ConnectAPI::BundleId.find(id)
+        UI.message("Bundle ID #{id} is registered")
+      else
+        Spaceship::ConnectAPI::BundleId.create(name: name, identifier: id, platform: "IOS")
+        UI.success("Registered bundle ID #{id}")
+      end
+      found = Spaceship::ConnectAPI::BundleId.find(id)
+      if found.get_capabilities.any? { |c| c.capability_type == health }
+        UI.message("HealthKit is on for #{id}")
+      else
+        found.create_capability(health)
+        UI.success("Turned on HealthKit for #{id}")
+      end
     end
+    bundle = Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
     apple_id = Spaceship::ConnectAPI::BundleIdCapability::Type::APPLE_ID_AUTH
     if bundle.get_capabilities.any? { |c| c.capability_type == apple_id }
       UI.message("Sign in with Apple is on")
@@ -80,7 +85,7 @@ platform :ios do
     next UI.message("That certificate has already gone") unless cert
 
     profiles = Spaceship::ConnectAPI::Profile.all(includes: "certificates,bundleId").select { |p| (p.certificates || []).any? { |c| c.id == id } }
-    others = profiles.reject { |p| p.bundle_id&.identifier == BUNDLE_ID }
+    others = profiles.reject { |p| [BUNDLE_ID, WATCH_BUNDLE_ID].include?(p.bundle_id&.identifier) }
     UI.user_error!("Another app uses that certificate, so it was left alone.") unless others.empty?
     profiles.each(&:delete!)
     cert.delete!
@@ -96,7 +101,7 @@ platform :ios do
     keychain_path = File.expand_path("~/Library/Keychains/#{keychain}-db")
 
     temporary_cert_id = nil
-    profile_name = nil
+    profiles = {}
     begin
       if ENV["IOS_DIST_CERT_P12"].to_s.empty?
         cert_id = temporary_cert_id = create_temporary_certificate(keychain_path, keychain_password)
@@ -105,32 +110,33 @@ platform :ios do
         cert_id = import_lasting_certificate(keychain, keychain_password)
       end
 
-      get_provisioning_profile(app_identifier: BUNDLE_ID, cert_id: cert_id, force: true, output_path: SIGNING_DIR)
-      profile_name = lane_context[Fastlane::Actions::SharedValues::SIGH_NAME]
-
-      update_code_signing_settings(
-        path: PROJECT,
-        targets: ["SquareUp365"],
-        use_automatic_signing: false,
-        team_id: team_id,
-        bundle_identifier: BUNDLE_ID,
-        code_sign_identity: "Apple Distribution",
-        profile_name: profile_name,
-      )
+      { "SquareUp365" => BUNDLE_ID, "SquareUpWatch" => WATCH_BUNDLE_ID }.each do |target, id|
+        get_provisioning_profile(app_identifier: id, cert_id: cert_id, force: true, output_path: SIGNING_DIR)
+        profiles[id] = lane_context[Fastlane::Actions::SharedValues::SIGH_NAME]
+        update_code_signing_settings(
+          path: PROJECT,
+          targets: [target],
+          use_automatic_signing: false,
+          team_id: team_id,
+          bundle_identifier: id,
+          code_sign_identity: "Apple Distribution",
+          profile_name: profiles[id],
+        )
+      end
       build_app(
         workspace: WORKSPACE,
         scheme: "SquareUp365",
         configuration: "Release",
         export_method: "app-store",
         export_team_id: team_id,
-        export_options: { signingStyle: "manual", teamID: team_id, provisioningProfiles: { BUNDLE_ID => profile_name } },
+        export_options: { signingStyle: "manual", teamID: team_id, provisioningProfiles: profiles },
         output_directory: "build",
         output_name: "SquareUp365.ipa",
       )
       # Apple takes 10 to 30 minutes to process a build. Don't pay for a Mac to wait.
       upload_to_testflight(ipa: "build/SquareUp365.ipa", app_identifier: BUNDLE_ID, skip_waiting_for_build_processing: true)
     ensure
-      clean_up_signing(temporary_cert_id, profile_name)
+      clean_up_signing(temporary_cert_id, profiles.values)
       delete_keychain(name: keychain) if File.exist?(keychain_path)
     end
   end
@@ -174,8 +180,8 @@ def import_lasting_certificate(keychain, keychain_password)
 end
 
 # Only removes what this run made.
-def clean_up_signing(temporary_cert_id, profile_name)
-  Spaceship::ConnectAPI::Profile.all(filter: { name: profile_name }).each(&:delete!) if profile_name
+def clean_up_signing(temporary_cert_id, profile_names)
+  profile_names.each { |name| Spaceship::ConnectAPI::Profile.all(filter: { name: name }).each(&:delete!) }
   Spaceship::ConnectAPI::Certificate.get(certificate_id: temporary_cert_id).delete! if temporary_cert_id
 rescue StandardError => e
   UI.important("Could not clean up signing files: #{e.message}")

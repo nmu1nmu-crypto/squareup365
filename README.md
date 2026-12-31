@@ -20,6 +20,7 @@ What's in it:
 - **Your equipment** per place, from 75 pictured pieces (`src/data/equipment.ts`), including which dumbbells you own. Suggestions only use those. An exercise names what it needs in `needs`; pieces no exercise needs yet can still be picked.
 - **History** (`src/app/(tabs)/history.tsx`): one tab for the weekly chart, calendar, goals, monthly and weekly summaries, every workout, awards and body measures.
 - **Apple Health** (`src/lib/health.ios.ts`): off until switched on in the first open or in the profile. It saves finished workouts, how hard they felt from 1 to 10 (iOS 18 and later, through the small native module in `modules/workout-effort`), and the weight, body fat and waist you enter. It reads weight, body fat, waist and height for body measures, heart rate and active calories for workout summaries and the History tab, the distance of runs and walks a watch recorded during a workout, and sleep and resting heart rate for GymPal's easier-day suggestion (`src/lib/readiness.ts`). Nothing read from Health is backed up or sent to the AI chat, and it must stay that way: Apple's rules 5.1.2(i) and 5.1.3 restrict sharing it. The app has no way to measure calories, so it never saves them. Health Connect for Android is not built yet.
+- **Apple Watch app** (`targets/watch`, SwiftUI, because React Native doesn't run on a watch): starts one of the person's routines, runs it without the phone, and sends it back when it ends. It never changes a routine. See "Apple Watch app" below.
 - **Timed exercises**: an exercise with `timed` is a hold or cardio, and its reps are seconds everywhere (`src/lib/types.ts`). The set timer runs to the target and logs the time.
 - **Back care** (`src/app/back-care.tsx`): gentle exercises with advice to read first. Plans, GymPal and the coach never add the ones marked `manual`. Have a physiotherapist check the section before the public launch.
 - **Stretch & mobility** (`src/app/stretch.tsx`): moves with `stretch: 'before'` to warm up and `'after'` to hold once training is done. Always `manual`. They never count as training a muscle, set records or ask for more. Explore opens on Warm-up & Stretch, with Full Body Warm-up and Full Body Stretch, and has a Mobility kind with Gentle Back Care, Upper Back and Posture, and Hip, Shoulder and Ankle Mobility (`mobility-` ids in `src/data/routines.ts` for all seven). They have no goal, because they aren't training for any of the four, and no level, so they show whichever level is picked, and each says in `care` what to feel and who should ask first. Gentle Back Care always shows the back care advice.
@@ -114,6 +115,18 @@ If the build is cancelled after 15 minutes with no Mac assigned, GitHub had none
 
 The first run registers `com.squareup365.app` with Apple, then stops until the app exists in App Store Connect. `IOS_DIST_CERT_P12` and `IOS_DIST_CERT_PASSWORD` are optional. Without them each run makes a temporary certificate and Apple emails when it is revoked. If a stopped run leaves one behind, run the workflow with its ID in the `tidy` box.
 
+## Apple Watch app
+
+`@bacons/apple-targets` adds the watch target from `targets/watch` at prebuild. It has its own app ID, `com.squareup365.app.watchkitapp`, which the TestFlight workflow registers and signs. It needs watchOS 26.
+
+- `Core/` holds the rules with no screens in them: the plan (`Plan.swift`), a workout under way (`Session.swift`) and the wording (`Words.swift`). They follow the phone's rules, so change both sides together. Test them on a Mac with `swift test --package-path tests/watch`.
+- `App/` holds the state (`Trainer.swift`), Apple Health (`Health.swift`), the phone link (`PhoneLink.swift`) and the Action button. `Views/` holds the screens.
+- The phone sends its plan whenever a routine, a setting or a workout changes (`src/lib/watch-plan.ts`, `src/lib/watch.ts`, `modules/watch-link`). A finished workout waits on the watch until the phone lists it as received, and lands in History once.
+- The set screen has two looks, Numbers and Picture, chosen under Preferences in Profile. The row only shows when an Apple Watch is paired.
+- The watch saves the workout, heart rate and calories to Apple Health, and the phone then doesn't save it again. Health numbers never leave the watch any other way. Heart rate zones need watchOS 27, and a build made with Xcode 27.
+- `targets/watch/pictures` holds small pictures made by `npm run sync-media`. Commit them with the clips.
+- The "Check the watch app" workflow compiles it, runs the tests and takes a picture of every screen (`scripts/watch-screens.sh`, posed by `App/Demo.swift`). Put `[phone]` in the commit message to also compile the phone app with the watch app inside.
+
 ## Layout
 
 Screens follow the window width, not the device, so folding, unfolding and split screen all work. Under 600 points is one column, 600 and up is two, and 900 and up gets a denser exercise grid. See `src/lib/hooks.ts`.
@@ -129,4 +142,4 @@ Screens follow the window width, not the device, so folding, unfolding and split
 - Health Connect with the first Android build
 - Set up sign-in emails and the coach key
 - Decide the free exercise count and connect payments
-- Apple Watch app, once the phone app is fully working
+- Apple Watch: a watch face complication, and the Pro lock once payments work

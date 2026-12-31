@@ -30,7 +30,7 @@ jobs:
         include:
           # The newest tools have heart rate zones and the Ultra 4. The other ones are what TestFlight builds use.
           - { mac: xcode-27, large: Apple Watch Ultra 4 (49mm), small: Apple Watch SE 3 (40mm) }
-          - { mac: macos-26, large: "", small: "" }
+          - { mac: macos-26, large: Apple Watch Ultra 3 (49mm), small: Apple Watch SE 3 (40mm) }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:
@@ -43,10 +43,34 @@ jobs:
         run: |
           xcodebuild -version && swift --version
           set -o pipefail
-          xcodebuild -project ios/SquareUp365.xcodeproj -target SquareUpWatch -configuration Debug -sdk watchsimulator SYMROOT="$PWD/build/watch" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|warning: .*targets/watch|BUILD" || { tail -40 build.log; exit 1; }
+          xcodebuild -project ios/SquareUp365.xcodeproj -target SquareUpWatch -configuration Debug -sdk watchsimulator SYMROOT="$PWD/build/watch" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|warning: .*targets/watch|BUILD" || { tail -40 build.log; exit 1; }
       - name: Take pictures
-        if: matrix.large != ''
         run: bash scripts/watch-screens.sh "${{ matrix.large }}" "${{ matrix.small }}"
       - uses: actions/upload-artifact@v4
-        if: matrix.large != ''
-        with: { name: watch-screens, path: build/screens }
+        with: { name: "watch-screens-${{ matrix.mac }}", path: build/screens }
+
+  # The whole phone app with the watch app inside it, as TestFlight builds it but unsigned. Slow, so only by hand or
+  # with [phone] in the commit message.
+  phone:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phone]')
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, xcode-27]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.4", bundler-cache: true }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install && cd ios && bundle exec pod install
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/SquareUp365.xcworkspace -scheme SquareUp365 -configuration Release -destination generic/platform=iOS -derivedDataPath build/phone CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|BUILD" || { tail -60 build.log; exit 1; }
+          app=$(find build/phone/Build/Products -maxdepth 2 -name SquareUp365.app)
+          ls "$app/Watch" && du -sh "$app" "$app/Watch"
+          plutil -p "$app"/Watch/*.app/Info.plist

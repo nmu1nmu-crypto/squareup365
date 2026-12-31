@@ -75,7 +75,7 @@ struct Session: Codable, Equatable {
   func restLeft(_ now: Double) -> Double { rest.map { max(0, $0.until - (pausedAt ?? now)) } ?? 0 }
 
   /// What the clock of a timed set runs to, in seconds. With two sides it runs through both.
-  var holdTarget: Int { set.reps * (exercise.sides == true ? 2 : 1) }
+  var holdTarget: Int { self.set.reps * (exercise.sides == true ? 2 : 1) }
   /// Seconds on the clock of a timed set.
   func held(_ now: Double) -> Double { holdFrom.map { max(0, (pausedAt ?? now) - $0) / 1000 } ?? 0 }
 
