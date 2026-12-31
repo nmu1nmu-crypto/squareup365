@@ -6,10 +6,15 @@ out="$PWD/build/screens"
 mkdir -p "$out"
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
+adb shell am start -W -n com.squareup365.app/.MainActivity
+sleep 12
+adb exec-out screencap -p > "$out/00-first-open.png"
+adb shell pidof com.squareup365.app || echo "The app is not running"
 (cd "$out" && "$HOME/.maestro/bin/maestro" test "$OLDPWD/.maestro/first-run.yaml")
 result=$?
 adb exec-out screencap -p > "$out/last.png"
-adb logcat -d -s AndroidRuntime:E ReactNativeJS:W ReactNativeJS:E ExpoModulesCore:E | tail -60
+adb logcat -d -b main,system,crash | grep -E " F |AndroidRuntime|ReactNative|squareup365" | grep -vE "PackageManager|dex2oat" | tail -150
+[ $result = 0 ] || find "$HOME/.maestro/tests" -name maestro.log -exec tail -60 {} \;
 sudo apt-get install -y -qq imagemagick > /dev/null 2>&1
 for picture in "$out"/*.png; do
   name="$(basename "$picture" .png)"
