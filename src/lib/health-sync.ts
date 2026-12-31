@@ -3,12 +3,12 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { healthHasMore, readDistance, readHeight, readMeasures, readRecovery, readWorkoutStats, saveEffort, saveMeasure, saveToHealth, unsaveMeasure, type WorkoutStats } from './health';
 import { readiness } from './readiness';
-import { useStore } from './store';
+import { practising, useStore } from './store';
 import type { Measure, Workout } from './types';
 
 /** Brings in new body measurements from Apple Health. Quiet on failure, because it runs again next time the app opens. */
 export async function pullMeasures(): Promise<void> {
-  if (!useStore.getState().health) return;
+  if (practising() || !useStore.getState().health) return;
   useStore.getState().importMeasures(await readMeasures());
 }
 
@@ -44,7 +44,7 @@ function inTurn<X>(job: () => Promise<X>): Promise<X> {
 }
 
 export function logWorkout(w: Workout): void {
-  if (useStore.getState().health) void inTurn(() => saveToHealth(w)).catch(() => undefined);
+  if (useStore.getState().health && !practising()) void inTurn(() => saveToHealth(w)).catch(() => undefined);
 }
 
 /** Keeps a rating with the workout, and in Apple Health when it's connected. True means Apple Health has it. */

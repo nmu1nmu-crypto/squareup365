@@ -1,9 +1,13 @@
-import { useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { useLayoutEffect, useRef, useState, type PropsWithChildren, type Ref } from 'react';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLayout } from '@/lib/hooks';
+import { menuClosed, useTour } from '@/lib/practice';
+import type { Host } from '@/lib/page-scroll';
 import { useTheme } from '@/lib/theme';
+import { TOUR_STEPS } from '@/lib/tour-steps';
 import { Icon, type IconName } from './icon';
+import { TourLayer } from './tour-layer';
 import { IconButton, ScrollLock, T } from './ui';
 
 /** How far down, or how fast (points a millisecond), the bar has to be slid for the sheet to close. */
@@ -11,11 +15,17 @@ const FAR = 90;
 const FAST = 0.3;
 
 /** Sits at the bottom on phones, and in the middle on wide windows. Sliding the bar or the title down closes it. `cross` adds an x that stays put while a long list scrolls, for one that can fill the screen and leave nothing beside it to tap. */
-export function Sheet({ open, onClose, title, detail, cross, children }: PropsWithChildren<{ open: boolean; onClose: () => void; title: string; detail?: string; cross?: boolean }>) {
+export function Sheet({ open, onClose: close, title, detail, cross, children }: PropsWithChildren<{ open: boolean; onClose: () => void; title: string; detail?: string; cross?: boolean }>) {
   const t = useTheme();
   const { two } = useLayout();
   const { height, fontScale } = useWindowDimensions();
   const [locked, lock] = useState(false);
+  // The practice tour has steps about what is in a menu. Closing the menu, in any way, ends them.
+  const toured = useTour((s) => open && typeof s.at === 'number' && !!TOUR_STEPS[s.at].sheet);
+  const onClose = () => {
+    close();
+    if (toured) menuClosed();
+  };
   const [y] = useState(() => new Animated.Value(0));
   const held = useRef({ from: 0, by: 0, at: 0, speed: 0 });
   // The title stays above the list, unless the window is so short that it would leave the list no room.
@@ -80,6 +90,7 @@ export function Sheet({ open, onClose, title, detail, cross, children }: PropsWi
             </ScrollView>
           </Animated.View>
         </SafeAreaView>
+        {toured && <TourLayer onDone={onClose} />}
       </View>
     </Modal>
   );
@@ -91,10 +102,10 @@ export function SlideBar() {
 }
 
 /** One choice in a sheet. `on` marks the current one with a tick. */
-export function SheetRow({ icon, title, detail, on, onPress, first }: { icon: IconName; title: string; detail?: string; on?: boolean; onPress: () => void; first?: boolean }) {
+export function SheetRow({ ref, icon, title, detail, on, onPress, first }: { ref?: Ref<Host>; icon: IconName; title: string; detail?: string; on?: boolean; onPress: () => void; first?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={({ pressed }) => [styles.row, { borderColor: t.line, borderTopWidth: first ? 0 : 1, opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable ref={ref} accessibilityRole="button" accessibilityState={on === undefined ? undefined : { selected: on }} onPress={onPress} style={({ pressed }) => [styles.row, { borderColor: t.line, borderTopWidth: first ? 0 : 1, opacity: pressed ? 0.7 : 1 }]}>
       <View style={[styles.icon, { backgroundColor: on ? t.accent : t.tint }]}>
         <Icon name={icon} size={22} color={on ? t.onAccent : t.ink} />
       </View>

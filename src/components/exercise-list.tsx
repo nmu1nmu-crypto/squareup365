@@ -4,6 +4,7 @@ import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, isUnder, type BodyPart, type Ex
 import { plural } from '@/lib/format';
 import { toExercise } from '@/lib/library';
 import { useLayout } from '@/lib/hooks';
+import { spot } from '@/lib/practice';
 import { isLocked, useEntitlement } from '@/lib/premium';
 import { exerciseIndex, searchExercises } from '@/lib/search';
 import { fits, noEquipment } from '@/lib/setup';
@@ -77,11 +78,11 @@ export function ExerciseList({ onPick, map, startAt, without, added }: { added?:
 
   return (
     <>
-      <SearchBox label="Search exercises" placeholder="Search by name, muscle or equipment" value={query} onChange={setQuery} />
+      <SearchBox ref={map ? spot('search') : undefined} label="Search exercises" placeholder="Search by name, muscle or equipment" value={query} onChange={setQuery} />
       {/* While you search, the map and unused muscle buttons step aside so results sit right under the box. */}
       {map && !searching && (
         <Card style={styles.map}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Tap a muscle, ${chosenLabel}`} accessibilityState={{ expanded: mapOpen }} aria-expanded={mapOpen} onPress={() => setMapOpen(!mapOpen)} style={({ pressed }) => [styles.mapHead, { opacity: pressed ? 0.6 : 1 }]}>
+          <Pressable ref={spot('muscles')} accessibilityRole="button" accessibilityLabel={`Tap a muscle, ${chosenLabel}`} accessibilityState={{ expanded: mapOpen }} aria-expanded={mapOpen} onPress={() => setMapOpen(!mapOpen)} style={({ pressed }) => [styles.mapHead, { opacity: pressed ? 0.6 : 1 }]}>
             <Icon name="figure" size={22} color={t.ink} />
             <View style={{ flex: 1, gap: 2 }}>
               <T v="strong">Tap a muscle</T>

@@ -22,7 +22,8 @@ import { WEEKDAYS } from '@/lib/options';
 import { minutesOf } from '@/lib/progress';
 import { copyAt, infoOf, nameOf, sessionOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
-import { useStore } from '@/lib/store';
+import { spot as mark } from '@/lib/practice';
+import { practising, useStore } from '@/lib/store';
 import { opensRun } from '@/lib/superset';
 import { useTheme } from '@/lib/theme';
 import { partLevels } from '@/lib/trainer';
@@ -34,7 +35,7 @@ import { dateKey, nextPlanned, progressOf, roundOf, thisWeek, type SessionDay, t
 /** What to do today. While a workout is going, it is the workout. */
 export default function TodayTab() {
   const active = useStore((s) => s.active);
-  return active ? <LiveWorkout key={active.id} workout={active} /> : <Today />;
+  return active ? <LiveWorkout key={active.id} workout={active} /> : <Today key={practising() ? 'practice' : 'own'} />;
 }
 
 function Today() {
@@ -105,7 +106,7 @@ function Today() {
     list = session.items;
     card = (
       <DayCard kicker={`${session === round.next ? 'Up next, session' : 'Session'} ${session.n} of ${sessions.length}`} title={nameOf(session.routine)} detail={infoOf(session.items, session.routine.restSeconds)} items={session.items}>
-        <Button icon="play" label="Start workout" disabled={!session.items.length} onPress={() => start(sessionOf(session.routine, session.items))} style={styles.main} />
+        <Button icon="play" label="Start workout" disabled={!session.items.length} ref={mark('start')} onPress={() => start(sessionOf(session.routine, session.items))} style={styles.main} />
         <View style={styles.pair}>
           {change}
           <Button kind="quiet" icon="plus" label="Add exercise" onPress={() => addTo(session.at)} style={styles.half} />
@@ -125,7 +126,7 @@ function Today() {
     card = (
       <DayCard kicker={day.today ? 'Today' : day.past ? `${WEEKDAYS[day.weekday]}, not done` : WEEKDAYS[day.weekday]} title={nameOf(r)} detail={infoOf(day.items, r.restSeconds)} items={day.items}>
         {day.today ? (
-          <Button icon="play" label="Start workout" disabled={!day.items.length} onPress={() => start(sessionOf(r, day.items))} style={styles.main} />
+          <Button icon="play" label="Start workout" disabled={!day.items.length} ref={mark('start')} onPress={() => start(sessionOf(r, day.items))} style={styles.main} />
         ) : (
           !today.workout && <Button icon="play" label={`Start it now${replaces}`} disabled={!day.items.length} onPress={() => { moveDay(day.at, today.at); start(sessionOf(r, day.items)); }} style={styles.main} />
         )}

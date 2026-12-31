@@ -18,6 +18,7 @@ import { useStore } from '@/lib/store';
 import { THEMES, Tint, useTheme } from '@/lib/theme';
 import { readyTint, tintOf } from '@/lib/tint';
 import { listed, nextRoutine } from '@/lib/training';
+import { did, spot } from '@/lib/practice';
 import type { Routine } from '@/lib/types';
 import { daysOf, nextPlanned, progressOf, roundOf, thisWeek, type WeekDay } from '@/lib/week';
 
@@ -53,7 +54,7 @@ export default function Routines() {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <GoalPill now={now} />
             <RoundButton icon="more" label="Page options" onPress={() => setMenu(true)} />
-            <RoundButton primary icon="plus" label="New routine" onPress={() => setMaking(true)} />
+            <RoundButton ref={spot('new')} primary icon="plus" label="New routine" onPress={() => { setMaking(true); did('new'); }} />
           </View>
         </Row>
       }>
