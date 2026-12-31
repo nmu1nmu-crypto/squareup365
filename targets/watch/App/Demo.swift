@@ -16,6 +16,7 @@ enum Demo {
     plan.theme = environment["THEME"] ?? "green"
     plan.just = screen.hasPrefix("just")
     if screen == "easier" { plan.easier = Plan.Easier(date: Trainer.day(Trainer.now), text: "4 h 50 min of sleep last night. Go lighter if you need to.") }
+    if screen == "press" { pressThrough(trainer, plan) }
     if screen == "home" || screen == "easier" { trainer.pose(plan: plan, session: nil, stage: .home, saved: nil); return true }
     if screen == "empty" { trainer.pose(plan: nil, session: nil, stage: .home, saved: nil); return true }
 
@@ -51,6 +52,33 @@ enum Demo {
       trainer.pose(plan: plan, session: s, stage: .training, saved: nil)
     }
     return true
+  }
+
+  /// Runs a whole workout on nothing but the Action button, and says how it went (scripts/watch-screens.sh reads it).
+  private static func pressThrough(_ trainer: Trainer, _ plan: Plan) -> Never {
+    func check(_ right: Bool, _ what: String) {
+      print("\(right ? "ok" : "WRONG"): \(what)")
+      if !right { exit(1) }
+    }
+    trainer.pose(plan: plan, session: nil, stage: .home, saved: nil)
+    trainer.press()
+    check(trainer.session?.workout.title == plan.cards[0].title, "starts the next session")
+    trainer.pause()
+    trainer.press()
+    check(trainer.session?.pausedAt == nil && trainer.session?.workout.doneSets == 0, "resumes, and logs nothing")
+    var presses = 0
+    while trainer.stage == .training, presses < 100 {
+      trainer.press()
+      presses += 1
+    }
+    check(trainer.stage == .effort && trainer.saved?.doneSets == 10, "logs all 10 sets in \(presses) presses, with rests skipped and holds started")
+    trainer.press()
+    check(trainer.stage == .summary, "goes on to the summary")
+    trainer.press()
+    check(trainer.stage == .home, "closes it")
+    trainer.press()
+    check(trainer.session?.workout.title == plan.cards[1].title, "starts the session after that")
+    exit(0)
   }
 
   static let sample: Plan = {

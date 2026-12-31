@@ -22,6 +22,7 @@ struct TrainingView: View {
           ListView(session: session, back: { page = .now }).tag(Page.list)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
+        .onChange(of: trainer.presses) { page = .now }
         .navigationTitle { Text(title).foregroundStyle(look.ink) }
         .toolbar {
           if page == .now, session.rest != nil {
@@ -90,7 +91,7 @@ private struct PausedView: View {
       Text("Paused").font(.system(size: 26 * look.scale, weight: .bold))
       Text("\(Words.clock(session.elapsed(Trainer.now) / 1000)) so far").foregroundStyle(Look.body)
       Spacer()
-      Button("Resume") { trainer.resume() }.buttonStyle(Pill(fill: look.accent, ink: look.onAccent))
+      Button("Resume") { trainer.resume() }.buttonStyle(Pill(fill: look.accent, ink: look.onAccent)).handGestureShortcut(.primaryAction)
     }
     .foot()
   }
@@ -105,7 +106,7 @@ private struct AllDoneView: View {
       Spacer()
       Text("All sets done").font(.system(size: 22 * look.scale, weight: .bold))
       Spacer()
-      Button("Finish") { trainer.end(.done) }.buttonStyle(Pill(fill: look.accent, ink: look.onAccent))
+      Button("Finish") { trainer.end(.done) }.buttonStyle(Pill(fill: look.accent, ink: look.onAccent)).handGestureShortcut(.primaryAction)
     }
     .foot()
   }
@@ -152,6 +153,7 @@ struct SetView: View {
     }
     .foot()
     .sheet(item: $editing) { AdjustView(what: $0) }
+    .onChange(of: trainer.presses) { editing = nil }
     #if DEBUG
     .onAppear { if Demo.adjusts { editing = .weight } }
     #endif
@@ -302,7 +304,7 @@ struct RestView: View {
   }
 
   private var skip: some View {
-    Button("Skip") { trainer.change { $0.endRest($1) } }.buttonStyle(Pill(fill: look.rest, ink: look.onRest, height: 46, size: 17)).handGestureShortcut(.primaryAction)
+    Button("Skip") { trainer.skipRest() }.buttonStyle(Pill(fill: look.rest, ink: look.onRest, height: 46, size: 17)).handGestureShortcut(.primaryAction)
   }
 
   private func part(_ now: Double) -> Double {
@@ -343,6 +345,7 @@ struct TimedView: View {
       .foot()
     }
     .sheet(item: $editing) { AdjustView(what: $0) }
+    .onChange(of: trainer.presses) { editing = nil }
   }
 
   private func hold(_ left: Double) -> some View {
@@ -401,7 +404,7 @@ struct JustView: View {
         Vitals().padding(.top, 6)
         Spacer(minLength: 0)
         HStack(spacing: 6) {
-          Button("List", action: openList).buttonStyle(Pill(fill: Look.raised, ink: Look.text))
+          Button("List", action: openList).buttonStyle(Pill(fill: Look.raised, ink: Look.text)).handGestureShortcut(.primaryAction)
           Button("End") { ending = true }.buttonStyle(Pill(fill: Look.red.opacity(0.26), ink: Look.red))
         }
       }

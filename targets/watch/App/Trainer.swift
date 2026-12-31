@@ -24,7 +24,9 @@ final class Trainer {
   private let phone = PhoneLink()
   private var alarm: Task<Void, Never>?
   private var idling: Task<Void, Never>?
-  private var launched = false
+  private(set) var launched = false
+  /// Goes up with every press of the Action button, so the screen comes back to the set it's about.
+  private(set) var presses = 0
 
   static var now: Double { Date().timeIntervalSince1970 * 1000 }
 
@@ -59,7 +61,7 @@ final class Trainer {
   func opened() {
     guard launched else { return }
     catchUp()
-    fire()
+    fire(opening: true)
   }
 
   /// Picks up Apple's side of a workout that was under way, or starts it again.
@@ -104,10 +106,34 @@ final class Trainer {
     }
   }
 
-  /// Starts what is first on the list, for the Action button.
-  func startNext() {
-    guard session == nil, let card = menu?.first ?? menu?.others.first?.card else { return }
-    start(card)
+  /// The Action button. Whatever is on screen, a press does the one next step, so nobody has to look.
+  func press() {
+    presses += 1
+    switch stage {
+    // With nothing left for today it only opens the list, rather than guess.
+    case .home: if let next = menu?.first { start(next) }
+    case .training:
+      if asksIfTraining {
+        stillTraining()
+        tap(.click)
+      } else if session?.pausedAt != nil {
+        resume()
+        tap(.start)
+      } else if session?.just == true {
+        tickNext()
+      } else {
+        mainAction()
+      }
+    case .effort: rate(nil)
+    case .summary: home()
+    }
+  }
+
+  /// In Just train the next step is the next exercise ticked off. The last one doesn't end the workout.
+  private func tickNext() {
+    guard let next = session?.workout.exercises.firstIndex(where: { $0.next != nil }) else { return }
+    change { $0.tick(next, $1) }
+    tap(.success)
   }
 
   /// Every change goes through here, so it's on disk before anything else happens.
@@ -126,10 +152,15 @@ final class Trainer {
     if over { end(.done) }
   }
 
-  /// The one big button, for double tap and the Action button as well.
+  /// What the one big button on screen does. Double tap presses that button itself.
   func mainAction() {
     guard let s = session, stage == .training, s.pausedAt == nil, !s.just else { return }
-    if s.rest != nil { change { $0.endRest($1) } } else if s.exercise.timed != nil, s.holdFrom == nil { startHold() } else { finishSet() }
+    if s.allDone { end(.done) } else if s.rest != nil { skipRest() } else if s.exercise.timed != nil, s.holdFrom == nil { startHold() } else { finishSet() }
+  }
+
+  func skipRest() {
+    change { $0.endRest($1) }
+    tap(.start)
   }
 
   func startHold() {
@@ -199,6 +230,10 @@ final class Trainer {
   func home() {
     saved = nil
     stage = .home
+    if let here = plan?.received, outbox.contains(where: { here.contains($0.id) }) {
+      outbox.removeAll { here.contains($0.id) }
+      Disk.write(outbox, .outbox)
+    }
   }
 
   // MARK: - The phone
@@ -287,17 +322,18 @@ final class Trainer {
     }
   }
 
-  private func fire() {
+  /// `opening` is a look at the watch rather than the clock running out, so what was already said isn't said again.
+  private func fire(opening: Bool = false) {
     guard let s = session, s.pausedAt == nil else { return }
     let now = Trainer.now
     if let rest = s.rest, rest.until <= now {
       change { $0.endRest($1) }
       tap(.notification)
     } else if s.holdFrom != nil, let due = s.due, due <= now {
-      tap(.notification)
+      if !opening { tap(.notification) }
       // A hold is over when its time is. Cardio goes on until they say so.
       if s.exercise.timed == .hold { finishHold(at: due) }
-    } else if let swap = s.swapsAt, swap <= now {
+    } else if !opening, let swap = s.swapsAt, swap <= now {
       tap(.directionUp)
       schedule()
     }

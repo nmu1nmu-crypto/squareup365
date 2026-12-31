@@ -61,6 +61,8 @@ struct Pill: ButtonStyle {
       .frame(maxWidth: .infinity)
       .frame(height: height * look.scale)
       .background(fill, in: .capsule)
+      // Also the outline that lights up on a double tap.
+      .clipShape(.capsule)
       .contentShape(.capsule)
       .opacity(configuration.isPressed ? 0.7 : 1)
   }

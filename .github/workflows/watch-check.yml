@@ -48,6 +48,14 @@ jobs:
         run: bash scripts/watch-screens.sh "${{ matrix.large }}" "${{ matrix.small }}"
       - uses: actions/upload-artifact@v4
         with: { name: "watch-screens-${{ matrix.mac }}", path: build/screens }
+      # The same pictures, small, for whoever can read the log but not download files.
+      - name: Pictures as text
+        run: |
+          cd build/screens
+          for f in *.png; do
+            sips -Z 420 -s format jpeg -s formatOptions 70 "$f" --out small.jpg >/dev/null
+            echo "PICTURE $f $(base64 -i small.jpg | tr -d '\n')"
+          done
 
   # The whole phone app with the watch app inside it, as TestFlight builds it but unsigned. Slow, so only by hand or
   # with [phone] in the commit message.

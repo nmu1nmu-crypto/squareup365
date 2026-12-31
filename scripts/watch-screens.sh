@@ -11,6 +11,9 @@ shoot() { # <device> <folder> <screen>...
   xcrun simctl boot "$device" || true
   xcrun simctl bootstatus "$device" >/dev/null
   xcrun simctl install "$device" "$app"
+  echo "$2: a whole workout on the Action button"
+  SIMCTL_CHILD_SCREEN=press xcrun simctl launch --console-pty "$device" $id | tee "build/screens/$2-press.txt"
+  if grep -q WRONG "build/screens/$2-press.txt" || ! grep -q "session after" "build/screens/$2-press.txt"; then exit 1; fi
   for spec in "${@:3}"; do
     IFS=: read -r screen look theme <<<"$spec"
     SIMCTL_CHILD_SCREEN=$screen SIMCTL_CHILD_LOOK=${look:-numbers} SIMCTL_CHILD_THEME=${theme:-green} xcrun simctl launch --terminate-running-process "$device" $id >/dev/null
