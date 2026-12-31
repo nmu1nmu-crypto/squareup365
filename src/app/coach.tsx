@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { AppleButton } from '@/components/apple-button';
+import { SignInButton } from '@/components/sign-in-button';
 import { Button, Card, Columns, IconButton, LinkRow, Row, Screen, T } from '@/components/ui';
-import { appleSignIn } from '@/lib/account';
+import { quickSignIn } from '@/lib/account';
 import { askCoach, coachAvailable, coachNotes, refreshPlan, type ChatMessage } from '@/lib/coach';
 import { useBySession } from '@/lib/hooks';
 import { dayNames, nameOf, sessionNames } from '@/lib/routine';
@@ -56,7 +56,7 @@ export default function Coach() {
     setStatus(null);
   };
 
-  const signIn = () => run('chat', async () => void (await appleSignIn()));
+  const signIn = () => run('chat', async () => void (await quickSignIn()));
 
   return (
     <Screen>
@@ -93,8 +93,8 @@ export default function Coach() {
           ) : !signedIn ? (
             <>
               <T>The chat runs on our server, so it needs an account. The rest of the app works without one.</T>
-              {AppleButton && <AppleButton onPress={() => void signIn()} />}
-              <LinkRow title={AppleButton ? 'Use email instead' : 'Sign in'} onPress={() => router.push('/account')} />
+              {SignInButton && <SignInButton onPress={() => void signIn()} />}
+              <LinkRow title={SignInButton ? 'Use email instead' : 'Sign in'} onPress={() => router.push('/account')} />
             </>
           ) : !consent ? (
             <>

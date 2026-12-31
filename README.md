@@ -84,6 +84,8 @@ Sign-in, backup, account deletion and the coach run on the Supabase project `squ
 
 On iPhone and iPad the main sign-in is Sign in with Apple (`src/lib/apple.ios.ts`), with an email code below it. It needs the Apple provider switched on in Supabase (Authentication > Sign In / Providers > Apple) with `com.squareup365.app` as the client ID. The secret key stays empty, because that is only for web sign-in. The TestFlight workflow turns the permission on for the app ID.
 
+On Android the main sign-in is Google (`src/lib/google.android.ts`), with an email code below it. In Google Cloud it needs a Web client, whose ID goes in `EXPO_PUBLIC_GOOGLE_CLIENT_ID` in `.env` and, with its secret, in Supabase (Authentication > Sign In / Providers > Google), and an Android client for `com.squareup365.app` with the SHA-1 of the key that signed the installed app. Play signs with its own key (Play Console > App integrity), so testers need that one. The button is hidden while the ID is empty.
+
 Apple also asks apps to end that link when someone deletes their account (`supabase/functions/delete-account/apple.ts`). This needs a key: in the Apple Developer site, under Certificates, Identifiers & Profiles > Keys, make one with "Sign in with Apple" on for `com.squareup365.app` and download the .p8 file. Then add three secrets under Edge Functions > Secrets in Supabase: `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (the whole text of the file). Until then the account is still deleted, and the app tells the person how to unlink it in Settings.
 
 Before anyone outside the Supabase team can sign in by email:
@@ -127,7 +129,7 @@ The "Android to Google Play" workflow checks the app on a simulated phone (`scri
 
 Google wants the first bundle uploaded by hand: download it from the run's page and add it in Play Console under Testing > Internal testing. After that, add the secret `PLAY_SERVICE_ACCOUNT_JSON` (a service account with "Release to testing tracks" for this app) and the variable `PLAY_RELEASE_STATUS` set to `completed`, and each run goes to the internal testers by itself.
 
-Android has no Apple Health, Sign in with Apple or icon shortcuts, so sign-in is by email code. Android delivers alerts on time only if the person allows exact ones, which Profile offers. Links to squareupgym.com/r/ open the website there, whose button opens the app.
+Android has no Apple Health or icon shortcuts. Android delivers alerts on time only if the person allows exact ones, which Profile offers. Links to squareupgym.com/r/ open the website there, whose button opens the app.
 
 ## Layout
 

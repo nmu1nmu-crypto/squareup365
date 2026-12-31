@@ -6,6 +6,7 @@
     "@expo/metro-runtime": "~58.0.19",
     "@kingstinct/react-native-healthkit": "^16.2.0",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "@react-native-healthkit/core": "^16.2.0",
     "@supabase/supabase-js": "^2.121.0",
     "expo": "~58.1.4",
@@ -62,6 +63,15 @@
     "lint": "eslint ."
   },
   "private": true,
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "@react-native-google-signin/google-signin"
+        ]
+      }
+    }
+  },
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {

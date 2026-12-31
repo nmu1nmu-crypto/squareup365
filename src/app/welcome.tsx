@@ -2,13 +2,13 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppleButton } from '@/components/apple-button';
+import { SignInButton } from '@/components/sign-in-button';
 import { Glow } from '@/components/glow';
 import { HealthArt, ShieldArt } from '@/components/setup-art';
 import { Lifter } from '@/components/lifter';
 import { Button, Card, Confirm, Field, IconButton, LinkRow, T } from '@/components/ui';
 import { Enter, GrowScene, INTRO_MS, LiftingLogo, MusclesScene, SCENE, SCENE_MS, TimerScene } from '@/components/welcome-scenes';
-import { answerBackup, appleSignIn, codeSignIn, eraseDevice, hasBackup, sendCode, signInRequired, turnOnHealth } from '@/lib/account';
+import { answerBackup, quickSignIn, codeSignIn, eraseDevice, hasBackup, sendCode, signInRequired, turnOnHealth } from '@/lib/account';
 import { healthAvailable } from '@/lib/health';
 import { HEALTH_WAY_OUT } from '@/lib/health-sync';
 import { useLayout, useReducedMotion } from '@/lib/hooks';
@@ -117,8 +117,8 @@ export default function Welcome() {
           {trouble}
           {supabase ? (
             <>
-              {AppleButton && <AppleButton onPress={() => void run(async () => { if (await appleSignIn()) await next(); })} />}
-              <Button kind={AppleButton ? 'quiet' : 'primary'} label={AppleButton ? 'Use email instead' : 'Continue with email'} disabled={busy} onPress={() => go('email')} />
+              {SignInButton && <SignInButton onPress={() => void run(async () => { if (await quickSignIn()) await next(); })} />}
+              <Button kind={SignInButton ? 'quiet' : 'primary'} label={SignInButton ? 'Use email instead' : 'Continue with email'} disabled={busy} onPress={() => go('email')} />
               {!signInRequired && <Quiet label="Not now" disabled={busy} onPress={skip} />}
             </>
           ) : (

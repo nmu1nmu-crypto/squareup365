@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { AppleButton } from '@/components/apple-button';
+import { SignInButton } from '@/components/sign-in-button';
 import { DeleteAccount } from '@/components/delete-account';
 import { Button, Card, Columns, Confirm, Row, Screen, Switchy, T } from '@/components/ui';
-import { appleSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, signOut } from '@/lib/account';
+import { quickSignIn, codeSignIn, eraseDevice, sendCode, signInRequired, signOut } from '@/lib/account';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { sync } from '@/lib/sync';
@@ -90,14 +90,14 @@ function Account() {
       ) : !sent ? (
         <>
           <T v="small">An account is optional. It backs up your workouts for your next device, and lets you use the AI and send feedback.</T>
-          {AppleButton && (
+          {SignInButton && (
             <>
-              <AppleButton onPress={() => !busy && void run(async () => ((await appleSignIn()) ? signedIn() : null))} />
+              <SignInButton onPress={() => !busy && void run(async () => ((await quickSignIn()) ? signedIn() : null))} />
               <T v="small" tone="muted">Or use your email</T>
             </>
           )}
           <TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={t.muted} autoCapitalize="none" autoComplete="email" inputMode="email" style={input} />
-          <Button kind={AppleButton ? 'quiet' : 'primary'} label="Email me a code" disabled={busy || !email.includes('@')} onPress={() => run(async () => { await sendCode(email); setSent(true); return null; })} />
+          <Button kind={SignInButton ? 'quiet' : 'primary'} label="Email me a code" disabled={busy || !email.includes('@')} onPress={() => run(async () => { await sendCode(email); setSent(true); return null; })} />
         </>
       ) : (
         <>

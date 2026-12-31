@@ -1,5 +1,7 @@
 import type { AuthError } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import { appleCode, signInWithApple } from './apple';
+import { signInWithGoogle } from './google';
 import { cancelReminder } from './check-in-alert';
 import { forgetFeedback } from './feedback';
 import { connectHealth } from './health';
@@ -50,9 +52,9 @@ async function accept(): Promise<void> {
   void sync().catch(() => undefined);
 }
 
-/** False means the person closed Apple's sheet. */
-export async function appleSignIn(): Promise<boolean> {
-  if (!(await signInWithApple())) return false;
+/** Apple on iPhone and iPad, Google on Android. False means the person closed its sheet. */
+export async function quickSignIn(): Promise<boolean> {
+  if (!(await (Platform.OS === 'android' ? signInWithGoogle() : signInWithApple()))) return false;
   await accept();
   return true;
 }
