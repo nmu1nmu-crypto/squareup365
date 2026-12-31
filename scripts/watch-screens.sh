@@ -16,8 +16,8 @@ shoot() { # <device> <folder> <screen>...
   echo "$2: a whole workout on the Action button"
   local said="$PWD/build/screens/$2-press.txt"
   SIMCTL_CHILD_SCREEN=press xcrun simctl launch --stdout="$said" "$device" $id >/dev/null
-  for _ in {1..60}; do grep -qE "WRONG|session after" "$said" 2>/dev/null && break; sleep 1; done
-  cat "$said"
+  for _ in {1..240}; do grep -qE "WRONG|session after" "$said" 2>/dev/null && break; sleep 1; done
+  cat "$said" || true
   if grep -q WRONG "$said" || ! grep -q "session after" "$said"; then echo "::error::The Action button run failed on $2"; failed=1; fi
   for spec in "${@:3}"; do
     IFS=: read -r screen look theme <<<"$spec"

@@ -23,11 +23,12 @@ struct TrainingView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .onChange(of: trainer.presses) { page = .now }
-        .navigationTitle { Text(title).foregroundStyle(look.ink) }
+        .heading(page == .now && session.rest != nil && !session.just ? nil : title)
         .toolbar {
-          if page == .now, session.rest != nil {
+          if page == .now, session.rest != nil, !session.just {
             ToolbarItem(placement: .topBarLeading) {
-              Button { trainer.change { $0.undo($1) } } label: { Image(systemName: "chevron.left") }
+              Button { trainer.change { $0.undo($1) } } label: { Image(systemName: "chevron.left").foregroundStyle(Look.text) }
+                .tint(Look.raised)
                 .accessibilityLabel("Take back the last set")
             }
           }
@@ -49,7 +50,6 @@ struct TrainingView: View {
     case .list: return "Exercises"
     case .now:
       if session.just { return session.workout.title }
-      if session.rest != nil { return session.bringsNew ? "Up next" : "Rest" }
       let n = session.setIndex + 1, of = session.entry.sets.count
       if of == 1 { return "\(session.at + 1) of \(session.workout.exercises.count)" }
       return "\(session.inSuperset ? "Round" : "Set") \(n) of \(of)"
@@ -269,7 +269,7 @@ struct RestView: View {
       VStack(spacing: 4 * look.scale) {
         if session.bringsNew {
           Picture(id: session.entry.exerciseId, name: session.exercise.name).frame(maxHeight: .infinity)
-          Text(session.exercise.name).font(.system(size: 17 * look.scale, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center)
+          (Text("Next ").foregroundStyle(Look.body) + Text(session.exercise.name)).font(.system(size: 17 * look.scale, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.75).multilineTextAlignment(.center)
           Text(Words.sets(session.exercise, session.entry, unit)).font(.system(size: 14 * look.scale)).foregroundStyle(Look.body).lineLimit(1).minimumScaleFactor(0.7)
           HStack(spacing: 6) {
             Text(Words.clock(left)).figures(21 * look.scale).foregroundStyle(look.rest).frame(maxWidth: .infinity).frame(height: 46 * look.scale).background(Look.card, in: .capsule)
@@ -576,6 +576,6 @@ struct DimView: View {
       .foregroundStyle(Look.muted)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .navigationTitle(session.pausedAt != nil ? "Paused" : session.rest != nil && !session.just ? "Rest" : session.workout.title)
+    .heading(session.pausedAt != nil ? "Paused" : session.rest != nil && !session.just ? "Rest" : session.workout.title)
   }
 }

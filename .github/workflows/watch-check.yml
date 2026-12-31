@@ -11,12 +11,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: watch-check-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   rules:
+    concurrency: { group: "watch-rules-${{ github.ref }}", cancel-in-progress: true }
     runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
@@ -24,6 +21,7 @@ jobs:
       - run: swift test --package-path tests/watch
 
   screens:
+    concurrency: { group: "watch-screens-${{ matrix.mac }}-${{ github.ref }}", cancel-in-progress: true }
     strategy:
       fail-fast: false
       matrix:
@@ -67,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26, xcode-27]
+        mac: [macos-26-intel, xcode-27]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 90
     steps:

@@ -15,7 +15,7 @@ struct EffortView: View {
         Button("Skip") { trainer.rate(nil) }.buttonStyle(Pill(fill: .clear, ink: Look.body, height: 38, size: 16))
       }
       .foot()
-      .navigationTitle("How hard?")
+      .heading("How hard?")
     }
   }
 
@@ -48,7 +48,7 @@ struct SummaryView: View {
         .padding(.horizontal, 8)
         if let average = health.average, let highest = health.highest {
           VStack(alignment: .leading, spacing: 3) {
-            HeartLine(points: health.line).stroke(Look.coral, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)).frame(maxHeight: 44).accessibilityHidden(true)
+            HeartLine(points: health.line).stroke(Look.coral, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)).frame(minHeight: 22, maxHeight: 44).accessibilityHidden(true)
             HStack(spacing: 5) {
               Image(systemName: "heart.fill").font(.system(size: 11 * look.scale)).foregroundStyle(Look.red)
               Text("Average \(average), top \(highest)").lineLimit(1).minimumScaleFactor(0.7)
@@ -67,14 +67,14 @@ struct SummaryView: View {
       }
       .foot()
       .glow(look)
-      .navigationTitle { Text("Saved").foregroundStyle(look.ink) }
+      .heading("Saved")
     }
   }
 
   private func figure(_ n: Int, _ word: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 4) {
       Text("\(n)").figures(26 * look.scale)
-      Text(word).font(.system(size: 14 * look.scale)).foregroundStyle(Look.body)
+      Text(word).font(.system(size: 14 * look.scale)).foregroundStyle(Look.body).fixedSize()
     }
   }
 }

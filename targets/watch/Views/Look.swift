@@ -120,6 +120,15 @@ struct ZoneBar: View {
   }
 }
 
+private struct Heading: View {
+  var words: String
+  @Environment(\.look) private var look
+
+  var body: some View {
+    Text(words).font(.system(size: 16 * look.scale, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(look.ink).accessibilityAddTraits(.isHeader)
+  }
+}
+
 extension Look {
   static func zoneColour(_ zone: Int, _ of: Int) -> Color {
     // Someone can set up more or fewer zones than five.
@@ -145,6 +154,17 @@ struct Ring<Inside: View>: View {
 }
 
 extension View {
+  /// A title on the clock's own line. The system's sits on a line below it, which a small watch can't spare.
+  func heading(_ words: String?) -> some View {
+    overlay {
+      GeometryReader { space in
+        let line = space.safeAreaInsets.top
+        if let words { Heading(words: words).frame(width: space.size.width * 0.6, height: line, alignment: .leading).padding(.leading, line * 0.35).offset(y: -line) }
+      }
+      .allowsHitTesting(false)
+    }
+  }
+
   /// The app's glow behind Start and the summary.
   func glow(_ look: Look) -> some View {
     background {
