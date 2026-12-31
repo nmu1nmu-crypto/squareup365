@@ -6,15 +6,21 @@ out="$PWD/build/screens"
 mkdir -p "$out"
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
+# What the Fix button and the Profile row ask for. Without it Android sends alerts minutes late. Clearing the app's data
+# at the start of the walk takes it away, so it is given again and again.
+(while sleep 4; do adb shell appops set com.squareup365.app SCHEDULE_EXACT_ALARM allow; done) &
+allow=$!
 adb shell am start -W -n com.squareup365.app/.MainActivity
 sleep 12
 adb exec-out screencap -p > "$out/00-first-open.png"
 adb shell pidof com.squareup365.app || echo "The app is not running"
 (cd "$out" && "$HOME/.maestro/bin/maestro" test "$OLDPWD/.maestro/first-run.yaml")
 result=$?
+kill $allow
+adb shell dumpsys alarm | grep -A3 "com.squareup365.app" | head -20
 adb exec-out screencap -p > "$out/last.png"
 find "$HOME/.maestro/tests" -name '*.png' -exec cp -n {} "$out" \;
-adb logcat -d -b main,system,crash | grep -E " F |AndroidRuntime: |ReactNativeJS|FATAL" | tail -60
+adb logcat -d -b main,system,crash | grep -E "^.{33} F |AndroidRuntime: |ReactNativeJS|FATAL" | tail -60
 [ $result = 0 ] || find "$HOME/.maestro/tests" -name maestro.log -exec tail -20 {} \;
 sudo apt-get install -y -qq imagemagick > /dev/null 2>&1
 for picture in "$out"/*.png; do

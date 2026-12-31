@@ -6,6 +6,7 @@ import { AppState, Linking, Platform } from 'react-native';
 import { CHECK_IN } from './check-in-alert';
 import { linesFor, setsLeft, soundOf, voiceOf } from './rest-lines';
 import { practising, useStore } from './store';
+import { useUndo } from './undo';
 
 const CHANNEL = 'rest';
 /** On Android a sound belongs to its channel, so each spoken line has its own. They start with this. */
@@ -36,7 +37,12 @@ async function allowed(): Promise<boolean> {
   const now = await Notifications.getPermissionsAsync();
   if (now.granted) return true;
   // The first rest is when the question makes sense. After a no, it isn't asked again.
-  return now.canAskAgain ? (await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } })).granted : false;
+  if (!now.canAskAgain || !(await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } })).granted) return false;
+  // Said once, just after they said yes. Profile offers it from then on.
+  if (Platform.OS === 'android' && !(await Notifications.getExactAlarmPermissionsAsync()).granted) {
+    useUndo.setState({ offer: { text: 'Android may send these late', label: 'Fix', act: () => void allowAlertsOnTime() } });
+  }
+  return true;
 }
 
 /** Tells you rest is over, even with the phone locked. */
@@ -67,7 +73,7 @@ export function useRestAlert() {
             return { at, channelId: channelFor(title, voice.id, sound), content: { title, body, sound, data: { spoken: true } } };
           });
       for (const { at, channelId, content } of alerts) {
-        const id = await Notifications.scheduleNotificationAsync({ content, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: await channelId } });
+        const id = await Notifications.scheduleNotificationAsync({ content, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: await channelId, delivery: 'alarmClock' } });
         // Skipped, extended or finished while it was being scheduled.
         if (mine !== turn) return cancelOne(id);
         scheduled.push(id);
