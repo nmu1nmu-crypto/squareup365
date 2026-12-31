@@ -1,5 +1,7 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { spot, spotAt } from '@/lib/practice';
+import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { Icon } from './icon';
 import { RoundButton, T } from './ui';
@@ -14,14 +16,16 @@ const WIDTH = 262;
 export function ViewMenu({ bySession, all, onPick }: { bySession: boolean; all: boolean; onPick: (bySession: boolean, all: boolean) => void }) {
   const t = useTheme();
   const { width, height } = useWindowDimensions();
-  const button = useRef<ComponentRef<typeof View>>(null);
   const [at, setAt] = useState<{ top: number; right: number } | null>(null);
   const close = () => setAt(null);
   // Lined up with the … button to the right of it.
-  const open = () => button.current?.measureInWindow((x, y, w, h) => setAt({ top: y + h + 8, right: Math.max(12, width - x - w - 54) }));
+  const open = () => {
+    useStore.setState({ viewTipSeen: true });
+    spotAt('view')?.measureInWindow((x, y, w, h) => setAt({ top: y + h + 8, right: Math.max(12, width - x - w - 54) }));
+  };
   return (
     <>
-      <View ref={button} collapsable={false}><RoundButton icon="list" label="Change the view" onPress={open} /></View>
+      <View ref={spot('view')} collapsable={false}><RoundButton icon="list" label="Change the view" onPress={open} /></View>
       <Modal visible={!!at} transparent animationType="fade" onRequestClose={close} supportedOrientations={['portrait', 'landscape']}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} />
         {at && (

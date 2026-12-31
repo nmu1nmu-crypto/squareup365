@@ -5,7 +5,9 @@ import type { SetEntry, Unit } from './types';
 /** Things on the live pages the practice tour can light up. A page marks each with `spot()` from src/lib/practice.ts. */
 export type SpotId =
   | 'start' | 'video' | 'steps' | 'weight' | 'reps' | 'action' | 'reading' | 'plus10' | 'change' | 'swap' | 'later' | 'finish'
-  | 'routines' | 'history' | 'new' | 'ways' | 'search' | 'muscles';
+  | 'routines' | 'history' | 'new' | 'ways' | 'search' | 'muscles'
+  // Not in the tour: the tip about days and sessions points at it.
+  | 'view';
 
 /** What the wording depends on. */
 export type TourTalk = {
