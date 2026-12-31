@@ -8,6 +8,7 @@ import { LeaveOut } from '@/components/leave-out';
 import { HealthMore } from '@/components/health-more';
 import { Icon } from '@/components/icon';
 import { Swatches } from '@/components/swatches';
+import { WATCH_LOOKS, WatchLooks } from '@/components/watch-looks';
 import { Button, Card, Columns, Confirm, LinkRow, Row, Screen, Segmented, Switchy, T, TextStep } from '@/components/ui';
 import { BODY_LAYERS } from '@/data/body.generated';
 import { EXERCISES } from '@/data/exercises';
@@ -31,6 +32,7 @@ import { finished, listed } from '@/lib/training';
 import type { Body } from '@/lib/types';
 import { TOUR_TITLE } from '@/lib/tour';
 import { usesApple, useUser } from '@/lib/user';
+import { useWatch } from '@/lib/watch';
 import { dateKey } from '@/lib/week';
 
 const BODIES: { value: Body; label: string }[] = [{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }];
@@ -45,6 +47,7 @@ export default function ProfileTab() {
   const own = useStore((s) => s.customExercises.filter((c) => !c.deletedAt).length);
   const aims = useStore((s) => s.aims.length);
   const alerts = useRestAlertsOn();
+  const watch = useWatch((s) => s.paired);
   const [noMail, setNoMail] = useState(false);
   const opener = (title: string) => ({ open: open === title, onToggle: () => setOpen(open === title ? null : title) });
   const choice = <V extends string | number>(title: string, value: V, options: { value: V; label: string }[], onChange: (v: V) => void) => (
@@ -79,6 +82,11 @@ export default function ProfileTab() {
                     {BODIES.map((b) => <Figure key={b.value} {...b} on={profile.body === b.value} onPress={() => updateProfile({ body: b.value })} />)}
                   </View>
                 </Opens>
+                {watch && (
+                  <Opens title="Watch workout screen" now={WATCH_LOOKS.find((l) => l.value === (profile.watchLook ?? 'numbers'))!.label} {...opener('Watch workout screen')}>
+                    <WatchLooks />
+                  </Opens>
+                )}
                 <Row style={styles.line}>
                   <T v="strong" style={{ flex: 1 }}>Daily line on Today</T>
                   <Switchy label="Daily line on Today" value={!profile.hideQuotes} onChange={(on) => updateProfile({ hideQuotes: !on })} />

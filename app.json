@@ -54,6 +54,7 @@
         }
       ],
       "expo-apple-authentication",
+      "@bacons/apple-targets",
       "expo-video",
       [
         "expo-splash-screen",

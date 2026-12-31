@@ -69,6 +69,8 @@ type State = {
   askConsent: boolean;
   /** My goal. Never uploaded. */
   aims: Aim[];
+  /** Workouts brought in from the Apple Watch, newest first, so the watch knows they arrived. */
+  received: string[];
 };
 
 /** Only in data saved by earlier versions. */
@@ -108,6 +110,8 @@ type Actions = {
   tickExercise(index: number, done: boolean): void;
   /** Saves the exercises you did sets of. `all` counts every set as done, and `time` saves how long it took and no exercises. */
   finish(keep?: 'done' | 'all' | 'time'): Workout | null;
+  /** Adds a workout finished on the Apple Watch. False when it was already here. A rating that came later is still kept. */
+  importWorkout(w: Workout): boolean;
   discard(): void;
   /** Starts timing a set, which ends any rest. */
   /** `at` is when it started, if that wasn't just now. */
@@ -187,6 +191,7 @@ const initial: Omit<State, 'hydrated'> = {
   coachConsent: false,
   askConsent: false,
   aims: [],
+  received: [],
 };
 
 /** Keeps exercise lookups in step with the user's own exercises. Subscribed before any screen, so screens always see the new list. */
@@ -221,6 +226,15 @@ export function endPractice(): void {
   const own = kept;
   kept = null;
   useStore.setState(own);
+}
+
+/** Puts a finished workout in the history. */
+function withWorkout(s: State, w: Workout): Partial<State> {
+  // With every session done, this one belongs to the next round.
+  const ended = s.profile?.week?.round === undefined ? null : roundOf({ profile: s.profile, routines: s.routines }, s.workouts).endedAt;
+  const later = ended !== null && w.finishedAt! > ended;
+  const workouts = [w, ...s.workouts].sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+  return { workouts, ...(later && { profile: nextRound(s.profile!, ended) }) };
 }
 
 /** Looking at the other time lasts until the next set or rest starts. Total stays until you change it. */
@@ -324,12 +338,17 @@ export const useStore = create<State & Actions>()(
           if (!kept.length && keep !== 'time') return null;
           const exercises = kept.map((e) => ({ ...e, sets: e.sets.map(({ old: _, ...s }) => (keep === 'all' ? { ...s, done: true } : s)) }));
           const done: Workout = { ...active, exercises, finishedAt: now, updatedAt: now };
-          set((s) => {
-            // With every session done, this one belongs to the next round.
-            const ended = s.profile?.week?.round === undefined ? null : roundOf({ profile: s.profile, routines: s.routines }, s.workouts).endedAt;
-            return { workouts: [done, ...s.workouts], active: null, ...IDLE, ...(ended !== null && { profile: nextRound(s.profile!, ended) }) };
-          });
+          set((s) => ({ ...withWorkout(s, done), active: null, ...IDLE }));
           return done;
+        },
+        importWorkout: (w) => {
+          const old = get().workouts.find((x) => x.id === w.id);
+          set((s) => ({
+            // What was changed or deleted here since stays that way.
+            ...(!old ? withWorkout(s, w) : w.effort && !old.effort && !old.deletedAt ? { workouts: s.workouts.map((x) => (x.id === w.id ? { ...x, effort: w.effort, updatedAt: Date.now() } : x)) } : {}),
+            received: [w.id, ...s.received.filter((id) => id !== w.id)].slice(0, 30),
+          }));
+          return !old;
         },
         discard: () => set({ active: null, ...IDLE }),
         startSet: (setId, at = Date.now()) => set((s) => ({ ...IDLE, running: { setId, startedAt: at }, timerShows: follow(s.timerShows) })),

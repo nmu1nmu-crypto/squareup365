@@ -1,0 +1,52 @@
+name: Check the watch app
+
+# Compiles the Apple Watch app, tests its rules and takes a picture of every screen. Nothing is signed or uploaded.
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, site-live]
+    paths: ["targets/watch/**", "tests/watch/**", "modules/watch-link/**", ".github/workflows/watch-check.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path tests/watch
+
+  screens:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The newest tools have heart rate zones and the Ultra 4. The other ones are what TestFlight builds use.
+          - { mac: xcode-27, large: Apple Watch Ultra 4 (49mm), small: Apple Watch SE 3 (40mm) }
+          - { mac: macos-26, large: "", small: "" }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - name: Compile
+        run: |
+          xcodebuild -version && swift --version
+          set -o pipefail
+          xcodebuild -project ios/SquareUp365.xcodeproj -target SquareUpWatch -configuration Debug -sdk watchsimulator SYMROOT="$PWD/build/watch" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|warning: .*targets/watch|BUILD" || { tail -40 build.log; exit 1; }
+      - name: Take pictures
+        if: matrix.large != ''
+        run: bash scripts/watch-screens.sh "${{ matrix.large }}" "${{ matrix.small }}"
+      - uses: actions/upload-artifact@v4
+        if: matrix.large != ''
+        with: { name: watch-screens, path: build/screens }

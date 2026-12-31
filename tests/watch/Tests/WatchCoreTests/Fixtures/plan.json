@@ -1,0 +1,167 @@
+{
+ "v": 1,
+ "unit": "kg",
+ "theme": "green",
+ "body": "male",
+ "place": "gym",
+ "look": "numbers",
+ "just": false,
+ "hideEffort": false,
+ "bySession": true,
+ "cards": [
+  {
+   "id": "push",
+   "routineId": "push",
+   "title": "Push day",
+   "rest": 90,
+   "minutes": 20,
+   "items": [
+    {
+     "e": "bench-press",
+     "target": 8,
+     "sets": [
+      {
+       "kg": 60,
+       "reps": 8,
+       "old": true
+      },
+      {
+       "kg": 60,
+       "reps": 8,
+       "old": true
+      },
+      {
+       "kg": 60,
+       "reps": 8,
+       "old": true
+      }
+     ]
+    },
+    {
+     "e": "shoulder-press",
+     "target": 10,
+     "group": 1,
+     "sets": [
+      {
+       "kg": 6,
+       "reps": 10
+      },
+      {
+       "kg": 6,
+       "reps": 10
+      }
+     ]
+    },
+    {
+     "e": "lateral-raise",
+     "target": 12,
+     "group": 1,
+     "sets": [
+      {
+       "kg": 4,
+       "reps": 12
+      },
+      {
+       "kg": 4,
+       "reps": 12
+      }
+     ]
+    },
+    {
+     "e": "plank",
+     "target": 45,
+     "sets": [
+      {
+       "kg": 0,
+       "reps": 45
+      },
+      {
+       "kg": 0,
+       "reps": 45
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pull",
+   "routineId": "pull",
+   "title": "My routine",
+   "rest": 60,
+   "minutes": 10,
+   "items": [
+    {
+     "e": "one-arm-row",
+     "target": 10,
+     "sets": [
+      {
+       "kg": 8,
+       "reps": 10
+      },
+      {
+       "kg": 8,
+       "reps": 10
+      },
+      {
+       "kg": 8,
+       "reps": 10
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "sessions": [
+  {
+   "n": 1,
+   "card": "push",
+   "done": true
+  },
+  {
+   "n": 2,
+   "card": "pull",
+   "done": false
+  }
+ ],
+ "days": [],
+ "routines": [
+  "push",
+  "pull"
+ ],
+ "exercises": {
+  "bench-press": {
+   "name": "Barbell bench press",
+   "weighted": true,
+   "step": 2.5
+  },
+  "shoulder-press": {
+   "name": "Seated dumbbell shoulder press",
+   "weighted": true,
+   "step": 2,
+   "each": true
+  },
+  "lateral-raise": {
+   "name": "Lateral raise",
+   "weighted": true,
+   "step": 1,
+   "each": true
+  },
+  "plank": {
+   "name": "Plank",
+   "timed": "hold"
+  },
+  "one-arm-row": {
+   "name": "One-arm dumbbell row",
+   "weighted": true,
+   "step": 2,
+   "sides": true
+  }
+ },
+ "easier": {
+  "date": "2026-12-30",
+  "text": "Slept badly. Go lighter if you need to."
+ },
+ "received": [
+  "old"
+ ]
+}

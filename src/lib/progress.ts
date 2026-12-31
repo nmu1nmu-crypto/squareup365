@@ -176,7 +176,7 @@ export function monthTotals(workouts: Workout[], year: number, month: number): {
 }
 
 /** Length of a workout. Capped at four hours, so one left running overnight doesn't spoil the totals. */
-export const minutesOf = (w: Workout) => Math.min(240, (w.finishedAt! - w.startedAt) / 60_000);
+export const minutesOf = (w: Workout) => Math.min(240, (w.finishedAt! - w.startedAt - (w.pausedMs ?? 0)) / 60_000);
 
 // ---------------------------------------------------------------- charts
 

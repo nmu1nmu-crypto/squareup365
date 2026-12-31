@@ -30,6 +30,7 @@ import { partLevels } from '@/lib/trainer';
 import { nextRoutine, opening } from '@/lib/training';
 import type { PlanItem, Workout } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
+import { useOnWatch, useWatch } from '@/lib/watch';
 import { dateKey, nextPlanned, progressOf, roundOf, thisWeek, type SessionDay, type WeekDay, type When } from '@/lib/week';
 
 /** What to do today. While a workout is going, it is the workout. */
@@ -51,6 +52,7 @@ function Today() {
   const [picked, setPicked] = useState<When | null>(null);
   const [changing, setChanging] = useState(false);
   const [ordering, setOrdering] = useState(false);
+  const onWatch = useOnWatch();
   const quick = useQuickStart((s) => s.open);
   const setQuick = (open: boolean) => useQuickStart.setState({ open });
   const [editing, setEditing] = useState<{ item: PlanItem; copy: number } | null>(null);
@@ -81,7 +83,19 @@ function Today() {
   const addTo = (at: When) => router.push({ pathname: '/add-exercise', params: { day: String(at) } });
   let card: ReactNode;
   let list: PlanItem[] = [];
-  if (bySession && !session) {
+  if (onWatch && !practising()) {
+    card = (
+      <Card style={styles.card}>
+        <View style={{ gap: 4 }}>
+          <T v="strong" tone="accent" style={{ fontSize: 13 }}>On your watch now</T>
+          <T v="title" header>{onWatch.title.trim() || 'Workout'}</T>
+          <T>Started {timeOf(onWatch.startedAt)}. Your sets appear here when you finish.</T>
+        </View>
+        <T v="small">Watch lost or flat? You can start on the phone instead.</T>
+        <Button kind="quiet" label="Use the phone instead" onPress={() => useWatch.setState({ aside: onWatch.id })} style={styles.round} />
+      </Card>
+    );
+  } else if (bySession && !session) {
     card = (
       <Card style={{ backgroundColor: '#000', borderRadius: 26 }}>
         <View style={{ gap: 4 }}>
@@ -270,6 +284,8 @@ function Today() {
     </Screen>
   );
 }
+
+const timeOf = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** A finished workout, with what to do after it below. */
 function DoneCard({ workout: w, kicker, children }: { workout: Workout; kicker: string; children: ReactNode }) {

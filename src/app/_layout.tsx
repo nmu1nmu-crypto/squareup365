@@ -14,6 +14,7 @@ import { useRestSpeaker } from '@/lib/rest-speaker';
 import { useAutoSync } from '@/lib/sync';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { useTheme } from '@/lib/theme';
+import { useWatchLink } from '@/lib/watch';
 import { TOUR_TITLE } from '@/lib/tour';
 
 void SplashScreen.preventAutoHideAsync();
@@ -26,6 +27,7 @@ export default function RootLayout() {
   useRestSpeaker();
   useHealthSync();
   useSaveAhead();
+  useWatchLink();
 
   useEffect(() => {
     if (hydrated) void SplashScreen.hideAsync();
