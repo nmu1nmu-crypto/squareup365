@@ -2,12 +2,14 @@ import { BODY_PARTS, EXERCISES, getExercise } from '@/data/exercises';
 import { READY_ROUTINES } from '@/data/routines';
 import { addWeeks, awards, byDay, effortOf, exerciseTrend, goalProgress, monthBuckets, monthTotals, personalBests, weekBuckets, weekSummary } from '@/lib/progress';
 import { fits, goalsOf } from '@/lib/setup';
-import { readShared, shareText } from '@/lib/share';
+import { listText, longLink, pack, readShared } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { recordsOf } from '@/lib/sync';
 import { buildSession, overdue, partLevels, readRequest, type Energy } from '@/lib/trainer';
 import { buildPlan, estimateMinutes, suggest } from '@/lib/training';
 import type { CustomExercise, Profile, SetEntry, Workout } from '@/lib/types';
+
+const message = (r: Parameters<typeof pack>[0], custom: Parameters<typeof pack>[1]) => listText(r, longLink(pack(r, custom)));
 
 const press = getExercise('incline-press')!;
 const curl = getExercise('dumbbell-curl')!;
@@ -125,7 +127,7 @@ describe('ready-made routines', () => {
 describe('sharing', () => {
   const routine = { title: 'Lunch – été', restSeconds: 60, items: [{ exerciseId: 'push-up', sets: 3, reps: 12 }, { exerciseId: mine.id, sets: 2, reps: 15 }] };
   it('survives a round trip inside a chat message, with your own exercises', () => {
-    const back = readShared(`Hey, try this!\n${shareText(routine, [mine])}\nSee you`)!;
+    const back = readShared(`Hey, try this!\n${message(routine, [mine])}\nSee you`)!;
     expect(back).toMatchObject({ title: routine.title, restSeconds: 60, items: routine.items });
     expect(back.custom).toEqual([{ id: mine.id, name: mine.name, bodyPart: 'chest', load: 'machine', perSide: false, notes: 'Slow' }]);
   });
@@ -230,7 +232,7 @@ describe('store', () => {
     expect(s().workouts[0].exercises[0].sets[1].kg).not.toBe(50);
   });
   it('gives imported exercises new ids', () => {
-    const id = s().importRoutine({ title: 'Theirs', restSeconds: 60, items: [{ exerciseId: mine.id, sets: 3, reps: 10 }], custom: [mine] });
+    const id = s().importRoutine({ title: 'Theirs', restSeconds: 60, items: [{ exerciseId: mine.id, sets: 3, reps: 10 }], custom: [mine], missing: 0 });
     const item = s().routines.find((r) => r.id === id)!.items[0];
     expect(item.exerciseId).not.toBe(mine.id);
     expect(getExercise(item.exerciseId)!.name).toBe(mine.name);

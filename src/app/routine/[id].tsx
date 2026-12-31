@@ -1,15 +1,16 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { BackCareNote } from '@/components/back-care';
 import { Poster } from '@/components/demo';
 import { Dose } from '@/components/dose';
 import { DragList } from '@/components/drag-list';
 import { RoutineBar, RoutineHero, STAGE } from '@/components/routine-hero';
 import { Sheet, SheetRow } from '@/components/sheet';
+import { ShareSheet } from '@/components/share-sheet';
 import { Joined } from '@/components/superset';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
-import { Button, Card, Columns, Field, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
+import { Button, Card, Columns, IconButton, Row, Screen, Segmented, T } from '@/components/ui';
 import { RoutineDays, RoutineSheet, type RoutineChoice } from '@/components/week-sheets';
 import { getExercise } from '@/data/exercises';
 import { leadOf } from '@/lib/lead';
@@ -18,7 +19,6 @@ import { dose } from '@/lib/format';
 import { REST_OPTIONS } from '@/lib/options';
 import { BACK_CARE, copyAt, infoOf, nameOf, sessionOf, sourceOf } from '@/lib/routine';
 import { fits } from '@/lib/setup';
-import { shareText } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { listed } from '@/lib/training';
@@ -38,14 +38,13 @@ function Editor({ routine }: { routine: Routine }) {
   const t = useTheme();
   const { id, items } = routine;
   const profile = useStore((s) => s.profile)!;
-  const custom = useStore((s) => s.customExercises);
   const active = useStore((s) => s.active);
   const { updateRoutine, start } = useStore.getState();
   const [choice, setChoice] = useState<RoutineChoice | null>(null);
   // The exercise whose menu is open. `at` is kept while it fades out.
   const [changing, setChanging] = useState(false);
   const [at, setAt] = useState(0);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   const save = (next: PlanItem[]) => updateRoutine(id, { items: next });
   const change = (index: number, c: Partial<PlanItem>) => save(items.map((x, i) => (i === index ? { ...x, ...c } : x)));
@@ -67,15 +66,6 @@ function Editor({ routine }: { routine: Routine }) {
   const below = getExercise(items[at + 1]?.exerciseId ?? '');
   const title = nameOf(routine);
   const source = sourceOf(routine);
-  const share = async () => {
-    const message = shareText({ ...routine, title }, custom);
-    try {
-      await Share.share({ message });
-    } catch {
-      // Some browsers have no share sheet. Closing it also lands here on the web.
-      setCopied(message);
-    }
-  };
 
   const add = () => router.push({ pathname: '/add-exercise', params: { routine: id } });
   // Long names get smaller, so more of them shows.
@@ -88,7 +78,7 @@ function Editor({ routine }: { routine: Routine }) {
           fallback="/routines"
           actions={
             <>
-              <IconButton round icon="share" label="Share" disabled={!items.length} onPress={() => void share()} />
+              <IconButton round icon="share" label="Share" disabled={!items.length} onPress={() => setSharing(true)} />
               <IconButton round icon="more" label="Routine options" onPress={() => setChoice({ id, mode: 'menu' })} />
             </>
           }
@@ -155,14 +145,9 @@ function Editor({ routine }: { routine: Routine }) {
             <T v="strong">Rest between sets</T>
             <Segmented label="Rest" options={REST_OPTIONS.some((o) => o.value === routine.restSeconds) ? REST_OPTIONS : [...REST_OPTIONS, { value: routine.restSeconds, label: `${routine.restSeconds}s` }].sort((a, b) => a.value - b.value)} value={routine.restSeconds} onChange={(restSeconds) => updateRoutine(id, { restSeconds })} />
           </Card>
-          {copied && (
-            <Card>
-              <T v="small">Copy this and send it to a friend.</T>
-              <Field label="Shared routine text" value={copied} multiline selectTextOnFocus editable style={{ color: t.body, fontSize: 13 }} />
-            </Card>
-          )}
         </>
       </Columns>
+      <ShareSheet routine={sharing ? routine : null} onClose={() => setSharing(false)} />
       <RoutineSheet editing choice={choice} onClose={() => setChoice(null)} />
       {/* Stays open while moving, so an exercise can go up several places. */}
       <Sheet open={changing} onClose={() => setChanging(false)} title={picked?.name ?? ''} detail={`Number ${at + 1} of ${items.length}${run.length > 1 ? `, in a superset of ${run.length}` : ''}`}>

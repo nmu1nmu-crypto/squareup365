@@ -43,6 +43,11 @@ jobs:
           done
           [ -z "$missing" ] || { echo "::error::Missing GitHub secrets:$missing"; exit 1; }
       - uses: actions/checkout@v4
+      - name: Check shared links name the right developer team
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          grep -qF "\"$(echo "$APPLE_TEAM_ID" | tr -d '[:space:]').com.squareup365.app\"" site/.well-known/apple-app-site-association || { echo "::error::Links to squareupgym.com/r/ won't open the app: APP_ID in scripts/build-site.mjs has another team."; exit 1; }
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.4"

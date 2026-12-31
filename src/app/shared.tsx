@@ -1,39 +1,25 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Button, Card, Field, Row, Screen, T } from '@/components/ui';
-import { getExercise } from '@/data/exercises';
-import { dose, plural } from '@/lib/format';
-import { readShared } from '@/lib/share';
-import { useStore } from '@/lib/store';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Button, Field, Screen, T } from '@/components/ui';
+import { incomingFrom, takeLink, useIncoming } from '@/lib/incoming';
 
-/** Adds a routine someone sent, from a tapped link or a pasted message. */
+/** For a link that wasn't tapped: paste it, or the whole message, to see the routine. */
 export default function SharedRoutine() {
-  const { d } = useLocalSearchParams<{ d?: string }>();
-  const [text, setText] = useState(d ? `?d=${d}` : '');
-  const found = text.trim() ? readShared(text) : null;
+  // In a browser a link opens this page. On phones +native-intent has already dealt with it.
+  const { d, c } = useLocalSearchParams<{ d?: string; c?: string }>();
+  const linked = d ? `/r/?d=${d}` : c ? `/r/${c}` : null;
+  useEffect(() => {
+    if (linked) takeLink(linked);
+  }, [linked]);
+  const [text, setText] = useState('');
+  const link = text.trim() ? incomingFrom(text) : null;
+  if (linked) return <Redirect href="/routines" />;
   return (
     <Screen>
-      {!d && (
-        <>
-          <T>Copy the whole message your friend sent, then paste it here.</T>
-          <Field label="Shared routine" placeholder="Paste the message" value={text} onChangeText={setText} multiline autoCorrect={false} autoCapitalize="none" />
-        </>
-      )}
-      {text.trim() !== '' && !found && <T tone="soft">There’s no routine in that text. Make sure you copied the whole message, including the last line.</T>}
-      {found && (
-        <Card tinted>
-          <T v="heading" header>{found.title}</T>
-          <T v="small" tone="muted">{plural(found.items.length, 'exercise')} · {found.restSeconds}s rest</T>
-          {found.items.map((i, n) => (
-            <Row key={n}>
-              <T style={{ flex: 1 }}>{getExercise(i.exerciseId)?.name ?? found.custom.find((c) => c.id === i.exerciseId)?.name}</T>
-              <T v="strong">{dose(getExercise(i.exerciseId), i.sets, i.reps)}</T>
-            </Row>
-          ))}
-          {found.custom.length > 0 && <T v="small">Includes {plural(found.custom.length, 'exercise')} your friend made. {found.custom.length === 1 ? 'It’s' : 'They’re'} added to your library too.</T>}
-          <Button icon="plus" label="Add to my routines" onPress={() => router.replace({ pathname: '/routine/[id]', params: { id: useStore.getState().importRoutine(found) } })} />
-        </Card>
-      )}
+      <T>Tapping the link your friend sent opens it here by itself. If it doesn’t, paste the link or their whole message.</T>
+      <Field label="Shared routine" placeholder="Paste the link or message" value={text} onChangeText={setText} multiline autoCorrect={false} autoCapitalize="none" />
+      {text.trim() !== '' && !link && <T tone="soft">There’s no routine in that text. Make sure you copied the whole link.</T>}
+      <Button label="Show the routine" disabled={!link} onPress={() => { router.dismissTo('/routines'); useIncoming.setState({ link }); }} />
     </Screen>
   );
 }

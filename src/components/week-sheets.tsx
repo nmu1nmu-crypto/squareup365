@@ -15,6 +15,7 @@ import { daysOf, planFor, roundOf, thisWeek, type SessionDay, type WeekDay, type
 import { DayPicker, SessionPicker } from './choices';
 import { DragList } from './drag-list';
 import { Dose } from './dose';
+import { ShareWays } from './share-sheet';
 import { Sheet, SheetRow } from './sheet';
 import { Button, IconButton, Segmented, T } from './ui';
 
@@ -126,7 +127,7 @@ export function archive(r: Routine) {
 }
 
 /** Which routine a sheet is about, and what it opens on. `added` is for one that was just copied in, so it asks for days. */
-export type RoutineChoice = { id: string; mode: 'menu' | 'days' | 'added' | 'delete' };
+export type RoutineChoice = { id: string; mode: 'menu' | 'days' | 'added' | 'delete' | 'share' };
 
 /** Everything you can do with a routine in your list. `editing` leaves out what its own page already shows. */
 export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoice | null; editing?: boolean; onClose: () => void }) {
@@ -153,6 +154,7 @@ export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoi
     menu: { title: name, detail: `${infoOf(r.items, r.restSeconds)}. ${sourceOf(r).label}.` },
     days: { title: name, detail: bySession ? 'Which sessions is it?' : 'Which days do you do it on?' },
     added: { title: 'Added to your routines', detail: `Put ${name} in your ${bySession ? 'sessions' : 'week'}?` },
+    share: { title: `Share ${name}`, detail: infoOf(r.items, r.restSeconds) },
     delete: { title: `Delete ${name}?`, detail: 'This can’t be undone. Workouts you already did with it stay in your history.' },
   }[mode ?? 'menu'];
   return (
@@ -168,11 +170,14 @@ export function RoutineSheet({ choice, editing, onClose }: { choice: RoutineChoi
           <RoutineDays routine={r} label="Save" onSaved={onClose} />
           <Button kind="quiet" label={mode === 'added' ? 'Not now, just keep it in the list' : 'Cancel'} onPress={onClose} />
         </>
+      ) : mode === 'share' ? (
+        <ShareWays routine={r} onDone={onClose} />
       ) : (
         <View>
           {free && <SheetRow first icon="play" title="Start now" onPress={then(() => { startRoutine(r.id); router.navigate('/'); })} />}
           {!editing && <SheetRow first={!free} icon="today" title={`Choose its ${bySession ? 'sessions' : 'days'}`} onPress={() => setMode('days')} />}
           {!editing && <SheetRow icon="edit" title="Edit name and exercises" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: r.id } }))} />}
+          {!editing && r.items.length > 0 && <SheetRow icon="share" title="Share" detail="Send a link or a list" onPress={() => setMode('share')} />}
           <SheetRow first={editing} icon="copy" title="Make a copy" detail="To change without touching this one" onPress={then(() => router.push({ pathname: '/routine/[id]', params: { id: createRoutine({ title: `${name} copy`, items: r.items, restSeconds: r.restSeconds }) } }))} />
           <SheetRow icon="archive" title="Archive" detail="Moves to your Archived list" onPress={then(() => archive(r))} />
           <SheetRow icon="trash" title="Delete" onPress={() => setMode('delete')} />

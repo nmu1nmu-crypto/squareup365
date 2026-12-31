@@ -1,6 +1,7 @@
 // Writes squareupgym.com's pages into site/, using the same privacy and terms words as the app.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { EXERCISES } from '../src/data/exercises.ts';
 
 const root = new URL('../', import.meta.url);
 const legal = JSON.parse(readFileSync(new URL('src/data/legal.json', root), 'utf8'));
@@ -25,7 +26,7 @@ const credits = ({ apple, google }) =>
     .map((line) => `<p>${line}</p>`)
     .join('\n');
 
-const page = (links, file, title, description, body) => `<!DOCTYPE html>
+const page = (links, file, title, description, body, picture = `${HOME}img/share.jpg`, extra = '') => `<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
@@ -41,9 +42,9 @@ const page = (links, file, title, description, body) => `<!DOCTYPE html>
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${HOME}${file}">
-<meta property="og:image" content="${HOME}img/share.jpg">
+<meta property="og:image" content="${picture}">
 <meta name="twitter:card" content="summary_large_image">
-<style>
+${extra}<style>
 ${CSS}
 </style>
 </head>
@@ -201,6 +202,59 @@ const doc = (heading, list) =>
   `<h1>${heading}</h1>\n<p class="muted">Last updated ${legal.updated}</p>\n` +
   list.map(([name, words]) => `<h2>${esc(name)}</h2>\n<p>${text(words)}</p>`).join('\n');
 
+// ---------------------------------------------------------------- shared routines
+
+const poster = (id) => new URL(`assets/media/${id}/male-green-poster.jpg`, root);
+const env = Object.fromEntries(readFileSync(new URL('.env', root), 'utf8').split('\n').filter((l) => /^\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
+
+/** What the shared routine page needs to know about each exercise: its name, how its numbers read, and whether it has a picture. */
+const known = Object.fromEntries(EXERCISES.map((e) => [e.id, [e.name, e.timed ? 'timed' : e.steps ? 'steps' : '', existsSync(poster(e.id)) ? 1 : 0]]));
+
+/** The app's number in the App Store, for Safari's own banner. It opens the app at the routine when it is installed. */
+const banner = ({ apple }) => {
+  const id = /\/id(\d+)/.exec(apple ?? '')?.[1];
+  return id ? `<meta name="apple-itunes-app" content="app-id=${id}, app-argument=<?= e(HOME . $path) ?>">\n` : '';
+};
+
+const shared = (links) => {
+  const live = links.apple || links.google;
+  const code = readFileSync(new URL('scripts/shared-routine.php', root), 'utf8').replace('SUPABASE_URL', env.EXPO_PUBLIC_SUPABASE_URL).replace('SUPABASE_KEY', env.EXPO_PUBLIC_SUPABASE_KEY);
+  const body = `<div class="glow">
+<header class="wrap top">
+${brand}
+</header>
+<main id="main" class="wrap shared">
+<?php if ($routine): ?>
+<p class="from">Someone shared a routine with you</p>
+<h1><?= e($title) ?></h1>
+<p class="muted"><?= e($routine['facts']) ?></p>
+<ul class="moves">
+<?php foreach ($routine['list'] as $i): ?>
+<li><span class="pic"><?php if ($i['picture']): ?><img src="<?= e($i['picture']) ?>" alt="" width="720" height="428" loading="lazy"><?php endif ?></span><span><?= e($i['name']) ?></span><b><?= e($i['dose']) ?></b></li>
+<?php endforeach ?>
+</ul>
+<?php else: ?>
+<h1><?= $routine === null ? 'We can’t show this routine right now' : 'That routine isn’t here' ?></h1>
+<p class="lede"><?= $routine === null ? 'You can still open it in the app, or try again in a minute.' : 'The link may be incomplete, or the person who sent it has deleted their account. Ask them to send it again.' ?></p>
+<?php endif ?>
+<div class="add">
+<p><b>1.</b> ${live ? 'Get squareUpGym' : 'Get squareUpGym when it’s out'}</p>
+${storeRow(links)}
+<?php if ($routine !== false): ?>
+<div class="touch"><p><b>2.</b> Come back here to add the routine</p>
+<a class="btn" href="<?= e($open) ?>">Open in squareUpGym</a></div>
+<p class="desk"><b>2.</b> Open this link on your phone to add the routine</p>
+<?php endif ?>
+</div>
+</main>
+</div>`;
+  return code + page(links, '<?= e($path) ?>', '<?= e($title) ?>', '<?= e($about) ?>', body, '<?= e($picture) ?>', '<meta name="robots" content="noindex">\n' + banner(links));
+};
+
+/** Tells iPhones that links to /r/ belong to the app. The first part is the Apple developer team, which isn't secret. */
+export const APP_ID = 'DZDMWU3J75.com.squareup365.app';
+const association = JSON.stringify({ applinks: { details: [{ appIDs: [APP_ID], components: [{ '/': '/r/*' }] }] } }, null, 2) + '\n';
+
 /** Every page by file name. `links` are the store addresses, null until the app is in that store. */
 export const build = (links) => ({
   'index.html': page(links, '', 'squareUpGym: gym and home workouts, planned and logged', 'Routines built around your goal, your time and your equipment, with every set kept track of.', home(links)),
@@ -208,11 +262,25 @@ export const build = (links) => ({
   'contact.html': page(links, 'contact.html', 'Contact squareUpGym', 'How to reach squareUpGym with a question, a problem or an idea.', plain(links, contact)),
   'privacy.html': page(links, 'privacy.html', 'squareUpGym privacy policy', 'What squareUpGym stores, why, and how to delete it.', plain(links, doc('Privacy policy', legal.privacy))),
   'terms.html': page(links, 'terms.html', 'squareUpGym terms', 'The terms for using squareUpGym.', plain(links, doc('Terms', legal.terms))),
+  'r/index.php': shared(links),
 });
+
+/** Files that aren't pages. */
+export const files = {
+  'r/exercises.json': JSON.stringify(known) + '\n',
+  'r/.htaccess': 'RewriteEngine On\nRewriteRule ^([a-z2-9]{8})/?$ index.php?c=$1 [L]\n',
+  '.well-known/apple-app-site-association': association,
+  '.well-known/.htaccess': '<Files "apple-app-site-association">\nForceType application/json\n</Files>\n',
+};
 
 /** What is online now. The test checks that site/ matches. */
 export const pages = build(stores);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const [name, html] of Object.entries(pages)) writeFileSync(new URL(`site/${name}`, root), html);
+  for (const folder of ['r', '.well-known']) mkdirSync(new URL(`site/${folder}`, root), { recursive: true });
+  for (const [name, words] of Object.entries({ ...pages, ...files })) writeFileSync(new URL(`site/${name}`, root), words);
+  const pictures = new URL('site/img/ex/', root);
+  rmSync(pictures, { recursive: true, force: true });
+  mkdirSync(pictures);
+  for (const [id, [, , picture]] of Object.entries(known)) if (picture) copyFileSync(poster(id), new URL(`${id}.jpg`, pictures));
 }

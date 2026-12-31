@@ -4,7 +4,7 @@ Gym and home workout app for iPhone, iPad, iPhone Duo, Samsung Galaxy Z Fold and
 
 The app works without an account. The first screen offers sign-in, and only backup, the AI features and feedback need it. Everything else works offline: plans, set logging, weight suggestions and stats all run on the device, and exercise clips are saved ahead of time (see Exercise media). Backup is a separate choice.
 
-The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. `placeFor` in `src/lib/account.ts` decides which screen comes next. Sign-in is optional ("Not now"), because Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account. `SIGN_IN_REQUIRED` in `src/lib/account.ts` would make it required again.
+The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. The last question asks for set days or, for people whose days change, a number of sessions, which opens Today in its sessions view. Android's back button goes back one step (`useBack` in `src/lib/hooks.ts`). `placeFor` in `src/lib/account.ts` decides which screen comes next. Sign-in is optional ("Not now"), because Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account. `SIGN_IN_REQUIRED` in `src/lib/account.ts` would make it required again.
 
 What's in it:
 
@@ -98,6 +98,13 @@ Before anyone outside the Supabase team can sign in by email:
 `site/` is squareupgym.com: a front page, a download page, contact, privacy and terms. The pages are written by `scripts/build-site.mjs` and styled by `scripts/site.css`. The legal words live once, in `src/data/legal.json`, and the app shows the same ones. After changing them, run `npm run build:site` and commit. Hostinger serves the branch `site-live`, which holds only the files in `site/`. Update it with `git push origin $(git subtree split --prefix site):site-live`, then pull it again in Hostinger (Websites > squareupgym.com > Git).
 
 On launch day, put the store addresses in `src/data/stores.json`, run `npm run build:site` and publish. Each store's badge replaces its "Coming soon" label, and `/get.html` starts sending phones to their store. The QR code (`site/img/qr-get.svg`) always opens `/get.html`, so it never changes and is safe to print. Keep that address, and `/icon-512.png`, `/privacy.html` and `/terms.html`, which the sign-in email uses.
+
+### Shared routines
+
+A routine is shared as `squareupgym.com/r/<code>`. The app saves it with `share_routine` and reads it with `shared_routine` (the `shared_routines` migration). Signed out or offline, the whole routine goes inside the link instead (`/r/?d=…`).
+
+- iPhones with the app open it straight in the app, because `app.json` lists the domain and `site/.well-known/apple-app-site-association` lists the app. iPhones read that file when the app is installed or updated, so publish the website before a build that changes it. `src/app/+native-intent.ts` receives the link.
+- Everyone else sees `site/r/index.php`, which also gives chat apps the title and picture. It is written by `npm run build:site` from `scripts/shared-routine.php`. Run that after adding exercises, so the page knows them.
 
 GymPal chat needs two secrets on the `coach` function (Edge Functions > Secrets): `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY`. It asks Claude Haiku 5.5 first. When Claude says the credit or spend limit has run out, the same question goes to GLM 5.3 through OpenRouter (`supabase/functions/coach/ai.ts`). Every request tries Claude first, so it switches back by itself when the credit renews. Other Claude errors don't switch. Keep auto-reload off in the Claude Console, or the credit never runs out and extra use is charged. Each person gets 40 requests a day.
 

@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "DZDMWU3J75.com.squareup365.app"
+        ],
+        "components": [
+          {
+            "/": "/r/*"
+          }
+        ]
+      }
+    ]
+  }
+}

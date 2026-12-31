@@ -71,6 +71,23 @@ section h2{font-size:clamp(1.9rem,1.3rem + 2vw,2.9rem)}
 .doc h2{font-size:1.35rem;margin:36px 0 6px}
 .doc .lede{margin-bottom:8px}
 .mail{display:inline-block;font-size:clamp(1.15rem,.8rem + 1.7vw,1.6rem);font-weight:650;margin-top:22px}
+.shared{max-width:640px;padding-block:24px 72px}
+.shared h1{font-size:clamp(2.1rem,1.5rem + 2vw,3rem);margin-block:4px 6px;overflow-wrap:anywhere}
+.from{color:var(--mint);font-weight:600}
+.moves{list-style:none;margin:24px 0 0;padding:6px 16px;background:var(--card);border-radius:22px}
+.moves li{display:flex;align-items:center;gap:14px;padding:9px 0;color:var(--text);line-height:1.3}
+.moves li+li{border-top:1px solid var(--line)}
+.moves li>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.moves b{font-weight:500;color:var(--body);white-space:nowrap}
+.pic{flex:none;width:68px;height:50px;border-radius:12px;overflow:hidden;background:#000}
+.pic img{width:100%;height:100%;object-fit:cover}
+.add{margin-top:28px;display:grid;gap:14px}
+.add .stores{margin-top:0}
+.add b{color:var(--text)}
+.touch{display:grid;gap:12px;margin-top:8px}
+.touch .btn{justify-content:center;min-height:54px}
+.desk{display:none}
+@media (hover:hover) and (pointer:fine){.touch{display:none}.desk{display:block}}
 @media (max-width:960px){
 .hero,.split{grid-template-columns:minmax(0,1fr)}
 .hero{padding-bottom:64px}

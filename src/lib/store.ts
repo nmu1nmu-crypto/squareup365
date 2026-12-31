@@ -37,6 +37,8 @@ type State = {
   timerSmall: boolean;
   /** Today opens on the whole week, or on all sessions. */
   weekView: boolean;
+  /** They know the button on Today that goes from days to sessions, from the tip about it or by using it. */
+  viewTipSeen: boolean;
   workouts: Workout[];
   routines: Routine[];
   customExercises: CustomExercise[];
@@ -172,6 +174,7 @@ const initial: Omit<State, 'hydrated'> = {
   timerShows: 'auto',
   timerSmall: true,
   weekView: false,
+  viewTipSeen: false,
   workouts: [],
   routines: [],
   customExercises: [],

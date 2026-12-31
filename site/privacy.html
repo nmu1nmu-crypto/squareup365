@@ -90,6 +90,23 @@ section h2{font-size:clamp(1.9rem,1.3rem + 2vw,2.9rem)}
 .doc h2{font-size:1.35rem;margin:36px 0 6px}
 .doc .lede{margin-bottom:8px}
 .mail{display:inline-block;font-size:clamp(1.15rem,.8rem + 1.7vw,1.6rem);font-weight:650;margin-top:22px}
+.shared{max-width:640px;padding-block:24px 72px}
+.shared h1{font-size:clamp(2.1rem,1.5rem + 2vw,3rem);margin-block:4px 6px;overflow-wrap:anywhere}
+.from{color:var(--mint);font-weight:600}
+.moves{list-style:none;margin:24px 0 0;padding:6px 16px;background:var(--card);border-radius:22px}
+.moves li{display:flex;align-items:center;gap:14px;padding:9px 0;color:var(--text);line-height:1.3}
+.moves li+li{border-top:1px solid var(--line)}
+.moves li>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.moves b{font-weight:500;color:var(--body);white-space:nowrap}
+.pic{flex:none;width:68px;height:50px;border-radius:12px;overflow:hidden;background:#000}
+.pic img{width:100%;height:100%;object-fit:cover}
+.add{margin-top:28px;display:grid;gap:14px}
+.add .stores{margin-top:0}
+.add b{color:var(--text)}
+.touch{display:grid;gap:12px;margin-top:8px}
+.touch .btn{justify-content:center;min-height:54px}
+.desk{display:none}
+@media (hover:hover) and (pointer:fine){.touch{display:none}.desk{display:block}}
 @media (max-width:960px){
 .hero,.split{grid-template-columns:minmax(0,1fr)}
 .hero{padding-bottom:64px}
@@ -140,6 +157,8 @@ section{padding-block:64px}
 <p>The rest timer uses notifications made on your device. Nothing is sent to us.</p>
 <h2>Feedback and requests</h2>
 <p>When you send feedback or ask for an exercise or equipment, we store what you write and the date, linked to your account so we can show you what happened to it. For feedback about the app we also store your app version and phone model. The page we read it on doesn’t show your name or email. Please don’t put personal details in it. It’s deleted when you delete your account.</p>
+<h2>Routines you share</h2>
+<p>When you share a routine while signed in, we store its name, exercises, sets, reps and rest, and any exercises you made that it uses with their notes, so the link can be short. Anyone with the link can see that. It never shows who shared it, your weights or your workouts. The copy is linked to your account and is deleted when you delete your account, which ends the link. If you aren’t signed in, the routine is inside the link itself and we don’t store it. Our website is hosted by Hostinger, which receives the address of a link when someone opens it there.</p>
 <h2>AI chat</h2>
 <p>If AI chat is available and you agree to use it, your goal, experience, training time, equipment, plan, recent sets and messages are sent to Anthropic to write the answer, or to a GLM model through OpenRouter when Claude isn’t available. We only use OpenRouter providers that say they don’t collect the data. Your name, your email and anything read from Apple Health are not included, and we take names and contact details out of what you write before it’s sent. That can miss something, so please don’t type personal or medical details. You can stop sharing at the bottom of the chat at any time.</p>
 <h2>Your goal</h2>

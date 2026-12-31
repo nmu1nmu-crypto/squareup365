@@ -130,3 +130,31 @@ test('feedback is private, merged by name and answered by the owner only', async
   await db.exec(`delete from auth.users where id = '${A}'`);
   assert.equal((await db.query('select * from feedback')).rows.length, 2, 'deleting the account deletes its feedback');
 });
+
+test('a shared routine is found by its code only', async () => {
+  const { db, as } = await start();
+  const routine = (title, n = 1) => JSON.stringify({ v: 1, t: title, r: 60, i: Array.from({ length: n }, () => ['push-up', 3, 10]), x: [] });
+  const share = async (uid, json, role) => (await as(uid, `select share_routine('${json}') c`, role)).rows[0].c;
+  const read = async (code) => (await as('', `select shared_routine('${code}') r`, 'anon')).rows[0].r;
+
+  const code = await share(A, routine('Legs'));
+  assert.match(code, /^[a-hjkmnp-z2-9]{8}$/);
+  assert.deepEqual(await read(code), JSON.parse(routine('Legs')), 'people without an account can open it');
+  assert.equal(await read('aaaaaaaa'), null);
+  assert.equal(await share(A, routine('Legs')), code, 'the same routine keeps its link');
+  assert.notEqual(await share(B, routine('Legs')), code);
+  assert.notEqual(await share(A, routine('Arms')), code);
+
+  await assert.rejects(as(A, 'select * from shared_routines'), 'nobody can list them');
+  await assert.rejects(as('', 'select * from shared_routines', 'anon'));
+  await assert.rejects(share('', routine('X')), /sign in first/);
+  await assert.rejects(share('', routine('X'), 'anon'));
+  for (const bad of ['[]', 'null', '{"v":1}', '{"v":2,"t":"x","i":[1]}', routine('x', 0), routine('x', 61), routine('x'.repeat(41)), JSON.stringify({ ...JSON.parse(routine('x')), x: 'x'.repeat(40000) })]) await assert.rejects(share(A, bad), /not a routine/, bad.slice(0, 60));
+
+  for (let n = 0; n < 48; n++) await share(A, routine(`R${n}`));
+  await assert.rejects(share(A, routine('One too many')), /too many today/);
+  assert.equal(await share(A, routine('Legs')), code, 'one already shared still works');
+
+  await db.exec(`delete from auth.users where id = '${A}'`);
+  assert.equal(await read(code), null, 'deleting the account ends its links');
+});

@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule ^([a-z2-9]{8})/?$ index.php?c=$1 [L]
