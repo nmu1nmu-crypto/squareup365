@@ -12,7 +12,7 @@ import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type Exercise, typ
 import { mediaFor } from '@/data/media';
 import { FIGURE } from '@/data/media.generated';
 import { dose, plural } from '@/lib/format';
-import { useLayout } from '@/lib/hooks';
+import { useBack, useLayout } from '@/lib/hooks';
 import { goalOf, GOALS, LEVELS, UNITS, WEEKDAYS } from '@/lib/options';
 import { bestAddition, fits, kitFor, PRESETS, sameKit, SPREAD, SUGGESTED } from '@/lib/setup';
 import { useStore } from '@/lib/store';
@@ -44,6 +44,8 @@ export default function Onboarding() {
   const [unit, setUnit] = useState<Unit>('kg');
   // Null means they haven't chosen, so the suggestion for their level still applies.
   const [ownDays, setDays] = useState<number[] | null>(null);
+  // Off means set days of the week. On means sessions in order, on whichever days suit.
+  const [anyDay, setAnyDay] = useState(false);
   const [ownMinutes, setMinutes] = useState<number | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
 
@@ -60,7 +62,13 @@ export default function Onboarding() {
   const at = path.indexOf(step);
   const questions = path.length - 2;
   const go = (by: number) => setStep(path[at + by]);
+  useBack(at > 0 ? () => go(-1) : null);
   const base = { body: body ?? 'male', theme, unit, ...setup };
+  const finishPlan = () => {
+    const { setTodayView, weekView } = useStore.getState();
+    completeOnboarding({ ...base, goal, experience, minutes, weekdays, daysPerWeek: planned.daysPerWeek });
+    if (anyDay) setTodayView(true, weekView);
+  };
   const finishOwn = (ids: string[]) => {
     completeOnboarding({ ...base, goal, daysPerWeek: 3, own: true });
     if (ids.length) createRoutine({ title: 'My first routine', items: ids.map((id) => ({ exerciseId: id, sets: startSets(getExercise(id)!), reps: targetReps(getExercise(id)!, { goal }) })) });
@@ -77,10 +85,10 @@ export default function Onboarding() {
       </>
     ),
     goal: <Button label="Continue" onPress={() => go(1)} />,
-    time: <Button label={isPlannable(weekdays) ? 'Suggest my week' : 'Pick at least 2 days'} disabled={!isPlannable(weekdays)} onPress={() => go(1)} />,
+    time: <Button label={isPlannable(weekdays) ? (anyDay ? 'Suggest my sessions' : 'Suggest my week') : 'Pick at least 2 days'} disabled={!isPlannable(weekdays)} onPress={() => go(1)} />,
     week: (
       <>
-        <Button label="Use this week" onPress={() => completeOnboarding({ ...base, goal, experience, minutes, weekdays, daysPerWeek: planned.daysPerWeek })} />
+        <Button label={anyDay ? 'Use these sessions' : 'Use this week'} onPress={finishPlan} />
         <Quiet label="Change my equipment" onPress={() => setStep('kit')} />
       </>
     ),
@@ -148,14 +156,21 @@ export default function Onboarding() {
         </Question>
       )}
       {step === 'time' && (
-        <Question title="When can you train?" text={isPlannable(weekdays) ? `${weekdays.length} days, about ${span(weekdays.length * minutes)} a week.` : 'Pick at least 2 days.'}>
-          <DayPicker value={weekdays} onChange={setDays} />
-          <T><T v="strong">{TRAINER_NAME} suggests {suggested.days} days.</T> {suggested.why}{weekdays.length === 5 && suggested.days < 5 && ' Five is the most we plan, so you can recover.'}</T>
+        <Question title="When can you train?" text={isPlannable(weekdays) ? `${weekdays.length} ${anyDay ? 'sessions' : 'days'}, about ${span(weekdays.length * minutes)} a week.` : 'Pick at least 2 days.'}>
+          <Segmented label="Days" options={DAYS} value={anyDay ? 'any' : 'set'} onChange={(v) => { setAnyDay(v === 'any'); if (!isPlannable(weekdays)) setDays(null); }} />
+          {anyDay ? (
+            <>
+              <T v="heading" header>How many sessions a week?</T>
+              <Segmented label="Sessions a week" options={COUNTS} value={weekdays.length as Days} onChange={(n) => setDays(SPREAD[n])} />
+              <T>You do them in order, on whichever days suit you. Nothing counts as missed.</T>
+            </>
+          ) : <DayPicker value={weekdays} onChange={setDays} />}
+          <T><T v="strong">{TRAINER_NAME} suggests {suggested.days} {anyDay ? 'sessions' : 'days'}.</T> {suggested.why}{weekdays.length === 5 && suggested.days < 5 && ' Five is the most we plan, so you can recover.'}</T>
           <T v="heading" header>How long each time?</T>
           <TimePicker value={minutes} onChange={setMinutes} />
         </Question>
       )}
-      {step === 'week' && <Week setup={planned} weekdays={weekdays} chosenDays={weekdays.length !== suggested.days} usable={usable.filter((e) => !e.manual).length} look={{ body: base.body, theme }} />}
+      {step === 'week' && <Week setup={planned} weekdays={weekdays} anyDay={anyDay} chosenDays={weekdays.length !== suggested.days} usable={usable.filter((e) => !e.manual)} look={{ body: base.body, theme }} />}
       {step === 'pick' && (
         <>
           <View style={{ gap: 6 }}>
@@ -168,6 +183,9 @@ export default function Onboarding() {
     </Screen>
   );
 }
+
+const DAYS = [{ value: 'set' as const, label: 'Set days' }, { value: 'any' as const, label: 'My days change' }];
+const COUNTS = ([2, 3, 4, 5] as const).map((n) => ({ value: n as Days, label: String(n) }));
 
 const span = (minutes: number) => (minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${Math.round(minutes / 6) / 10} hours`);
 
@@ -277,28 +295,29 @@ function Thumb({ exercise, look }: { exercise: Exercise; look: Look }) {
 const WHO: Record<Experience, string> = { new: 'a beginner', some: 'an intermediate lifter', experienced: 'an advanced lifter' };
 
 /** The whole suggested week, with the reasons, before anything is saved. */
-function Week({ setup, weekdays, chosenDays, usable, look }: { setup: Parameters<typeof buildPlan>[0] & { minutes: number; experience: Experience }; weekdays: number[]; chosenDays: boolean; usable: number; look: Look }) {
+function Week({ setup, weekdays, anyDay, chosenDays, usable, look }: { setup: Parameters<typeof buildPlan>[0] & { minutes: number; experience: Experience }; weekdays: number[]; anyDay: boolean; chosenDays: boolean; usable: Exercise[]; look: Look }) {
   const plan = buildPlan(setup);
   const all = plan.sessions.flatMap((s) => s.items);
   const missing = BODY_PARTS.filter((p) => !all.some((i) => getExercise(i.exerciseId)!.bodyPart === p));
-  const best = bestAddition(setup);
+  // More equipment only helps when nothing they have trains that muscle. Otherwise it is the time that ran out.
+  const best = missing.some((p) => !usable.some((e) => e.bodyPart === p)) ? bestAddition(setup) : null;
   const longest = Math.max(...plan.sessions.map((s) => estimateMinutes(s.items, s.restSeconds)));
   const reps = targetReps(EXERCISES.find((e) => e.load !== 'bodyweight')!, setup);
   return (
     <>
-      <T v="title" header>Your suggested week</T>
+      <T v="title" header>{anyDay ? 'Your suggested sessions' : 'Your suggested week'}</T>
       <Columns>
         <Card tinted>
-          <T><T v="strong">{plural(setup.daysPerWeek, 'day')}, because</T> {chosenDays ? 'you chose it' : `it suits ${WHO[setup.experience]}`}.</T>
+          <T><T v="strong">{plural(setup.daysPerWeek, anyDay ? 'session' : 'day')}, because</T> {chosenDays ? 'you chose it' : `it suits ${WHO[setup.experience]}`}.</T>
           <T><T v="strong">Sets of {reps}, because</T> you want to {goalOf(setup.goal).aim.toLowerCase()}. {setup.goal === 'hiit' ? 'Short intervals follow the weights.' : setup.goal === 'endurance' ? 'Harder bodyweight moves use fewer.' : 'Most bodyweight moves use at least 10.'}</T>
-          <T><T v="strong">{plural(usable, 'exercise')}</T> {usable === 1 ? 'fits' : 'fit'} the equipment you picked{longest < setup.minutes - 5 && `, which fills about ${longest} of your ${setup.minutes} minutes`}.</T>
+          <T><T v="strong">{plural(usable.length, 'exercise')}</T> {usable.length === 1 ? 'fits' : 'fit'} the equipment you picked{longest < setup.minutes - 5 && `, which fills about ${longest} of your ${setup.minutes} minutes`}.</T>
           {missing.length > 0 && <T><T v="strong">Not covered:</T> {missing.map((p) => BODY_PART_LABEL[p].toLowerCase()).join(', ')}.{best && ` ${kitLabel(best.kit)} would help most.`}</T>}
         </Card>
         <>
           {plan.sessions.map((s, i) => (
             <Card key={s.title}>
               <View>
-                <T v="heading" header>{WEEKDAYS[weekdays[i]]}: {s.title}</T>
+                <T v="heading" header>{anyDay ? `Session ${i + 1}` : WEEKDAYS[weekdays[i]]}: {s.title}</T>
                 <T v="small" tone="muted">{plural(s.items.length, 'exercise')}, about {estimateMinutes(s.items, s.restSeconds)} minutes</T>
               </View>
               {s.items.map((item) => {

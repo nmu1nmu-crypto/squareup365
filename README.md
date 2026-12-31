@@ -4,7 +4,7 @@ Gym and home workout app for iPhone, iPad, iPhone Duo, Samsung Galaxy Z Fold and
 
 The app works without an account. The first screen offers sign-in, and only backup, the AI features and feedback need it. Everything else works offline: plans, set logging, weight suggestions and stats all run on the device, and exercise clips are saved ahead of time (see Exercise media). Backup is a separate choice.
 
-The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. `placeFor` in `src/lib/account.ts` decides which screen comes next. Sign-in is optional ("Not now"), because Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account. `SIGN_IN_REQUIRED` in `src/lib/account.ts` would make it required again.
+The first open (`src/app/welcome.tsx`) is an animated introduction and sign-in, then the setup questions (`src/app/onboarding.tsx`), then the privacy choice and Apple Health. Someone whose account has a backup is offered it straight after sign-in and skips the questions. The last question asks for set days or, for people whose days change, a number of sessions, which opens Today in its sessions view. Android's back button goes back one step (`useBack` in `src/lib/hooks.ts`). `placeFor` in `src/lib/account.ts` decides which screen comes next. Sign-in is optional ("Not now"), because Apple's review rule 5.1.1(v) asks for apps to work without a login unless their main features need an account. `SIGN_IN_REQUIRED` in `src/lib/account.ts` would make it required again.
 
 What's in it:
 

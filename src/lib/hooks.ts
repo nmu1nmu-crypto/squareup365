@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Keyboard, Platform, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Keyboard, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from './store';
 
@@ -21,6 +21,18 @@ export function useLayout() {
 }
 
 /** They plan by numbered sessions, so no page should speak of weekdays. */
+/** What Android's back button or swipe does on a page that has steps of its own. Without a handler it leaves the page, or the app. */
+export function useBack(onBack: (() => void) | null) {
+  useEffect(() => {
+    if (!onBack) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => back.remove();
+  }, [onBack]);
+}
+
 export const useBySession = (): boolean => useStore((s) => !!s.profile?.bySession);
 
 export const MENU_HEIGHT = 68;
