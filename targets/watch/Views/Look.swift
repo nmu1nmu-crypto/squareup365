@@ -159,7 +159,7 @@ extension View {
     overlay {
       GeometryReader { space in
         let line = space.safeAreaInsets.top
-        if let words { Heading(words: words).frame(width: space.size.width * 0.6, height: line, alignment: .leading).padding(.leading, line * 0.35).offset(y: -line) }
+        if let words { Heading(words: words).frame(width: space.size.width * 0.6, height: line, alignment: .leading).padding(.leading, line * 0.35).offset(y: -line + max(0, line - 32) * 0.3) }
       }
       .allowsHitTesting(false)
     }

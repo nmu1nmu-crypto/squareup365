@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: Which kind of Mac. Try Intel when GitHub has no Apple silicon Macs free. It is slower.
+        description: Which kind of Mac. Try Intel when GitHub has no Apple silicon Macs free. It is slower. xcode-27 adds heart rate zones on the watch.
         type: choice
-        options: [macos-26, macos-26-intel]
+        options: [macos-26, macos-26-intel, xcode-27]
       tidy:
         description: Only revoke this leftover certificate (its ID is in the log of the run that was stopped). Builds nothing.
         type: string

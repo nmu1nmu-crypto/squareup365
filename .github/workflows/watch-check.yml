@@ -28,10 +28,10 @@ jobs:
         include:
           # GitHub is often short of Apple silicon Macs, so the older tools run on Intel.
           # The newest tools have heart rate zones and the Ultra 4. The other ones are what TestFlight builds use.
-          - { mac: xcode-27, large: Apple Watch Ultra 4 (49mm), small: Apple Watch SE 3 (40mm) }
-          - { mac: macos-26-intel, large: Apple Watch Ultra 3 (49mm), small: Apple Watch SE 3 (40mm) }
+          - { mac: xcode-27, large: Apple Watch Ultra 4 (49mm), small: Apple Watch SE 3 (40mm), wait: 5 }
+          - { mac: macos-26-intel, large: Apple Watch Ultra 3 (49mm), small: Apple Watch SE 3 (40mm), wait: 15 }
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +44,7 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/SquareUp365.xcodeproj -target SquareUpWatch -configuration Debug -sdk watchsimulator SYMROOT="$PWD/build/watch" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|warning: .*targets/watch|BUILD" || { tail -40 build.log; exit 1; }
       - name: Take pictures
+        env: { WAIT: "${{ matrix.wait }}" }
         run: bash scripts/watch-screens.sh "${{ matrix.large }}" "${{ matrix.small }}"
       - uses: actions/upload-artifact@v4
         if: always()
