@@ -28,6 +28,11 @@ name: First run
 - takeScreenshot: 04-after-setup
 - tapOn: { text: "Not now|Skip|Maybe later|No thanks", optional: true }
 - waitForAnimationToEnd: { timeout: 3000 }
+# The tip about days and sessions covers Today once. Android's back button has to close it.
+- extendedWaitUntil: { visible: "Switch between days and sessions", timeout: 10000 }
+- takeScreenshot: 05-tip
+- back
+- extendedWaitUntil: { notVisible: "Switch between days and sessions", timeout: 5000 }
 - takeScreenshot: 05-today
 - tapOn: { text: "Start workout|Start it now", optional: true }
 - waitForAnimationToEnd: { timeout: 5000 }
