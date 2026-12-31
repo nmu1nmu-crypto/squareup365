@@ -264,7 +264,6 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
           <View>
             <SheetRow first icon="swap" title="Swap for another" detail="If it’s busy or doesn’t suit you" onPress={pick(() => { setChosen(index); router.push({ pathname: '/add-exercise', params: { live: String(index), swap: exercise.id } }); })} />
             {!complete && index < count - 1 && <SheetRow icon="down" title="Do it later" detail="Moves it to the end" onPress={pick(() => { postponeExercise(index); setChosen(index); setRest(null); })} />}
-            <SheetRow icon="figure" title="See how to do it" onPress={pick(() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } }))} />
             <SheetRow icon="trash" title="Remove from this workout" onPress={pick(() => remove(index))} />
           </View>
         ) : (
