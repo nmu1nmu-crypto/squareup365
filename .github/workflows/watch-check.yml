@@ -48,9 +48,11 @@ jobs:
       - name: Take pictures
         run: bash scripts/watch-screens.sh "${{ matrix.large }}" "${{ matrix.small }}"
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: "watch-screens-${{ matrix.mac }}", path: build/screens }
       # The same pictures, small, for whoever can read the log but not download files.
       - name: Pictures as text
+        if: always()
         run: |
           cd build/screens
           for f in *.png; do
