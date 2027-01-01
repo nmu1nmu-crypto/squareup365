@@ -282,7 +282,7 @@ final class Trainer {
     tellPhone()
   }
 
-  private func take(_ data: Data) {
+  func take(_ data: Data) {
     guard let receipt = try? JSONDecoder().decode(Receipt.self, from: data) else { return }
     // They picked the phone for the rest of this workout. It has every set, and will save it to Apple Health.
     if let session, session.workout.id == receipt.taken {
