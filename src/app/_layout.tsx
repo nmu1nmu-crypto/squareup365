@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { SharedSheet } from '@/components/shared-sheet';
 import { Tour } from '@/components/tour';
-import { ViewTip } from '@/components/view-tip';
+import { Tips } from '@/components/tips';
 import { UndoBar } from '@/components/undo-bar';
 import { placeFor } from '@/lib/account';
 import { useAppShortcut } from '@/lib/app-shortcut';
@@ -89,7 +89,7 @@ export default function RootLayout() {
       {start === '(tabs)' && <SharedSheet />}
       <UndoBar />
       {start === '(tabs)' && <Tour />}
-      {start === '(tabs)' && <ViewTip />}
+      {start === '(tabs)' && <Tips />}
     </ThemeProvider>
   );
 }

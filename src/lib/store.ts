@@ -39,6 +39,8 @@ type State = {
   weekView: boolean;
   /** They know the button on Today that goes from days to sessions, from the tip about it or by using it. */
   viewTipSeen: boolean;
+  /** They know a workout can be done without ticking sets, from the tip about it or by opening that menu. */
+  trainTipSeen: boolean;
   workouts: Workout[];
   routines: Routine[];
   customExercises: CustomExercise[];
@@ -175,6 +177,7 @@ const initial: Omit<State, 'hydrated'> = {
   timerSmall: true,
   weekView: false,
   viewTipSeen: false,
+  trainTipSeen: false,
   workouts: [],
   routines: [],
   customExercises: [],

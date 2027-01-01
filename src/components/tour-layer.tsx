@@ -191,7 +191,7 @@ export function Pulse({ box, radius }: { box: Box; radius: number }) {
   return <Animated.View pointerEvents="none" style={[styles.pulse, { left: box.x - 1, top: box.y - 1, width: box.w + 2, height: box.h + 2, borderRadius: Math.min(radius + 1, box.h / 2 + 1), opacity: glow }]} />;
 }
 
-/** Shared with the tip on Today, so the two look alike. */
+/** Shared with the tips, so they look alike. */
 export const styles = StyleSheet.create({
   cover: { position: 'absolute', ...(Platform.OS === 'web' && { cursor: 'auto' }) },
   pulse: { position: 'absolute', borderWidth: 3, borderColor: PAPER },
