@@ -44,14 +44,16 @@ name: First run
 - extendedWaitUntil: { visible: "How do you want to train.*", timeout: 10000 }
 - tapOn: "Track my sets"
 - takeScreenshot: 06-workout
-# The playing clip gets bigger with its steps on a tap, stays that way, and gets smaller on the next one.
+# The playing clip gets bigger with its steps on a tap, and smaller on the next one. A finger always slides a little,
+# which a plain tapOn never does, and that is what once stopped this from working.
 - waitForAnimationToEnd: { timeout: 8000 }
 - takeScreenshot: 06a-clip
-- tapOn: ".*enlarge the video.*"
+- assertVisible: ".*enlarge the video.*"
+- swipe: { start: "24%,20%", end: "25%,20%", duration: 150 }
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: 06b-clip-big
 - assertVisible: "More about this exercise"
-- tapOn: ".*make the video smaller.*"
+- swipe: { start: "50%,26%", end: "51%,26%", duration: 150 }
 - waitForAnimationToEnd: { timeout: 3000 }
 - assertNotVisible: "More about this exercise"
 - tapOn: { text: "Start set 1", optional: true }
