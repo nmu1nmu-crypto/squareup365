@@ -39,7 +39,7 @@ name: First run
 - back
 - extendedWaitUntil: { notVisible: "Switch between days and sessions", timeout: 5000 }
 - takeScreenshot: 05-today
-- tapOn: { text: "Start workout|Start it now", optional: true }
+- tapOn: "Start workout|Start it now"
 - waitForAnimationToEnd: { timeout: 5000 }
 - extendedWaitUntil: { visible: "How do you want to train.*", timeout: 10000 }
 - tapOn: "Track my sets"
