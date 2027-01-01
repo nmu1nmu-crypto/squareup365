@@ -147,6 +147,7 @@ export default function ProfileTab() {
               </Group>
             )}
             {supabase && <Feedback />}
+            <Replay />
             <Group title="About">
               <Lines>
                 <LinkRow title="Contact support" detail={noMail ? `No email app is set up. Write to ${SUPPORT_EMAIL}.` : SUPPORT_EMAIL} onPress={() => void emailSupport().then((opened) => setNoMail(!opened))} />
@@ -210,6 +211,7 @@ function Lines({ children }: { children: ReactNode }) {
 function Feedback() {
   const sent = useFeedback((s) => s.sent?.length);
   const owner = useFeedback((s) => s.owner);
+  const replaying = useStore((s) => s.replaying);
   const signedIn = useStore((s) => s.signedIn);
   // Without signal the rows stay as they were.
   useFocusEffect(useCallback(() => {
@@ -222,7 +224,26 @@ function Feedback() {
       <Lines>
         <LinkRow title="Send feedback" detail="Ask for an exercise or equipment, or tell us about the app" onPress={() => router.push('/feedback')} />
         <LinkRow title="What you’ve sent" value={sent ? `${sent}` : undefined} onPress={() => router.push('/feedback/sent')} />
-        {owner && <LinkRow title="Everyone’s feedback" onPress={() => router.push('/feedback/all')} />}
+        {owner && !replaying && <LinkRow title="Everyone’s feedback" onPress={() => router.push('/feedback/all')} />}
+      </Lines>
+    </Group>
+  );
+}
+
+/** Only for the app's owner, to check the first-time screens without erasing anything. */
+function Replay() {
+  const owner = useFeedback((s) => s.owner);
+  const next = useStore((s) => s.replayNext);
+  const replaying = useStore((s) => s.replaying);
+  // Once it's on, it can be turned off with no signal too.
+  if (replaying || !(owner || next)) return null;
+  return (
+    <Group title="Testing" note="Only you see this. Close the app fully, then open it to go through the welcome, sign-in, setup and tips as a new person. Your own data is put aside, and comes back when you tap End preview or open the app again.">
+      <Lines>
+        <Row style={styles.line}>
+          <T v="strong" style={{ flex: 1 }}>Show first-time screens next time</T>
+          <Switchy label="Show first-time screens next time" value={next} onChange={(replayNext) => useStore.setState({ replayNext })} />
+        </Row>
       </Lines>
     </Group>
   );

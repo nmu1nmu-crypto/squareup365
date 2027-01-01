@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { readRecovery } from './health';
 import { logWorkout } from './health-sync';
 import { readiness } from './readiness';
-import { practising, useStore } from './store';
+import { pretending, useStore } from './store';
 import { easierLine, readFromWatch, readLive, watchPlan, type WatchLive } from './watch-plan';
 
 /** Our own small module, in modules/watch-link. Only on iPhone. */
@@ -29,7 +29,7 @@ let last = '';
 
 async function send(): Promise<void> {
   const s = useStore.getState();
-  if (!native || !s.hydrated || practising() || !useWatch.getState().installed) return;
+  if (!native || !s.hydrated || pretending() || !useWatch.getState().installed) return;
   const { profile, routines, workouts, received, health } = s;
   // Nobody is set up here, such as after erasing everything, so the watch forgets the routines too.
   if (!profile) return void (await post(JSON.stringify({ v: 0, received })));
@@ -45,7 +45,7 @@ async function post(json: string): Promise<void> {
 /** Brings in what the watch finished. Each one lands in History once, however often it arrives. */
 export async function collect(link: Pick<Link, 'inbox' | 'clear'>): Promise<void> {
   // Practice puts the real data aside, so these wait until it's over.
-  if (practising() || !useStore.getState().profile) return;
+  if (pretending() || !useStore.getState().profile) return;
   const files: string[] = [];
   for (const { file, json } of await link.inbox()) {
     files.push(file);

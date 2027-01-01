@@ -2,6 +2,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
+import { ReplayPill } from '@/components/replay-pill';
 import { SharedSheet } from '@/components/shared-sheet';
 import { Tour } from '@/components/tour';
 import { Tips } from '@/components/tips';
@@ -90,6 +91,7 @@ export default function RootLayout() {
       <UndoBar />
       {start === '(tabs)' && <Tour />}
       {start === '(tabs)' && <Tips />}
+      <ReplayPill />
     </ThemeProvider>
   );
 }

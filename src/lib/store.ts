@@ -75,6 +75,10 @@ type State = {
   aims: Aim[];
   /** Workouts brought in from the Apple Watch, newest first, so the watch knows they arrived. */
   received: string[];
+  /** Set in Profile by the app's owner: the next time the app opens, it shows what a new person sees. */
+  replayNext: boolean;
+  /** The app is showing what a new person sees. Never saved as true. */
+  replaying: boolean;
 };
 
 /** Only in data saved by earlier versions. */
@@ -198,6 +202,8 @@ const initial: Omit<State, 'hydrated'> = {
   askConsent: false,
   aims: [],
   received: [],
+  replayNext: false,
+  replaying: false,
 };
 
 /** Keeps exercise lookups in step with the user's own exercises. Subscribed before any screen, so screens always see the new list. */
@@ -219,6 +225,31 @@ let kept: Practised | null = null;
 /** True while the screens show practice data. None of it may be backed up, sent to Apple Health or announced. */
 export const practising = (): boolean => kept !== null;
 
+/** Everything on this device while the app shows what a new person sees. Like `kept`, this is what gets saved then. */
+let own: Omit<State, 'hydrated'> | null = null;
+
+/** True while the screens show anything but the person's real data, so none of it may be backed up or sent to Apple Health or the watch. */
+export const pretending = (): boolean => kept !== null || own !== null;
+
+/** The real data while the app shows what a new person sees. */
+export const ownData = (): Omit<State, 'hydrated'> | null => own;
+
+/** Puts everything aside and starts again as a new person would. The practice tour can run inside this. */
+function beginReplay(): void {
+  const s = useStore.getState();
+  own = { ...(Object.fromEntries(Object.keys(initial).map((k) => [k, s[k as keyof typeof initial]])) as Omit<State, 'hydrated'>), replayNext: false };
+  useStore.setState({ ...initial, replaying: true });
+}
+
+/** Throws away everything done as a new person and puts the real data back. */
+export function endReplay(): void {
+  if (!own) return;
+  const real = own;
+  own = null;
+  kept = null;
+  useStore.setState(real);
+}
+
 /** Puts the person's data aside and shows `view` instead. */
 export function beginPractice(view: Partial<Practised>): void {
   const s = useStore.getState();
@@ -229,9 +260,9 @@ export function beginPractice(view: Partial<Practised>): void {
 /** Throws away everything done since `beginPractice`. */
 export function endPractice(): void {
   if (!kept) return;
-  const own = kept;
+  const mine = kept;
   kept = null;
-  useStore.setState(own);
+  useStore.setState(mine);
 }
 
 /** Puts a finished workout in the history. */
@@ -470,7 +501,8 @@ export const useStore = create<State & Actions>()(
         deleteAim: (id) => set((s) => ({ aims: s.aims.filter((a) => a.id !== id) })),
         reset: () => {
           kept = null;
-          set({ ...initial });
+          // Erasing as a pretend new person clears only what that person did.
+          set({ ...initial, replaying: own !== null });
         },
       };
     },
@@ -486,10 +518,16 @@ export const useStore = create<State & Actions>()(
         return { ...s, draftTheme: move(s.draftTheme), profile: s.profile && { ...s.profile, theme: move(s.profile.theme) } };
       },
       storage: createJSONStorage(() => storage),
-      partialize: ({ hydrated: _, plan: __, ...s }: State & Actions & Saved) => ({ ...s, ...kept }),
-      onRehydrateStorage: () => () =>
+      partialize: ({ hydrated: _, plan: __, ...s }: State & Actions & Saved) => ({ ...s, ...kept, ...own }),
+      onRehydrateStorage: () => () => {
+        // What was just read from the device is the real data.
+        own = null;
         // Before December 2026 the weekly plan was kept apart from the person's routines. Turn it into routines once.
-        useStore.setState((s: State & Saved) => ({ hydrated: true, plan: undefined, ...(s.profile && settle({ profile: s.profile, routines: s.routines }, s.plan ?? null)) })),
+        useStore.setState((s: State & Saved) => ({ plan: undefined, ...(s.profile && settle({ profile: s.profile, routines: s.routines }, s.plan ?? null)) }));
+        // Saves straight away that this was the one time.
+        if (useStore.getState().replayNext) beginReplay();
+        useStore.setState({ hydrated: true });
+      },
     },
   ),
 );

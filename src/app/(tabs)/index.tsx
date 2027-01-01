@@ -36,7 +36,8 @@ import { dateKey, nextPlanned, progressOf, roundOf, thisWeek, type SessionDay, t
 /** What to do today. While a workout is going, it is the workout. */
 export default function TodayTab() {
   const active = useStore((s) => s.active);
-  return active ? <LiveWorkout key={active.id} workout={active} /> : <Today key={practising() ? 'practice' : 'own'} />;
+  const replaying = useStore((s) => s.replaying);
+  return active ? <LiveWorkout key={active.id} workout={active} /> : <Today key={practising() ? 'practice' : replaying ? 'replay' : 'own'} />;
 }
 
 function Today() {
