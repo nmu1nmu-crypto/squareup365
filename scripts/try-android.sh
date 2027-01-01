@@ -10,6 +10,10 @@ adb logcat -c
 # at the start of the walk takes it away, so it is given again and again.
 (while sleep 4; do adb shell appops set com.squareup365.app SCHEDULE_EXACT_ALARM allow; done) &
 allow=$!
+# Setup plans its first workout on a Monday, and the walk needs one today.
+adb shell settings put global auto_time 0
+adb shell cmd alarm set-time "$(date -d 'next monday 10:00' +%s)000"
+adb shell date
 # Clips only move by themselves without Reduce Motion, which is what the runner switching animations off looks like to the app.
 adb shell settings put global transition_animation_scale 1
 adb shell am start -W -n com.squareup365.app/.MainActivity
