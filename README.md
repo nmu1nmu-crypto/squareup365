@@ -129,11 +129,13 @@ The first run registers `com.squareup365.app` with Apple, then stops until the a
 - `Core/` holds the rules with no screens in them: the plan (`Plan.swift`), a workout under way (`Session.swift`) and the wording (`Words.swift`). They follow the phone's rules, so change both sides together. Test them on a Mac with `swift test --package-path tests/watch`.
 - `App/` holds the state (`Trainer.swift`), Apple Health (`Health.swift`), the phone link (`PhoneLink.swift`) and the Action button. `Views/` holds the screens.
 - The phone sends its plan whenever a routine, a setting or a workout changes (`src/lib/watch-plan.ts`, `src/lib/watch.ts`, `modules/watch-link`). A finished workout waits on the watch until the phone lists it as received, and lands in History once.
+- While a workout runs, the watch tells the phone which exercise it's on, the sets done and any pause (`Core/Live.swift`), and Today shows it (`src/components/on-watch.tsx`). With the phone app open that is a message after every set. With it closed iOS passes on the newest state in its own time, and opening the app asks again. Only the watch can change that workout. Heart rate and calories are never in it.
+- Pause can also come from outside our screens, from the workout card in the Smart Stack or from pressing the crown and side button together. `Trainer.follow` keeps our clocks in step with it.
 - The set screen has two looks, Numbers and Picture, chosen under Preferences in Profile. The row only shows when an Apple Watch is paired.
 - Double Tap presses the one big button on screen (`handGestureShortcut`). The Action button on an Ultra calls `Trainer.press()`, which does the same next step from any page, and starts the next session when none is running. Both buttons together pause and resume.
 - The watch saves the workout, heart rate and calories to Apple Health, and the phone then doesn't save it again. Health numbers never leave the watch any other way. Heart rate zones need watchOS 27, and a build made with Xcode 27.
 - `targets/watch/pictures` holds small pictures made by `npm run sync-media`. Commit them with the clips.
-- The "Check the watch app" workflow compiles it, runs the tests and takes a picture of every screen (`scripts/watch-screens.sh`, posed by `App/Demo.swift`). Put `[phone]` in the commit message to also compile the phone app with the watch app inside.
+- The "Check the watch app" workflow compiles it, runs the tests and takes a picture of every screen (`scripts/watch-screens.sh`, posed by `App/Demo.swift`). Its `taps` job presses Pause and Resume as a finger would (`tests/watch-taps`, added to the Xcode project by `scripts/watch-taps.rb`). Put `[phone]` in the commit message to also compile the phone app with the watch app inside.
 
 ## Layout
 
