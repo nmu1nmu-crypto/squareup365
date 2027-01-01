@@ -87,6 +87,8 @@ struct Exercise: Codable, Equatable {
 struct Receipt: Codable {
   var v: Int
   var received: [String]?
+  /// A workout that was under way here and now carries on on the phone.
+  var taken: String?
 }
 
 /// What the watch offers first, and below it.

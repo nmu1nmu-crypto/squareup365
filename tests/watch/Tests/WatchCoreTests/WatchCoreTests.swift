@@ -212,7 +212,7 @@ private func session(_ items: [Plan.Item]) -> Session {
   let fresh = Live(s)
   #expect(fresh.at == 0 && !fresh.resting && fresh.pausedAt == nil && fresh.rows.map(\.done) == [0, 0] && fresh.rows.map(\.of) == [2, 1])
   s.setWeight(70, t0)
-  #expect(Live(s) == fresh)
+  #expect(Live(s).workout.exercises[0].sets[0].kg == 70)
   _ = s.finishSet(t0 + 1000)
   #expect(Live(s).resting && Live(s).rows[0].done == 1)
   s.pause(t0 + 2000)
@@ -226,4 +226,19 @@ private func session(_ items: [Plan.Item]) -> Session {
   let live = try JSONDecoder().decode(Live.self, from: fixture("live"))
   let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(live)) as! NSDictionary
   #expect(try written == JSONSerialization.jsonObject(with: fixture("live")) as! NSDictionary)
+}
+
+@Test func keepsARideLeftPausedForHours() {
+  var ride = item("bike", 1, 2700)
+  ride.group = nil
+  var p = plan([ride])
+  p.exercises["bike"] = Exercise(name: "Bike", timed: .cardio)
+  var s = Session(card: p.cards[0], plan: p, now: t0)
+  s.startHold(t0 + 1000)
+  s.pause(t0 + 901_000)
+  #expect(Live(s).holdFrom == t0 + 1000 && Live(s).workout.id == s.workout.id)
+  let kept = s.leftBehind()
+  #expect(kept?.doneSets == 1 && kept?.exercises[0].sets[0].reps == 900 && kept?.finishedAt == t0 + 901_000)
+  // Nothing done at all still counts as time trained.
+  #expect(Session(card: p.cards[0], plan: p, now: t0).leftBehind()?.exercises.isEmpty == true)
 }

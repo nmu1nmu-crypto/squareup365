@@ -62,6 +62,8 @@ export type WatchPlan = {
   easier?: { date: string; text: string };
   /** Workouts from the watch that are safely here, so the watch can let go of them. */
   received: string[];
+  /** The watch's workout that carries on here, so the watch lets go of it. */
+  taken?: string;
 };
 
 const about = (ex: Exercise, items: PlanItem[], profile: Profile): WatchExercise => {
@@ -84,7 +86,7 @@ const about = (ex: Exercise, items: PlanItem[], profile: Profile): WatchExercise
 type Own = { profile: Profile; routines: Routine[]; workouts: Workout[] };
 
 /** Everything for the watch, worked out with the same rules as the phone's own screens. */
-export function watchPlan({ profile, routines, workouts }: Own, easier: string | null, received: string[], now = Date.now()): WatchPlan {
+export function watchPlan({ profile, routines, workouts }: Own, easier: string | null, received: string[], now = Date.now(), taken: string | null = null): WatchPlan {
   const cards = new Map<string, WatchCard>();
   const items: PlanItem[] = [];
   // Sorted once here, because every exercise of every routine looks back through these.
@@ -143,6 +145,7 @@ export function watchPlan({ profile, routines, workouts }: Own, easier: string |
     exercises,
     ...(easier && { easier: { date: dateKey(now), text: easier } }),
     received,
+    ...(taken && { taken }),
   };
 }
 
@@ -161,12 +164,23 @@ export function readFromWatch(json: string, now = Date.now()): FromWatch | null 
   } catch {
     return null;
   }
+  const workout = readWorkout(raw, now);
+  const finishedAt = workout && num(raw.finishedAt, workout.startedAt, now + 86_400_000);
+  if (!workout || !finishedAt) return null;
+  const effort = num(raw.effort, 1, 10);
+  const pausedMs = num(raw.pausedMs, 1, finishedAt - workout.startedAt);
+  // `old` is only for a workout under way.
+  const exercises = workout.exercises.map((e) => ({ ...e, sets: e.sets.map(({ old: _, ...s }) => s) }));
+  return { inHealth: raw.inHealth !== false, workout: { ...workout, exercises, finishedAt, ...(effort && { effort: Math.round(effort) }), ...(pausedMs && { pausedMs }) } };
+}
+
+/** A workout as the watch keeps it, finished or not. */
+function readWorkout(raw: Record<string, unknown> | null | undefined, now: number): Workout | null {
   if (!raw || typeof raw !== 'object') return null;
   const id = text(raw.id);
   // A watch keeps a workout until the phone is near, which can take weeks.
   const startedAt = num(raw.startedAt, now - 12 * MONTH, now + 86_400_000);
-  const finishedAt = num(raw.finishedAt, startedAt ?? 0, now + 86_400_000);
-  if (!id || startedAt === null || finishedAt === null || !Array.isArray(raw.exercises)) return null;
+  if (!id || startedAt === null || !Array.isArray(raw.exercises)) return null;
   const exercises: Workout['exercises'] = [];
   for (const e of raw.exercises as Record<string, unknown>[]) {
     const exerciseId = text(e?.exerciseId);
@@ -177,7 +191,7 @@ export function readFromWatch(json: string, now = Date.now()): FromWatch | null 
     for (const s of e.sets as Record<string, unknown>[]) {
       const [setId, kg, reps] = [text(s?.id), num(s?.kg, 0, 1000), num(s?.reps, 0, 10_800)];
       if (!setId || kg === null || reps === null) return null;
-      sets.push({ id: setId, kg, reps: Math.round(reps), rpe: null, done: s.done === true });
+      sets.push({ id: setId, kg, reps: Math.round(reps), rpe: null, done: s.done === true, ...((s.oldKg === true || s.oldReps === true) && { old: { kg: s.oldKg === true, reps: s.oldReps === true } }) });
     }
     if (!sets.length) continue;
     const group = num(e.group, 1, 1000);
@@ -186,24 +200,17 @@ export function readFromWatch(json: string, now = Date.now()): FromWatch | null 
   const place = raw.place === 'home' || raw.place === 'travel' ? raw.place : 'gym';
   const routineId = text(raw.routineId);
   const restSeconds = num(raw.restSeconds, 1, 3600);
-  const effort = num(raw.effort, 1, 10);
-  const pausedMs = num(raw.pausedMs, 1, finishedAt - startedAt);
   return {
-    inHealth: raw.inHealth !== false,
-    workout: {
-      id,
-      title: typeof raw.title === 'string' ? raw.title.slice(0, 200) : '',
-      place,
-      startedAt,
-      finishedAt,
-      exercises,
-      ...(routineId && { routineId }),
-      ...(restSeconds && { restSeconds }),
-      ...(effort && { effort: Math.round(effort) }),
-      ...(pausedMs && { pausedMs }),
-      // Edited just now as far as the backup goes, or a workout from yesterday would never be sent to it.
-      updatedAt: now,
-    },
+    id,
+    title: typeof raw.title === 'string' ? raw.title.slice(0, 200) : '',
+    place,
+    startedAt,
+    finishedAt: null,
+    exercises,
+    ...(routineId && { routineId }),
+    ...(restSeconds && { restSeconds }),
+    // Edited just now as far as the backup goes, or a workout from yesterday would never be sent to it.
+    updatedAt: now,
   };
 }
 
@@ -222,6 +229,12 @@ export type WatchLive = {
   at: number | null;
   /** Empty from a watch app older than this one. */
   rows: { exerciseId: string; done: number; of: number }[];
+  /** The whole workout so far, to carry on with here. Null from an older watch app. */
+  workout: Workout | null;
+  /** When the clock of the timed set under way was started. */
+  holdFrom: number | null;
+  restFrom: number | null;
+  restUntil: number | null;
 };
 /** What is on the watch now, or null. After this long it is more likely that a watch ran flat. */
 const LOST = 6 * 3_600_000;
@@ -232,7 +245,7 @@ export function readLive(json: string | null, now = Date.now()): WatchLive | nul
     const [id, startedAt] = [text(x?.id), num(x?.startedAt, now - LOST, now + 60_000)];
     if (!x || !id || startedAt === null || typeof x.title !== 'string') return null;
     const rows = (Array.isArray(x.rows) ? (x.rows as Record<string, unknown>[]) : []).map((r) => ({ exerciseId: text(r?.e) ?? '', done: num(r?.done, 0, 100) ?? 0, of: num(r?.of, 1, 100) ?? 1 }));
-    return { id, title: x.title, startedAt, pausedMs: num(x.pausedMs, 0, LOST) ?? 0, pausedAt: num(x.pausedAt, startedAt, now + 60_000), resting: x.resting === true, just: x.just === true, at: num(x.at, 0, rows.length - 1), rows };
+    return { id, title: x.title, startedAt, pausedMs: num(x.pausedMs, 0, LOST) ?? 0, pausedAt: num(x.pausedAt, startedAt, now + 60_000), resting: x.resting === true, just: x.just === true, at: num(x.at, 0, rows.length - 1), rows, workout: readWorkout(x.workout as Record<string, unknown>, now), holdFrom: num(x.holdFrom, startedAt, now + 60_000), restFrom: num(x.restFrom, startedAt, now + 60_000), restUntil: num(x.restUntil, startedAt, now + LOST) };
   } catch {
     return null;
   }

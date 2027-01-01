@@ -4,7 +4,7 @@ import { getExercise } from '@/data/exercises';
 import { clock, plural } from '@/lib/format';
 import { useNow } from '@/lib/hooks';
 import { useTheme } from '@/lib/theme';
-import { useWatch } from '@/lib/watch';
+import { phoneInstead } from '@/lib/watch';
 import type { WatchLive } from '@/lib/watch-plan';
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -44,8 +44,8 @@ export function OnWatch({ live }: { live: WatchLive }) {
           </View>
         </>
       )}
-      <T v="small">Watch lost or flat? You can start on the phone instead.</T>
-      <Button kind="quiet" label="Use the phone instead" onPress={() => useWatch.setState({ aside: live.id })} style={{ borderRadius: 26 }} />
+      <T v="small">{live.workout ? 'Carries on here from where you are, and ends it on the watch.' : 'Watch lost or flat? You can start on the phone instead.'}</T>
+      <Button kind="quiet" label="Use the phone instead" onPress={() => phoneInstead(live)} style={{ borderRadius: 26 }} />
     </Card>
   );
 }

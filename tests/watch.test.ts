@@ -95,10 +95,58 @@ it('reads what the watch is doing, and forgets it after some hours', () => {
   expect(live).toMatchObject({ id: 'w1', title: 'Push day', startedAt: now, pausedMs: 30_000, pausedAt: null, resting: true, just: false, at: 0 });
   expect(live.rows.map((r) => `${r.exerciseId} ${r.done}/${r.of}`)).toEqual(['bench-press 1/3', 'plank 0/2']);
   // From a watch app older than this one.
-  expect(readLive(JSON.stringify({ id: 'w', title: 'Push day', startedAt: now }), now + 60_000)).toEqual({ id: 'w', title: 'Push day', startedAt: now, pausedMs: 0, pausedAt: null, resting: false, just: false, at: null, rows: [] });
+  expect(readLive(JSON.stringify({ id: 'w', title: 'Push day', startedAt: now }), now + 60_000)).toEqual({ id: 'w', title: 'Push day', startedAt: now, pausedMs: 0, pausedAt: null, resting: false, just: false, at: null, rows: [], workout: null, holdFrom: null, restFrom: null, restUntil: null });
   expect(readLive(readFileSync(fixture('live'), 'utf8'), now + 7 * 3_600_000)).toBeNull();
   expect(readLive('null', now)).toBeNull();
   expect(easierLine(['4 h 50 min of sleep last night, and your usual is 7 h.'])).toBe('4 h 50 min of sleep last night. Go lighter if you need to.');
+});
+
+describe('using the phone instead', () => {
+  const sets = (...done: boolean[]) => done.map((d, i) => ({ id: `s${i}`, kg: 0, reps: 2700, done: d, oldKg: false, oldReps: true }));
+  const from = (more: object, e = 'exercise-bike', done = [false]) =>
+    readLive(JSON.stringify({ id: 'spin', title: 'Spin', startedAt: Date.now() - 1_800_000, pausedMs: 0, resting: false, just: false, at: 0, rows: [{ e, done: 0, of: done.length }], workout: { id: 'spin', title: 'Spin', place: 'gym', startedAt: Date.now() - 1_800_000, routineId: 'pull', restSeconds: 60, exercises: [{ exerciseId: e, targetReps: 2700, sets: sets(...done) }] }, ...more }))!;
+  beforeEach(() => useStore.setState({ active: null, running: null, restEndsAt: null, taken: null, profile, routines: [push, pull], workouts: [done], received: [] }));
+
+  it('carries on a paused ride, with the clock where it stood', () => {
+    const now = Date.now();
+    useStore.getState().takeOver(from({ pausedAt: now - 600_000, holdFrom: now - 1_500_000 }));
+    const s = useStore.getState();
+    expect(s.active).toMatchObject({ id: 'spin', title: 'Spin', routineId: 'pull', finishedAt: null });
+    // 15 minutes ridden, then 10 minutes of pause that don't count.
+    expect(Math.round((Date.now() - s.running!.startedAt) / 1000)).toBe(900);
+    expect(Math.round(s.active!.pausedMs! / 1000)).toBe(600);
+    expect(s.running!.setId).toBe('s0');
+    expect(watchPlan({ profile, routines: [push, pull], workouts: [] }, null, [], now, s.taken).taken).toBe('spin');
+  });
+
+  it('keeps the sets done and the rest', () => {
+    const now = Date.now();
+    useStore.getState().takeOver(from({ resting: true, restFrom: now - 20_000, restUntil: now + 40_000 }, 'one-arm-row', [true, false]));
+    const s = useStore.getState();
+    expect(s.active!.exercises[0].sets.map((x) => x.done)).toEqual([true, false]);
+    expect(s.active!.exercises[0].sets[1].old).toEqual({ kg: false, reps: true });
+    expect(s.restEndsAt).toBe(now + 40_000);
+    expect(s.running).toBeNull();
+  });
+
+  it('never replaces a workout on the phone', () => {
+    useStore.getState().takeOver(from({}));
+    useStore.getState().takeOver({ ...from({}), id: 'other' });
+    expect(useStore.getState().taken).toBe('spin');
+  });
+
+  it('saves it once when the watch ended it as well', async () => {
+    useStore.getState().takeOver(from({}));
+    const cleared: string[] = [];
+    const link = { inbox: async () => [{ file: '1', json: fromWatch({ id: 'spin', startedAt: Date.now() - 1_800_000, finishedAt: Date.now() }) }], clear: async (f: string[]) => void cleared.push(...f) };
+    await collect(link);
+    expect(cleared).toEqual([]);
+    useStore.getState().finish('all');
+    await collect(link);
+    expect(cleared).toEqual(['1']);
+    expect(useStore.getState().workouts.filter((w) => w.id === 'spin')).toHaveLength(1);
+    expect(useStore.getState().workouts.find((w) => w.id === 'spin')!.exercises[0].exerciseId).toBe('exercise-bike');
+  });
 });
 
 it('sends a plan the watch app can read', () => {

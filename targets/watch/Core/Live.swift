@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the phone shows while the workout runs here: which exercise, and how many sets are done.
-/// Goes out again only when one of these changes, so turning the crown sends nothing.
+/// What the phone shows while the workout runs here, and all it needs to carry the workout on if someone picks the
+/// phone instead (`Receipt.taken`).
 struct Live: Codable, Equatable {
   struct Row: Codable, Equatable { var e: String, done: Int, of: Int }
 
@@ -15,6 +15,11 @@ struct Live: Codable, Equatable {
   /// The exercise it's on. None in Just train, where there is no order.
   var at: Int?
   var rows: [Row]
+  var workout: Workout
+  /// When the clock of the timed set under way was started.
+  var holdFrom: Double?
+  var restFrom: Double?
+  var restUntil: Double?
 
   init(_ s: Session) {
     id = s.workout.id
@@ -26,5 +31,9 @@ struct Live: Codable, Equatable {
     resting = s.rest != nil && !s.just
     at = s.just ? nil : s.at
     rows = s.workout.exercises.map { Row(e: $0.exerciseId, done: $0.done, of: $0.sets.count) }
+    workout = s.workout
+    holdFrom = s.holdFrom
+    restFrom = s.rest?.from
+    restUntil = s.rest?.until
   }
 }

@@ -34,6 +34,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const t = useTheme();
   const now = useNow(1000);
+  // Time paused on the watch, before the workout was moved here, doesn't count.
+  const began = workout.startedAt + (workout.pausedMs ?? 0);
   const restEndsAt = useStore((s) => s.restEndsAt);
   const profile = useStore((s) => s.profile)!;
   const running = useStore((s) => s.running);
@@ -185,7 +187,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     <Screen
       tab
       tight={!focus}
-      panel={just ? <SetTimer setLabel="" startedAt={workout.startedAt} restSeconds={rest} action="End workout" onAction={() => setMenu('end')} /> : count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} load={load} target={target} startedAt={workout.startedAt} restSeconds={rest} action={action} onAction={advance} />}
+      panel={just ? <SetTimer setLabel="" startedAt={began} restSeconds={rest} action="End workout" onAction={() => setMenu('end')} /> : count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} load={load} target={target} startedAt={began} restSeconds={rest} action={action} onAction={advance} />}
       header={
         <>
           <Row>
@@ -252,7 +254,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
         </Card>
       </Columns>
       )}
-      <Sheet open={menu !== null} onClose={() => setMenu(null)} title={menu === 'exercise' && exercise ? exercise.name : menu === 'discard' ? 'Discard this workout?' : menu === 'end' ? `You trained for ${plural(Math.max(1, Math.round((now - workout.startedAt) / 60_000)), 'minute')}` : workout.title} detail={menu === 'discard' ? 'The sets you logged will be deleted.' : menu === 'end' ? 'What should go in your history?' : undefined}>
+      <Sheet open={menu !== null} onClose={() => setMenu(null)} title={menu === 'exercise' && exercise ? exercise.name : menu === 'discard' ? 'Discard this workout?' : menu === 'end' ? `You trained for ${plural(Math.max(1, Math.round((now - began) / 60_000)), 'minute')}` : workout.title} detail={menu === 'discard' ? 'The sets you logged will be deleted.' : menu === 'end' ? 'What should go in your history?' : undefined}>
         {menu === 'discard' ? (
           <>
             <Button kind="danger" icon="trash" label="Discard" onPress={pick(discard)} />

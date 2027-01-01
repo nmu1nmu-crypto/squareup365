@@ -222,6 +222,14 @@ struct Session: Codable, Equatable {
     return w
   }
 
+  /// What to keep of a workout left behind hours ago: whatever was done by the last time it was touched.
+  func leftBehind() -> Workout? {
+    var s = self
+    // The clock of a timed set that was paused stands still, so that time was really done.
+    if s.holdFrom != nil, s.pausedAt != nil { s.finishSet(touchedAt) }
+    return s.finished(.done, touchedAt) ?? s.finished(.time, touchedAt)
+  }
+
   /// Nobody has touched it for this long, with nothing counting down.
   static let idle = 20.0 * 60_000
   func isIdle(_ now: Double) -> Bool {

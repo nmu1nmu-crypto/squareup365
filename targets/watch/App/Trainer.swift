@@ -49,7 +49,7 @@ final class Trainer {
     if let left = session {
       // Left behind hours ago, such as when the battery ran out, so it ended with the last thing done.
       if Trainer.now - left.touchedAt > 3 * 3_600_000 {
-        close(left, .done, at: left.touchedAt)
+        if let kept = left.leftBehind() { close(kept, at: left.touchedAt) }
         session = nil
         Disk.remove(.session)
       } else {
@@ -204,7 +204,9 @@ final class Trainer {
   func end(_ keep: Session.Keep) {
     guard let s = session else { return }
     let hidesEffort = plan?.hideEffort ?? false
-    guard let done = close(s, keep, at: Trainer.now) else { return discard() }
+    let now = Trainer.now
+    guard let done = s.finished(keep, now) else { return discard() }
+    close(done, at: now)
     saved = done
     leave()
     stage = hidesEffort || done.exercises.isEmpty ? .summary : .effort
@@ -227,9 +229,7 @@ final class Trainer {
   }
 
   /// Puts it in the outbox first, and in Apple Health and on its way to the phone after that.
-  @discardableResult
-  private func close(_ s: Session, _ keep: Session.Keep, at: Double) -> Workout? {
-    guard let done = s.finished(keep, at) else { return nil }
+  private func close(_ done: Workout, at: Double) {
     outbox.append(done)
     Disk.write(outbox, .outbox)
     Task {
@@ -237,7 +237,6 @@ final class Trainer {
       update(done.id) { $0.inHealth = kept }
       deliver(done.id)
     }
-    return done
   }
 
   func rate(_ score: Int?) {
@@ -285,6 +284,11 @@ final class Trainer {
 
   private func take(_ data: Data) {
     guard let receipt = try? JSONDecoder().decode(Receipt.self, from: data) else { return }
+    // They picked the phone for the rest of this workout. It has every set, and will save it to Apple Health.
+    if let session, session.workout.id == receipt.taken {
+      tap(.stop)
+      discard()
+    }
     let here = Set(receipt.received ?? [])
     if outbox.contains(where: { here.contains($0.id) && $0.id != saved?.id }) {
       outbox.removeAll { here.contains($0.id) && $0.id != saved?.id }

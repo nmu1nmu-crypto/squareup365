@@ -7,6 +7,7 @@ final class PhoneLink: NSObject {
   var onPlan: ((Data) -> Void)?
   var onReady: (() -> Void)?
   private var lastLive: Data?
+  private var soon: Task<Void, Never>?
   /// The phone app is open until about then, so it hears of every set at once.
   private var watchedUntil = Date.distantPast
 
@@ -24,8 +25,17 @@ final class PhoneLink: NSObject {
     ready.transferUserInfo(["id": workout.id, "workout": data])
   }
 
-  /// Says what the watch is doing, so the phone doesn't offer the same workout.
+  /// Says what the watch is doing. Turning the crown changes a weight many times a second, so it waits for a still moment.
   func live(_ now: Live?) {
+    soon?.cancel()
+    guard let now else { return say(nil) }
+    soon = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(400))
+      if !Task.isCancelled { self?.say(now) }
+    }
+  }
+
+  private func say(_ now: Live?) {
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
     let data = now.flatMap { try? encoder.encode($0) } ?? Data("null".utf8)

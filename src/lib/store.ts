@@ -14,6 +14,7 @@ import type { ThemeName } from './theme';
 import { listed, newId, opening, type Session, startSets, startWorkout, targetReps, weekStart } from './training';
 import { copiesOf, sessionOf, turnsOf, type ReadyCopy } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
+import type { WatchLive } from './watch-plan';
 import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, setRoutineSessions, settle, setWeek, thisWeek, untouched, type When } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
@@ -75,6 +76,8 @@ type State = {
   aims: Aim[];
   /** Workouts brought in from the Apple Watch, newest first, so the watch knows they arrived. */
   received: string[];
+  /** The workout that was moved here from the watch, so the watch stops it. */
+  taken: string | null;
   /** Set in Profile by the app's owner: the next time the app opens, it shows what a new person sees. */
   replayNext: boolean;
   /** The app is showing what a new person sees. Never saved as true. */
@@ -120,6 +123,8 @@ type Actions = {
   finish(keep?: 'done' | 'all' | 'time'): Workout | null;
   /** Adds a workout finished on the Apple Watch. False when it was already here. A rating that came later is still kept. */
   importWorkout(w: Workout): boolean;
+  /** Carries on here with the workout the watch is doing, its clocks where they stood. */
+  takeOver(live: WatchLive): void;
   discard(): void;
   /** Starts timing a set, which ends any rest. */
   /** `at` is when it started, if that wasn't just now. */
@@ -202,6 +207,7 @@ const initial: Omit<State, 'hydrated'> = {
   askConsent: false,
   aims: [],
   received: [],
+  taken: null,
   replayNext: false,
   replaying: false,
 };
@@ -386,6 +392,22 @@ export const useStore = create<State & Actions>()(
             received: [w.id, ...s.received.filter((id) => id !== w.id)].slice(0, 30),
           }));
           return !old;
+        },
+        takeOver: (live) => {
+          const { active, profile } = get();
+          if (active || !profile || !live.workout) return;
+          const now = Date.now();
+          // A pause ends here, because the phone has none.
+          const gone = live.pausedAt === null ? 0 : Math.max(0, now - live.pausedAt);
+          const next = live.at === null ? undefined : live.workout.exercises.find((e) => e.exerciseId === live.rows[live.at!].exerciseId)?.sets.find((s) => !s.done);
+          const restEndsAt = live.restUntil === null ? null : live.restUntil + gone;
+          set((s) => ({
+            active: { ...live.workout!, pausedMs: live.pausedMs + gone, updatedAt: now },
+            ...IDLE,
+            timerShows: follow(s.timerShows),
+            ...(live.holdFrom !== null && next ? { running: { setId: next.id, startedAt: live.holdFrom + gone } } : restEndsAt !== null && restEndsAt > now && { restEndsAt, restStartedAt: (live.restFrom ?? now) + gone }),
+            taken: live.id,
+          }));
         },
         discard: () => set({ active: null, ...IDLE }),
         startSet: (setId, at = Date.now()) => set((s) => ({ ...IDLE, running: { setId, startedAt: at }, timerShows: follow(s.timerShows) })),

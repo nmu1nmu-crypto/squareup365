@@ -25,18 +25,28 @@ type Watch = { paired: boolean; installed: boolean; live: WatchLive | null; /** 
 export const useWatch = create<Watch>(() => ({ paired: false, installed: false, live: null, aside: null }));
 
 /** What the watch is doing now, unless someone chose the phone instead. */
-export const useOnWatch = (): WatchLive | null => useWatch((s) => (s.live && s.live.id !== s.aside ? s.live : null));
+export function useOnWatch(): WatchLive | null {
+  const taken = useStore((s) => s.taken);
+  return useWatch((s) => (s.live && s.live.id !== s.aside && s.live.id !== taken ? s.live : null));
+}
+
+/** Carries the watch's workout on here. The watch hears of it with the next plan, at once if it's near, and lets go. */
+export function phoneInstead(live: WatchLive): void {
+  if (live.workout) useStore.getState().takeOver(live);
+  // An older watch app can't hand it over, so it stays there and only the card goes.
+  else useWatch.setState({ aside: live.id });
+}
 
 let last = '';
 
 async function send(): Promise<void> {
   const s = useStore.getState();
   if (!native || !s.hydrated || pretending() || !useWatch.getState().installed) return;
-  const { profile, routines, workouts, received, health } = s;
+  const { profile, routines, workouts, received, taken, health } = s;
   // Nobody is set up here, such as after erasing everything, so the watch forgets the routines too.
   if (!profile) return void (await post(JSON.stringify({ v: 0, received })));
   const ready = health ? await readRecovery().then((r) => readiness(r), () => null) : null;
-  await post(JSON.stringify(watchPlan({ profile, routines, workouts }, ready?.easy ? easierLine(ready.facts) : null, received)));
+  await post(JSON.stringify(watchPlan({ profile, routines, workouts }, ready?.easy ? easierLine(ready.facts) : null, received, Date.now(), taken)));
 }
 
 async function post(json: string): Promise<void> {
@@ -50,8 +60,10 @@ export async function collect(link: Pick<Link, 'inbox' | 'clear'>): Promise<void
   if (pretending() || !useStore.getState().profile) return;
   const files: string[] = [];
   for (const { file, json } of await link.inbox()) {
-    files.push(file);
     const got = readFromWatch(json);
+    // It carries on here, and the watch ended it before it heard. It waits until the one here is saved or thrown away.
+    if (got && got.workout.id === useStore.getState().active?.id) continue;
+    files.push(file);
     if (!got) continue;
     const isNew = useStore.getState().importWorkout(got.workout);
     if (isNew && !got.inHealth) logWorkout(got.workout);
@@ -97,7 +109,7 @@ export function useWatchLink(): void {
     const subs = [native.addListener('onChange', () => void refresh()), native.addListener('onReach', follow), AppState.addEventListener('change', (s) => s === 'active' && opened())];
     const stop = useStore.subscribe((s, p) => {
       // Sets ticked in a live workout change nothing for the watch.
-      if (s.profile !== p.profile || s.routines !== p.routines || s.workouts !== p.workouts || s.customExercises !== p.customExercises || s.hydrated !== p.hydrated) soon();
+      if (s.profile !== p.profile || s.routines !== p.routines || s.workouts !== p.workouts || s.customExercises !== p.customExercises || s.hydrated !== p.hydrated || s.taken !== p.taken) soon();
     });
     return () => {
       clearTimeout(timer);
