@@ -1,7 +1,7 @@
 import { useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoViewProps } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { Animated, AppState, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { BODY_PART_LABEL, type Effort, type Exercise } from '@/data/exercises';
@@ -76,6 +76,15 @@ function useLoop(clip: string, on: boolean, fromStart = false) {
   return player;
 }
 
+/** A clip that leaves taps to what is under it. On Android the video reports each tap a second time, whatever its own pointerEvents says, so a view around it keeps them away. */
+function Picture(props: VideoViewProps) {
+  return (
+    <View pointerEvents="none" collapsable={false} style={StyleSheet.absoluteFill}>
+      <VideoView nativeControls={false} playsInline style={styles.video} {...props} />
+    </View>
+  );
+}
+
 function Clip({ clip, label }: { clip: string; label: string }) {
   const reduced = useReducedMotion();
   const [playing, setPlaying] = useState(false);
@@ -94,7 +103,7 @@ function Clip({ clip, label }: { clip: string; label: string }) {
         if (!playing) player.play();
       }}
       style={StyleSheet.absoluteFill}>
-      <VideoView player={player} nativeControls={false} contentFit="contain" playsInline style={styles.video} pointerEvents="none" />
+      <Picture player={player} contentFit="contain" />
       {!playing && !on && (
         <View style={styles.playBadge}>
           <Icon name="play" size={26} color="#F4F5F7" />
@@ -124,7 +133,7 @@ export function MovingPoster({ exercise, compact, whole, paused = false, asked =
 function Loop({ clip, whole, paused }: { clip: string; whole?: boolean; paused: boolean }) {
   const player = useLoop(clip, !paused, true);
   // Android's default surface ignores rounded corners and blending.
-  return <VideoView player={player} nativeControls={false} contentFit={whole ? 'contain' : 'cover'} playsInline surfaceType="textureView" style={styles.video} pointerEvents="none" accessible={false} />;
+  return <Picture player={player} contentFit={whole ? 'contain' : 'cover'} surfaceType="textureView" accessible={false} />;
 }
 
 export function TempoGuide({ exercise }: { exercise: Exercise }) {
