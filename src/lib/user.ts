@@ -1,15 +1,19 @@
 import type { User } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
+import { authClient } from './auth-client';
+import { useStore } from './store';
 import { supabase } from './supabase';
 
 /** Who is signed in, or null. */
 export function useUser(): User | null {
   const [user, setUser] = useState<User | null>(null);
+  const replaying = useStore((s) => s.replaying);
   useEffect(() => {
-    if (!supabase) return;
-    const { data } = supabase.auth.onAuthStateChange((_, session) => setUser(session?.user ?? null));
+    const client = authClient();
+    if (!client) return;
+    const { data } = client.auth.onAuthStateChange((_, session) => setUser(session?.user ?? null));
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [replaying]);
   return user;
 }
 

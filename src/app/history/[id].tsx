@@ -62,7 +62,7 @@ export default function WorkoutDetail() {
         <RoundButton icon="more" label="Workout options" onPress={() => setMenu(true)} />
       </Row>
       <Row style={{ alignItems: 'stretch' }}>
-        <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Time</T><T v="number">{clock(workout.finishedAt! - workout.startedAt)}</T></Card>
+        <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Time</T><T v="number">{clock(workout.finishedAt! - workout.startedAt - (workout.pausedMs ?? 0))}</T></Card>
         {!timeOnly && <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Volume</T><T v="number">{volume(workoutVolume(workout), unit)}</T></Card>}
         {!timeOnly && <Card style={{ flex: 1, gap: 2, padding: 14 }}><T v="small" tone="muted">Logged</T><T v="number">{plural(sets, 'set')}</T></Card>}
       </Row>

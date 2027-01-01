@@ -1,15 +1,16 @@
-import type { AuthError } from '@supabase/supabase-js';
+import type { AuthError, SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { appleCode, signInWithApple } from './apple';
-import { signInWithGoogle } from './google';
+import { authClient } from './auth-client';
 import { cancelReminder } from './check-in-alert';
 import { forgetFeedback } from './feedback';
+import { signInWithGoogle } from './google';
 import { connectHealth } from './health';
 import { healthAnswered, pullMeasures } from './health-sync';
 import { clearShared } from './share-file';
 import { useStore } from './store';
 import { supabase } from './supabase';
-import { ownedBy, sync, WrongAccountError } from './sync';
+import { backupInReplay, ownedBy, sync, WrongAccountError } from './sync';
 import { usesApple } from './user';
 
 /**
@@ -39,12 +40,14 @@ function explain(error: AuthError, otherwise: string): Error {
 }
 
 /** Checks the new session belongs with the data on this device, then remembers it. */
-async function accept(): Promise<void> {
-  const { data } = await supabase!.auth.getSession();
+async function accept(client: SupabaseClient): Promise<void> {
+  const { data } = await client.auth.getSession();
+  // The first-time screens were ended meanwhile, so this sign-in has nothing to do with the data here now.
+  if (client !== authClient()) return;
   const id = data.session?.user.id;
   if (!id) throw new Error('Sign-in didn’t finish. Try again.');
   if (!ownedBy(useStore.getState(), id)) {
-    await supabase!.auth.signOut({ scope: 'local' });
+    await client.auth.signOut({ scope: 'local' });
     useStore.setState({ signedIn: false });
     throw new WrongAccountError();
   }
@@ -54,27 +57,29 @@ async function accept(): Promise<void> {
 
 /** Apple on iPhone and iPad, Google on Android. False means the person closed its sheet. */
 export async function quickSignIn(): Promise<boolean> {
-  if (!(await (Platform.OS === 'android' ? signInWithGoogle() : signInWithApple()))) return false;
-  await accept();
+  const client = authClient()!;
+  if (!(await (Platform.OS === 'android' ? signInWithGoogle(client) : signInWithApple(client)))) return false;
+  await accept(client);
   return true;
 }
 
 export async function sendCode(email: string): Promise<void> {
-  const { error } = await supabase!.auth.signInWithOtp({ email: email.trim() });
+  const { error } = await authClient()!.auth.signInWithOtp({ email: email.trim() });
   if (error) throw explain(error, 'Couldn’t send a code to that address. Check it and try again.');
 }
 
 export async function codeSignIn(email: string, code: string): Promise<void> {
-  const { error } = await supabase!.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+  const client = authClient()!;
+  const { error } = await client.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
   if (error) throw explain(error, 'That code didn’t work. Check it, or ask for a new one.');
-  await accept();
+  await accept(client);
 }
 
 /** Works with no signal too: the device forgets the sign-in even if the server can't be told. Data stays here. */
 export async function signOut(): Promise<void> {
   useStore.setState({ signedIn: false });
   forgetFeedback();
-  await supabase?.auth.signOut({ scope: 'local' });
+  await authClient()?.auth.signOut({ scope: 'local' });
 }
 
 /** Clears this device. Anything backed up stays in the account. */
@@ -83,7 +88,7 @@ export async function eraseDevice(): Promise<void> {
   useStore.getState().reset();
   clearShared();
   forgetFeedback();
-  await supabase?.auth.signOut({ scope: 'local' });
+  await authClient()?.auth.signOut({ scope: 'local' });
 }
 
 /**
@@ -91,6 +96,7 @@ export async function eraseDevice(): Promise<void> {
  * False means the app is still listed under the person's Apple Account, and only they can take it off.
  */
 export async function deleteAccount(): Promise<boolean> {
+  if (useStore.getState().replaying) throw new Error('Your real account can’t be deleted from the preview. End the preview first.');
   const byApple = usesApple((await supabase!.auth.getSession()).data.session?.user ?? null);
   const code = byApple ? await appleCode() : null;
   const { data, error } = await supabase!.functions.invoke('delete-account', { method: 'POST', body: { appleCode: code } });
@@ -101,6 +107,7 @@ export async function deleteAccount(): Promise<boolean> {
 
 /** Whether this account already has a backup, so people coming back get it before any questions. No answer in 5 seconds counts as no. */
 export async function hasBackup(): Promise<boolean> {
+  if (useStore.getState().replaying) return backupInReplay(useStore.getState().accountId);
   const look = async () => {
     const id = (await supabase!.auth.getSession()).data.session?.user.id;
     return id !== undefined && (await supabase!.from('profiles').select('data').eq('user_id', id).maybeSingle()).data !== null;

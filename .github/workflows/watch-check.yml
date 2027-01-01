@@ -1,0 +1,112 @@
+name: Check the watch app
+
+# Compiles the Apple Watch app, tests its rules and takes a picture of every screen. Nothing is signed or uploaded.
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, site-live]
+    paths: ["targets/watch/**", "tests/watch/**", "tests/watch-taps/**", "scripts/watch-*", "modules/watch-link/**", ".github/workflows/watch-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    concurrency: { group: "watch-rules-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path tests/watch
+
+  screens:
+    concurrency: { group: "watch-screens-${{ matrix.mac }}-${{ github.ref }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GitHub is often short of Apple silicon Macs, so the older tools run on Intel.
+          # The newest tools have heart rate zones and the Ultra 4. The other ones are what TestFlight builds use.
+          - { mac: xcode-27, large: Apple Watch Ultra 4 (49mm), small: Apple Watch SE 3 (40mm), wait: 5 }
+          - { mac: macos-26-intel, large: Apple Watch Ultra 3 (49mm), small: Apple Watch SE 3 (40mm), wait: 15 }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - name: Compile
+        run: |
+          xcodebuild -version && swift --version
+          set -o pipefail
+          xcodebuild -project ios/SquareUp365.xcodeproj -target SquareUpWatch -configuration Debug -sdk watchsimulator SYMROOT="$PWD/build/watch" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|warning: .*targets/watch|BUILD" || { tail -40 build.log; exit 1; }
+      - name: Take pictures
+        env: { WAIT: "${{ matrix.wait }}" }
+        run: bash scripts/watch-screens.sh "${{ matrix.large }}" "${{ matrix.small }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "watch-screens-${{ matrix.mac }}", path: build/screens }
+      # The same pictures, small, for whoever can read the log but not download files.
+      - name: Pictures as text
+        if: always()
+        run: |
+          cd build/screens
+          for f in *.png; do
+            sips -Z 420 -s format jpeg -s formatOptions 70 "$f" --out small.jpg >/dev/null
+            echo "PICTURE $f $(base64 -i small.jpg | tr -d '\n')"
+          done
+
+  # Presses Pause and Resume for real, as a finger would.
+  taps:
+    concurrency: { group: "watch-taps-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.4", bundler-cache: true }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: bundle exec ruby scripts/watch-taps.rb
+      - name: Press the buttons
+        run: |
+          set -o pipefail
+          status=0
+          for watch in "Apple Watch Ultra 4 (49mm)" "Apple Watch SE 3 (40mm)"; do
+            id=$(xcrun simctl list devices available | grep -F "$watch (" | head -1 | grep -oE "[0-9A-F-]{36}")
+            echo "== $watch"
+            xcodebuild test -project ios/SquareUp365.xcodeproj -scheme WatchTaps -destination "id=$id" -derivedDataPath build/taps CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO >taps.log 2>&1 || status=1
+            grep -E "error:|can be pressed|^Test [Cc]ase|TEST (BUILD )?(SUCCEEDED|FAILED)" taps.log || tail -60 taps.log
+          done
+          exit $status
+
+  # The whole phone app with the watch app inside it, as TestFlight builds it but unsigned. Slow, so only by hand or
+  # with [phone] in the commit message.
+  phone:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[phone]')
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, xcode-27]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.4", bundler-cache: true }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install && cd ios && bundle exec pod install
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/SquareUp365.xcworkspace -scheme SquareUp365 -configuration Release -destination generic/platform=iOS -derivedDataPath build/phone CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tee build.log | grep -E "error:|BUILD" || { tail -60 build.log; exit 1; }
+          app=$(find build/phone/Build/Products -maxdepth 2 -name SquareUp365.app)
+          ls "$app/Watch" && du -sh "$app" "$app/Watch"
+          plutil -p "$app"/Watch/*.app/Info.plist

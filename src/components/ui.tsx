@@ -68,10 +68,10 @@ export function Button({ ref, label, spoken, onPress, icon, kind = 'primary', di
 }
 
 /** `round` is for buttons over a figure. */
-export function IconButton({ icon, label, onPress, active, disabled, round }: { icon: IconName; label: string; onPress: () => void; active?: boolean; disabled?: boolean; round?: boolean }) {
+export function IconButton({ ref, icon, label, onPress, active, disabled, round }: { ref?: Ref<Host>; icon: IconName; label: string; onPress: () => void; active?: boolean; disabled?: boolean; round?: boolean }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.iconButton, { backgroundColor: active ? t.tint : t.raised, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }, round && { borderRadius: 23 }]}>
+    <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.iconButton, { backgroundColor: active ? t.tint : t.raised, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }, round && { borderRadius: 23 }]}>
       <Icon name={icon} size={20} color={active ? t.accent : round ? t.text : t.body} />
     </Pressable>
   );

@@ -45,3 +45,6 @@ dist-preview/
 .bundle/
 fastlane/report.xml
 fastlane/README.md
+# the watch app icon, made from assets/ by prebuild
+/targets/watch/Assets.xcassets/
+.build/

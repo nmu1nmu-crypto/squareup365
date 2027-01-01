@@ -6,8 +6,8 @@ import type { SetEntry, Unit } from './types';
 export type SpotId =
   | 'start' | 'video' | 'steps' | 'weight' | 'reps' | 'action' | 'reading' | 'plus10' | 'change' | 'swap' | 'later' | 'finish'
   | 'routines' | 'history' | 'new' | 'ways' | 'search' | 'muscles'
-  // Not in the tour: the tip about days and sessions points at it.
-  | 'view';
+  // Not in the tour: the tips point at these, one on Today and one on the workout.
+  | 'view' | 'options';
 
 /** What the wording depends on. */
 export type TourTalk = {

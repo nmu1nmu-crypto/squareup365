@@ -14,6 +14,7 @@ import type { ThemeName } from './theme';
 import { listed, newId, opening, type Session, startSets, startWorkout, targetReps, weekStart } from './training';
 import { copiesOf, sessionOf, turnsOf, type ReadyCopy } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
+import type { WatchLive } from './watch-plan';
 import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, setRoutineSessions, settle, setWeek, thisWeek, untouched, type When } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
@@ -39,6 +40,8 @@ type State = {
   weekView: boolean;
   /** They know the button on Today that goes from days to sessions, from the tip about it or by using it. */
   viewTipSeen: boolean;
+  /** They know a workout can be done without ticking sets, from the tip about it or by opening that menu. */
+  trainTipSeen: boolean;
   workouts: Workout[];
   routines: Routine[];
   customExercises: CustomExercise[];
@@ -71,6 +74,14 @@ type State = {
   askConsent: boolean;
   /** My goal. Never uploaded. */
   aims: Aim[];
+  /** Workouts brought in from the Apple Watch, newest first, so the watch knows they arrived. */
+  received: string[];
+  /** The workout that was moved here from the watch, so the watch stops it. */
+  taken: string | null;
+  /** Set in Profile by the app's owner: the next time the app opens, it shows what a new person sees. */
+  replayNext: boolean;
+  /** The app is showing what a new person sees. Never saved as true. */
+  replaying: boolean;
 };
 
 /** Only in data saved by earlier versions. */
@@ -110,6 +121,10 @@ type Actions = {
   tickExercise(index: number, done: boolean): void;
   /** Saves the exercises you did sets of. `all` counts every set as done, and `time` saves how long it took and no exercises. */
   finish(keep?: 'done' | 'all' | 'time'): Workout | null;
+  /** Adds a workout finished on the Apple Watch. False when it was already here. A rating that came later is still kept. */
+  importWorkout(w: Workout): boolean;
+  /** Carries on here with the workout the watch is doing, its clocks where they stood. */
+  takeOver(live: WatchLive): void;
   discard(): void;
   /** Starts timing a set, which ends any rest. */
   /** `at` is when it started, if that wasn't just now. */
@@ -171,6 +186,7 @@ const initial: Omit<State, 'hydrated'> = {
   timerSmall: true,
   weekView: false,
   viewTipSeen: false,
+  trainTipSeen: false,
   workouts: [],
   routines: [],
   customExercises: [],
@@ -190,6 +206,10 @@ const initial: Omit<State, 'hydrated'> = {
   coachConsent: false,
   askConsent: false,
   aims: [],
+  received: [],
+  taken: null,
+  replayNext: false,
+  replaying: false,
 };
 
 /** Keeps exercise lookups in step with the user's own exercises. Subscribed before any screen, so screens always see the new list. */
@@ -211,6 +231,31 @@ let kept: Practised | null = null;
 /** True while the screens show practice data. None of it may be backed up, sent to Apple Health or announced. */
 export const practising = (): boolean => kept !== null;
 
+/** Everything on this device while the app shows what a new person sees. Like `kept`, this is what gets saved then. */
+let own: Omit<State, 'hydrated'> | null = null;
+
+/** True while the screens show anything but the person's real data, so none of it may be backed up or sent to Apple Health or the watch. */
+export const pretending = (): boolean => kept !== null || own !== null;
+
+/** The real data while the app shows what a new person sees. */
+export const ownData = (): Omit<State, 'hydrated'> | null => own;
+
+/** Puts everything aside and starts again as a new person would. The practice tour can run inside this. */
+function beginReplay(): void {
+  const s = useStore.getState();
+  own = { ...(Object.fromEntries(Object.keys(initial).map((k) => [k, s[k as keyof typeof initial]])) as Omit<State, 'hydrated'>), replayNext: false };
+  useStore.setState({ ...initial, replaying: true });
+}
+
+/** Throws away everything done as a new person and puts the real data back. */
+export function endReplay(): void {
+  if (!own) return;
+  const real = own;
+  own = null;
+  kept = null;
+  useStore.setState(real);
+}
+
 /** Puts the person's data aside and shows `view` instead. */
 export function beginPractice(view: Partial<Practised>): void {
   const s = useStore.getState();
@@ -221,9 +266,18 @@ export function beginPractice(view: Partial<Practised>): void {
 /** Throws away everything done since `beginPractice`. */
 export function endPractice(): void {
   if (!kept) return;
-  const own = kept;
+  const mine = kept;
   kept = null;
-  useStore.setState(own);
+  useStore.setState(mine);
+}
+
+/** Puts a finished workout in the history. */
+function withWorkout(s: State, w: Workout): Partial<State> {
+  // With every session done, this one belongs to the next round.
+  const ended = s.profile?.week?.round === undefined ? null : roundOf({ profile: s.profile, routines: s.routines }, s.workouts).endedAt;
+  const later = ended !== null && w.finishedAt! > ended;
+  const workouts = [w, ...s.workouts].sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
+  return { workouts, ...(later && { profile: nextRound(s.profile!, ended) }) };
 }
 
 /** Looking at the other time lasts until the next set or rest starts. Total stays until you change it. */
@@ -327,12 +381,33 @@ export const useStore = create<State & Actions>()(
           if (!kept.length && keep !== 'time') return null;
           const exercises = kept.map((e) => ({ ...e, sets: e.sets.map(({ old: _, ...s }) => (keep === 'all' ? { ...s, done: true } : s)) }));
           const done: Workout = { ...active, exercises, finishedAt: now, updatedAt: now };
-          set((s) => {
-            // With every session done, this one belongs to the next round.
-            const ended = s.profile?.week?.round === undefined ? null : roundOf({ profile: s.profile, routines: s.routines }, s.workouts).endedAt;
-            return { workouts: [done, ...s.workouts], active: null, ...IDLE, ...(ended !== null && { profile: nextRound(s.profile!, ended) }) };
-          });
+          set((s) => ({ ...withWorkout(s, done), active: null, ...IDLE }));
           return done;
+        },
+        importWorkout: (w) => {
+          const old = get().workouts.find((x) => x.id === w.id);
+          set((s) => ({
+            // What was changed or deleted here since stays that way.
+            ...(!old ? withWorkout(s, w) : w.effort && !old.effort && !old.deletedAt ? { workouts: s.workouts.map((x) => (x.id === w.id ? { ...x, effort: w.effort, updatedAt: Date.now() } : x)) } : {}),
+            received: [w.id, ...s.received.filter((id) => id !== w.id)].slice(0, 30),
+          }));
+          return !old;
+        },
+        takeOver: (live) => {
+          const { active, profile } = get();
+          if (active || !profile || !live.workout) return;
+          const now = Date.now();
+          // A pause ends here, because the phone has none.
+          const gone = live.pausedAt === null ? 0 : Math.max(0, now - live.pausedAt);
+          const next = live.at === null ? undefined : live.workout.exercises.find((e) => e.exerciseId === live.rows[live.at!].exerciseId)?.sets.find((s) => !s.done);
+          const restEndsAt = live.restUntil === null ? null : live.restUntil + gone;
+          set((s) => ({
+            active: { ...live.workout!, pausedMs: live.pausedMs + gone, updatedAt: now },
+            ...IDLE,
+            timerShows: follow(s.timerShows),
+            ...(live.holdFrom !== null && next ? { running: { setId: next.id, startedAt: live.holdFrom + gone } } : restEndsAt !== null && restEndsAt > now && { restEndsAt, restStartedAt: (live.restFrom ?? now) + gone }),
+            taken: live.id,
+          }));
         },
         discard: () => set({ active: null, ...IDLE }),
         startSet: (setId, at = Date.now()) => set((s) => ({ ...IDLE, running: { setId, startedAt: at }, timerShows: follow(s.timerShows) })),
@@ -448,7 +523,8 @@ export const useStore = create<State & Actions>()(
         deleteAim: (id) => set((s) => ({ aims: s.aims.filter((a) => a.id !== id) })),
         reset: () => {
           kept = null;
-          set({ ...initial });
+          // Erasing as a pretend new person clears only what that person did.
+          set({ ...initial, replaying: own !== null });
         },
       };
     },
@@ -464,10 +540,16 @@ export const useStore = create<State & Actions>()(
         return { ...s, draftTheme: move(s.draftTheme), profile: s.profile && { ...s.profile, theme: move(s.profile.theme) } };
       },
       storage: createJSONStorage(() => storage),
-      partialize: ({ hydrated: _, plan: __, ...s }: State & Actions & Saved) => ({ ...s, ...kept }),
-      onRehydrateStorage: () => () =>
+      partialize: ({ hydrated: _, plan: __, ...s }: State & Actions & Saved) => ({ ...s, ...kept, ...own }),
+      onRehydrateStorage: () => () => {
+        // What was just read from the device is the real data.
+        own = null;
         // Before December 2026 the weekly plan was kept apart from the person's routines. Turn it into routines once.
-        useStore.setState((s: State & Saved) => ({ hydrated: true, plan: undefined, ...(s.profile && settle({ profile: s.profile, routines: s.routines }, s.plan ?? null)) })),
+        useStore.setState((s: State & Saved) => ({ plan: undefined, ...(s.profile && settle({ profile: s.profile, routines: s.routines }, s.plan ?? null)) }));
+        // Saves straight away that this was the one time.
+        if (useStore.getState().replayNext) beginReplay();
+        useStore.setState({ hydrated: true });
+      },
     },
   ),
 );

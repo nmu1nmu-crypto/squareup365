@@ -45,6 +45,8 @@ export type Profile = {
   justTrain?: boolean;
   /** Which voice that is, from VOICES in src/lib/rest-lines.ts. Missing means the default. */
   restVoice?: string;
+  /** How a set looks on the Apple Watch: big numbers, or the exercise's picture. Missing means numbers. */
+  watchLook?: 'numbers' | 'picture';
   /** Sorts the Routines tab by name instead of by weekday. */
   routinesByName?: boolean;
   updatedAt: number;
@@ -92,6 +94,8 @@ export type Workout = {
   restSeconds?: number;
   /** How hard it felt, from 1 to 10. */
   effort?: number | null;
+  /** How long it was paused, on the Apple Watch. */
+  pausedMs?: number;
   updatedAt: number;
   /** Tombstone, so a delete on one device reaches the others. */
   deletedAt?: number | null;

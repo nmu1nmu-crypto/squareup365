@@ -3,12 +3,12 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { healthHasMore, readDistance, readHeight, readMeasures, readRecovery, readWorkoutStats, saveEffort, saveMeasure, saveToHealth, unsaveMeasure, type WorkoutStats } from './health';
 import { readiness } from './readiness';
-import { practising, useStore } from './store';
+import { pretending, useStore } from './store';
 import type { Measure, Workout } from './types';
 
 /** Brings in new body measurements from Apple Health. Quiet on failure, because it runs again next time the app opens. */
 export async function pullMeasures(): Promise<void> {
-  if (practising() || !useStore.getState().health) return;
+  if (pretending() || !useStore.getState().health) return;
   useStore.getState().importMeasures(await readMeasures());
 }
 
@@ -27,12 +27,12 @@ export const useHealthSync = () => useOnOpen(pull);
 /** Saves an entry here, and in Apple Health when it's connected. */
 export function logMeasure(m: Pick<Measure, 'at' | 'kg' | 'waistCm' | 'bodyFat'>): void {
   const saved = useStore.getState().addMeasure(m);
-  if (useStore.getState().health) void saveMeasure(saved).catch(() => undefined);
+  if (useStore.getState().health && !pretending()) void saveMeasure(saved).catch(() => undefined);
 }
 
 export function removeMeasure(m: Measure): void {
   useStore.getState().deleteMeasure(m.id);
-  if (!m.fromHealth && useStore.getState().health) void unsaveMeasure(m.id).catch(() => undefined);
+  if (!m.fromHealth && useStore.getState().health && !pretending()) void unsaveMeasure(m.id).catch(() => undefined);
 }
 
 /** One at a time and in order, so a rating never arrives before its workout, or after a newer rating. */
@@ -44,13 +44,13 @@ function inTurn<X>(job: () => Promise<X>): Promise<X> {
 }
 
 export function logWorkout(w: Workout): void {
-  if (useStore.getState().health && !practising()) void inTurn(() => saveToHealth(w)).catch(() => undefined);
+  if (useStore.getState().health && !pretending()) void inTurn(() => saveToHealth(w)).catch(() => undefined);
 }
 
 /** Keeps a rating with the workout, and in Apple Health when it's connected. True means Apple Health has it. */
 export async function rateWorkout(id: string, score: number | null): Promise<boolean> {
   useStore.getState().setEffort(id, score);
-  if (!useStore.getState().health) return false;
+  if (!useStore.getState().health || pretending()) return false;
   return inTurn(() => saveEffort(id, score)).catch(() => false);
 }
 

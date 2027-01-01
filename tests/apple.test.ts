@@ -8,28 +8,30 @@ jest.mock('@/lib/supabase', () => ({ supabase: { auth: { signInWithIdToken: jest
 
 const apple = jest.mocked(signInAsync);
 const server = supabase!.auth.signInWithIdToken as jest.Mock;
+
+const client = supabase!;
 beforeEach(() => jest.resetAllMocks());
 
 test('Apple gets the hashed nonce and our server gets the original', async () => {
   apple.mockResolvedValue({ identityToken: 'proof' } as never);
   server.mockResolvedValue({ error: null });
-  expect(await signInWithApple()).toBe(true);
+  expect(await signInWithApple(client)).toBe(true);
   expect(apple.mock.calls[0][0]).toMatchObject({ nonce: 'hash(raw)' });
   expect(server).toHaveBeenCalledWith({ provider: 'apple', token: 'proof', nonce: 'raw' });
 });
 
 test('cancelling is not an error and never reaches the server', async () => {
   apple.mockRejectedValue({ code: 'ERR_REQUEST_CANCELED' });
-  expect(await signInWithApple()).toBe(false);
+  expect(await signInWithApple(client)).toBe(false);
   expect(server).not.toHaveBeenCalled();
 });
 
 test('a failure at Apple or on the server is reported in plain words', async () => {
   apple.mockRejectedValueOnce({ code: 'ERR_REQUEST_FAILED' });
-  await expect(signInWithApple()).rejects.toThrow('use your email');
+  await expect(signInWithApple(client)).rejects.toThrow('use your email');
   apple.mockResolvedValue({ identityToken: 'proof' } as never);
   server.mockResolvedValue({ error: new Error('Unacceptable audience in id_token') });
-  await expect(signInWithApple()).rejects.toThrow('isn’t working right now');
+  await expect(signInWithApple(client)).rejects.toThrow('isn’t working right now');
 });
 
 test('deleting asks Apple for a one-time code, and only a closed sheet stops it', async () => {

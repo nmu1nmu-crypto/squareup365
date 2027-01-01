@@ -41,6 +41,8 @@ name: First run
 - takeScreenshot: 05-today
 - tapOn: { text: "Start workout|Start it now", optional: true }
 - waitForAnimationToEnd: { timeout: 5000 }
+- extendedWaitUntil: { visible: "How do you want to train.*", timeout: 10000 }
+- tapOn: "Track my sets"
 - takeScreenshot: 06-workout
 # The playing clip gets bigger with its steps on a tap, stays that way, and gets smaller on the next one.
 - waitForAnimationToEnd: { timeout: 8000 }

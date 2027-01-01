@@ -35,7 +35,7 @@ export default function TabLayout() {
   const { two } = useLayout();
   const big = useBigTimer();
   const typing = useAndroidKeyboard();
-  const startedAt = useStore((s) => s.active?.startedAt);
+  const startedAt = useStore((s) => s.active ? s.active.startedAt + (s.active.pausedMs ?? 0) : undefined);
   const hidden = !two && (typing || (big && path === '/'));
   // A page opened on top of a tab has a path of its own, so the tab under it stays marked.
   const at = TABS.findIndex((tab) => tab.href === path);

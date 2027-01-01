@@ -2,9 +2,10 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
+import { ReplayPill } from '@/components/replay-pill';
 import { SharedSheet } from '@/components/shared-sheet';
 import { Tour } from '@/components/tour';
-import { ViewTip } from '@/components/view-tip';
+import { Tips } from '@/components/tips';
 import { UndoBar } from '@/components/undo-bar';
 import { placeFor } from '@/lib/account';
 import { useAppShortcut } from '@/lib/app-shortcut';
@@ -16,6 +17,7 @@ import { useRestSpeaker } from '@/lib/rest-speaker';
 import { useAutoSync } from '@/lib/sync';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { useTheme } from '@/lib/theme';
+import { useWatchLink } from '@/lib/watch';
 import { TOUR_TITLE } from '@/lib/tour';
 
 void SplashScreen.preventAutoHideAsync();
@@ -28,6 +30,7 @@ export default function RootLayout() {
   useRestSpeaker();
   useHealthSync();
   useSaveAhead();
+  useWatchLink();
 
   useEffect(() => {
     if (hydrated) void SplashScreen.hideAsync();
@@ -87,7 +90,8 @@ export default function RootLayout() {
       {start === '(tabs)' && <SharedSheet />}
       <UndoBar />
       {start === '(tabs)' && <Tour />}
-      {start === '(tabs)' && <ViewTip />}
+      {start === '(tabs)' && <Tips />}
+      <ReplayPill />
     </ThemeProvider>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { practising, useStore } from './store';
+import { ownData, practising, pretending, useStore } from './store';
 import { supabase } from './supabase';
 import { mergeWeekly } from './week';
 import type { CustomExercise, Measure, Profile, Routine, Workout } from './types';
@@ -73,9 +73,31 @@ export function sync(): Promise<void> {
   return running;
 }
 
+/** Whether this account has a backup, as far as someone trying the first-time screens is concerned. Nobody else's counts. */
+export function backupInReplay(accountId: string | null): boolean {
+  const own = ownData();
+  return !!own?.profile && !!own.backup && accountId !== null && accountId === (own.ownerId ?? own.accountId);
+}
+
+/** Stands in for bringing a backup back while trying the first-time screens: a copy of what is on this device, with no server involved. */
+function bringBackCopy(): void {
+  const own = ownData();
+  const s = useStore.getState();
+  if (!own || practising() || !s.signedIn || !s.backup || s.ownerId || !backupInReplay(s.accountId)) return;
+  const routines = merge(s.routines, own.routines);
+  useStore.setState({
+    ownerId: s.accountId,
+    customExercises: merge(s.customExercises, own.customExercises),
+    measures: merge(s.measures, own.measures.filter((m) => !m.fromHealth)),
+    workouts: mergeWorkouts(s.workouts, own.workouts),
+    ...mergeWeekly(s.profile && { profile: s.profile, routines }, own.profile!, routines, true),
+  });
+}
+
 async function run(): Promise<void> {
+  if (ownData()) return bringBackCopy();
   // Practice is never backed up. The end of the tour puts the real data back, which syncs again.
-  if (!supabase || practising() || !useStore.getState().signedIn) return;
+  if (!supabase || pretending() || !useStore.getState().signedIn) return;
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user;
   if (!user) return;
@@ -102,7 +124,7 @@ async function run(): Promise<void> {
     pull<RecordRow>('records', 'kind, data, synced_at', user.id, state.recordCursor),
   ]);
   // Signing out, erasing, turning backup off or starting the practice tour while this was loading wins.
-  const wanted = () => !practising() && useStore.getState().signedIn && useStore.getState().backup;
+  const wanted = () => !pretending() && useStore.getState().signedIn && useStore.getState().backup;
   if (!wanted()) return;
   const pulled = workouts.rows.map((r) => r.data);
   const of = <X>(kind: Kind) => records.rows.filter((r) => r.kind === kind).map((r) => r.data as X);

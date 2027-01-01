@@ -15,21 +15,21 @@ beforeEach(() => jest.resetAllMocks());
 test('Google’s proof is made for our server and handed to it', async () => {
   google.mockResolvedValue({ type: 'success', data: { idToken: 'proof' } });
   server.mockResolvedValue({ error: null });
-  expect(await signInWithGoogle()).toBe(true);
+  expect(await signInWithGoogle(supabase!)).toBe(true);
   expect(GoogleSignin.configure).toHaveBeenCalledWith({ webClientId: 'web-client' });
   expect(server).toHaveBeenCalledWith({ provider: 'google', token: 'proof' });
 });
 
 test('cancelling is not an error and never reaches the server', async () => {
   google.mockResolvedValue({ type: 'cancelled', data: null });
-  expect(await signInWithGoogle()).toBe(false);
+  expect(await signInWithGoogle(supabase!)).toBe(false);
   expect(server).not.toHaveBeenCalled();
 });
 
 test('a failure at Google or on the server is reported in plain words', async () => {
   google.mockRejectedValueOnce({ code: 'DEVELOPER_ERROR' });
-  await expect(signInWithGoogle()).rejects.toThrow('use your email');
+  await expect(signInWithGoogle(supabase!)).rejects.toThrow('use your email');
   google.mockResolvedValue({ type: 'success', data: { idToken: 'proof' } });
   server.mockResolvedValue({ error: new Error('Unacceptable audience in id_token') });
-  await expect(signInWithGoogle()).rejects.toThrow('isn’t working right now');
+  await expect(signInWithGoogle(supabase!)).rejects.toThrow('isn’t working right now');
 });
