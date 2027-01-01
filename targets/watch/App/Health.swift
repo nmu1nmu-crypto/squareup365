@@ -19,6 +19,10 @@ final class Health: NSObject {
   /// Apple Health is still writing down a workout that ended.
   private(set) var saving = false
 
+  enum Pause { case asked, paused, running }
+  /// Something other than our own buttons paused or resumed it, or asks to.
+  @ObservationIgnored var onPause: ((Pause) -> Void)?
+
   @ObservationIgnored private let store = HKHealthStore()
   @ObservationIgnored private var session: HKWorkoutSession?
   @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
@@ -149,7 +153,20 @@ final class Health: NSObject {
 }
 
 extension Health: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
-  nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {}
+  nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {
+    guard toState == .paused || (toState == .running && fromState == .paused) else { return }
+    Task { @MainActor in
+      // Only if it's still so: pausing and carrying on quickly brings both, late.
+      if workoutSession === self.session, workoutSession.state == toState { self.onPause?(toState == .paused ? .paused : .running) }
+    }
+  }
+
+  nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didGenerate event: HKWorkoutEvent) {
+    guard event.type == .pauseOrResumeRequest else { return }
+    Task { @MainActor in
+      if workoutSession === self.session { self.onPause?(.asked) }
+    }
+  }
 
   nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
     Task { @MainActor in

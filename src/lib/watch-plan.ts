@@ -210,14 +210,29 @@ export function readFromWatch(json: string, now = Date.now()): FromWatch | null 
 /** The line for the watch on an easier day. */
 export const easierLine = (facts: string[]): string => `${facts[0].replace(/, and your usual is .*$/, '').replace(/\.$/, '')}. Go lighter if you need to.`;
 
-export type WatchLive = { id: string; title: string; startedAt: number };
+export type WatchLive = {
+  id: string;
+  title: string;
+  startedAt: number;
+  pausedMs: number;
+  pausedAt: number | null;
+  resting: boolean;
+  /** Just train: one clock, and no exercise it is on. */
+  just: boolean;
+  at: number | null;
+  /** Empty from a watch app older than this one. */
+  rows: { exerciseId: string; done: number; of: number }[];
+};
 /** What is on the watch now, or null. After this long it is more likely that a watch ran flat. */
 const LOST = 6 * 3_600_000;
 export function readLive(json: string | null, now = Date.now()): WatchLive | null {
   if (!json) return null;
   try {
-    const x = JSON.parse(json) as WatchLive;
-    return text(x?.id) && typeof x.title === 'string' && num(x.startedAt, now - LOST, now + 60_000) !== null ? x : null;
+    const x = JSON.parse(json) as Record<string, unknown> | null;
+    const [id, startedAt] = [text(x?.id), num(x?.startedAt, now - LOST, now + 60_000)];
+    if (!x || !id || startedAt === null || typeof x.title !== 'string') return null;
+    const rows = (Array.isArray(x.rows) ? (x.rows as Record<string, unknown>[]) : []).map((r) => ({ exerciseId: text(r?.e) ?? '', done: num(r?.done, 0, 100) ?? 0, of: num(r?.of, 1, 100) ?? 1 }));
+    return { id, title: x.title, startedAt, pausedMs: num(x.pausedMs, 0, LOST) ?? 0, pausedAt: num(x.pausedAt, startedAt, now + 60_000), resting: x.resting === true, just: x.just === true, at: num(x.at, 0, rows.length - 1), rows };
   } catch {
     return null;
   }

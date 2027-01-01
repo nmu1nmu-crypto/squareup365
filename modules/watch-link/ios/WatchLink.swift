@@ -6,9 +6,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
   static let shared = WatchLink()
 
   var onChange: (() -> Void)?
+  var onReach: (() -> Void)?
   private let lock = NSLock()
   /// The newest plan, kept until the session is ready to take it.
   private var waiting: Data?
+  /// What the watch said last in a message, which is quicker than the context it also keeps up to date.
+  private var heard: (live: Data, stamp: Double)?
 
   private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
 
@@ -25,8 +28,16 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
   /// What the watch last said it was doing, as JSON.
   var live: String? {
-    guard let data = session?.receivedApplicationContext["live"] as? Data else { return nil }
-    return String(data: data, encoding: .utf8)
+    let kept = session?.receivedApplicationContext
+    let message = lock.withLock { heard }
+    let data = (message?.stamp ?? 0) > (kept?["stamp"] as? Double ?? 0) ? message?.live : kept?["live"] as? Data
+    return data.flatMap { String(data: $0, encoding: .utf8) }
+  }
+
+  /// Asks the watch to send every set as it's done, while this app is open.
+  func follow() {
+    guard let session, session.activationState == .activated, session.isReachable else { return }
+    session.sendMessage(["want": "live"], replyHandler: nil, errorHandler: { _ in })
   }
 
   /// Hands the newest plan to iOS, which delivers it when the watch is near. Only the latest one is kept.
@@ -97,5 +108,13 @@ final class WatchLink: NSObject, WCSessionDelegate {
   }
 
   /// The watch asks for the routines when it has none. This also wakes the app, which then sends them.
-  func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { onChange?() }
+  func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    if let live = message["live"] as? Data, let stamp = message["stamp"] as? Double {
+      lock.withLock { if stamp >= (heard?.stamp ?? 0) { heard = (live, stamp) } }
+    }
+    onChange?()
+  }
+
+  /// The watch app came within reach, such as when a workout starts while this app is open.
+  func sessionReachabilityDidChange(_ session: WCSession) { onReach?() }
 }

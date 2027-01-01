@@ -23,13 +23,19 @@ struct TrainingView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .onChange(of: trainer.presses) { page = .now }
-        .heading(page == .now && session.rest != nil && !session.just ? nil : title)
+        .heading(page == .now && session.rest != nil && !session.just ? nil : title, besideButton: canPause)
         .toolbar {
           if page == .now, session.rest != nil, !session.just {
             ToolbarItem(placement: .topBarLeading) {
               Button { trainer.change { $0.undo($1) } } label: { Image(systemName: "chevron.left").foregroundStyle(Look.text) }
                 .tint(Look.raised)
                 .accessibilityLabel("Take back the last set")
+            }
+          } else if canPause {
+            ToolbarItem(placement: .topBarLeading) {
+              Button { trainer.pause() } label: { Image(systemName: "pause.fill").foregroundStyle(Look.amber) }
+                .tint(Look.raised)
+                .accessibilityLabel("Pause")
             }
           }
         }
@@ -43,6 +49,9 @@ struct TrainingView: View {
       Button("End workout") { trainer.stillTraining(); page = .body }
     }
   }
+
+  /// Pause sits in the corner of the set, except in a rest, where taking back a set has that corner.
+  private var canPause: Bool { page == .now && session.pausedAt == nil && !session.allDone && (session.rest == nil || session.just) }
 
   private var title: String {
     switch page {
@@ -404,7 +413,11 @@ struct JustView: View {
         Vitals().padding(.top, 6)
         Spacer(minLength: 0)
         HStack(spacing: 6) {
-          Button("List", action: openList).buttonStyle(Pill(fill: Look.raised, ink: Look.text)).handGestureShortcut(.primaryAction)
+          if session.pausedAt == nil {
+            Button("List", action: openList).buttonStyle(Pill(fill: Look.raised, ink: Look.text)).handGestureShortcut(.primaryAction)
+          } else {
+            Button("Resume") { trainer.resume() }.buttonStyle(Pill(fill: look.accent, ink: look.onAccent)).handGestureShortcut(.primaryAction)
+          }
           Button("End") { ending = true }.buttonStyle(Pill(fill: Look.red.opacity(0.26), ink: Look.red))
         }
       }

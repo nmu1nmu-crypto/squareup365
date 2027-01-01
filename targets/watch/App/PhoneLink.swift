@@ -4,11 +4,11 @@ import WatchConnectivity
 /// The watch's end of the line to the phone. The other end is modules/watch-link/ios/WatchLink.swift.
 @MainActor
 final class PhoneLink: NSObject {
-  struct Live: Codable { var id: String, title: String, startedAt: Double }
-
   var onPlan: ((Data) -> Void)?
   var onReady: (() -> Void)?
   private var lastLive: Data?
+  /// The phone app is open until about then, so it hears of every set at once.
+  private var watchedUntil = Date.distantPast
 
   private var ready: WCSession? { WCSession.default.activationState == .activated ? WCSession.default : nil }
 
@@ -26,9 +26,26 @@ final class PhoneLink: NSObject {
 
   /// Says what the watch is doing, so the phone doesn't offer the same workout.
   func live(_ now: Live?) {
-    let data = now.flatMap { try? JSONEncoder().encode($0) } ?? Data("null".utf8)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let data = now.flatMap { try? encoder.encode($0) } ?? Data("null".utf8)
     guard let ready, data != lastLive else { return }
-    if (try? ready.updateApplicationContext(["live": data])) != nil { lastLive = data }
+    // Kept for the phone, which gets the newest one when iOS sees fit. A message is there at once, but wakes the phone
+    // app, so those only go out while someone has it open.
+    let note: [String: Any] = ["live": data, "stamp": Date().timeIntervalSince1970]
+    if (try? ready.updateApplicationContext(note)) != nil { lastLive = data }
+    if Date() < watchedUntil { tell(note) }
+  }
+
+  private func tell(_ note: [String: Any]) {
+    guard let ready, ready.isReachable else { return }
+    ready.sendMessage(note, replyHandler: nil, errorHandler: { _ in })
+  }
+
+  private func opened() {
+    watchedUntil = Date().addingTimeInterval(20 * 60)
+    onReady?()
+    if let lastLive { tell(["live": lastLive, "stamp": Date().timeIntervalSince1970]) }
   }
 
   /// Wakes the phone app, which then sends the routines.
@@ -53,6 +70,12 @@ extension PhoneLink: WCSessionDelegate {
 
   nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
     read(applicationContext)
+  }
+
+  /// The phone app was opened, or is still open.
+  nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+    guard message["want"] as? String == "live" else { return }
+    Task { @MainActor in self.opened() }
   }
 
   nonisolated func sessionReachabilityDidChange(_ session: WCSession) {

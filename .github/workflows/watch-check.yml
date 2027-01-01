@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches-ignore: [main, site-live]
-    paths: ["targets/watch/**", "tests/watch/**", "modules/watch-link/**", ".github/workflows/watch-check.yml"]
+    paths: ["targets/watch/**", "tests/watch/**", "tests/watch-taps/**", "scripts/watch-*", "modules/watch-link/**", ".github/workflows/watch-check.yml"]
 
 permissions:
   contents: read
@@ -58,6 +58,32 @@ jobs:
             sips -Z 420 -s format jpeg -s formatOptions 70 "$f" --out small.jpg >/dev/null
             echo "PICTURE $f $(base64 -i small.jpg | tr -d '\n')"
           done
+
+  # Presses Pause and Resume for real, as a finger would.
+  taps:
+    concurrency: { group: "watch-taps-${{ github.ref }}", cancel-in-progress: true }
+    runs-on: xcode-27
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.4", bundler-cache: true }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: bundle exec ruby scripts/watch-taps.rb
+      - name: Press the buttons
+        run: |
+          set -o pipefail
+          status=0
+          for watch in "Apple Watch Ultra 4 (49mm)" "Apple Watch SE 3 (40mm)"; do
+            id=$(xcrun simctl list devices available | grep -F "$watch (" | head -1 | grep -oE "[0-9A-F-]{36}")
+            echo "== $watch"
+            xcodebuild test -project ios/SquareUp365.xcodeproj -scheme WatchTaps -destination "id=$id" -derivedDataPath build/taps CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO >taps.log 2>&1 || status=1
+            grep -E "error:|can be pressed|^Test [Cc]ase|TEST (BUILD )?(SUCCEEDED|FAILED)" taps.log || tail -60 taps.log
+          done
+          exit $status
 
   # The whole phone app with the watch app inside it, as TestFlight builds it but unsigned. Slow, so only by hand or
   # with [phone] in the commit message.

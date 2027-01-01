@@ -27,6 +27,7 @@ final class Trainer {
   private(set) var launched = false
   /// Goes up with every press of the Action button, so the screen comes back to the set it's about.
   private(set) var presses = 0
+  private var pauseChanged = 0.0
 
   static var now: Double { Date().timeIntervalSince1970 * 1000 }
 
@@ -43,6 +44,7 @@ final class Trainer {
     session = Disk.read(Session.self, .session)
     phone.onPlan = { [weak self] in self?.take($0) }
     phone.onReady = { [weak self] in self?.catchUp() }
+    health.onPause = { [weak self] in self?.follow($0) }
     phone.start()
     if let left = session {
       // Left behind hours ago, such as when the battery ran out, so it ended with the last thing done.
@@ -118,7 +120,6 @@ final class Trainer {
         tap(.click)
       } else if session?.pausedAt != nil {
         resume()
-        tap(.start)
       } else if session?.just == true {
         tickNext()
       } else {
@@ -169,13 +170,35 @@ final class Trainer {
   }
 
   func pause() {
+    guard session != nil, session?.pausedAt == nil else { return }
     change { $0.pause($1) }
+    pauseChanged = Trainer.now
+    tap(.stop)
     health.pause()
   }
 
   func resume() {
+    guard session?.pausedAt != nil else { return }
     change { $0.resume($1) }
+    pauseChanged = Trainer.now
+    tap(.start)
     health.resume()
+  }
+
+  /// Paused or resumed outside our own screens: by the workout card in the Smart Stack, or by pressing the crown and
+  /// the side button together. Without this the watch would pause and our clocks would run on.
+  private func follow(_ how: Health.Pause) {
+    guard let session else { return }
+    switch how {
+    case .asked:
+      // The same press can also reach us as PauseWorkout, and twice would undo it.
+      guard Trainer.now - pauseChanged > 1000 else { return }
+      if session.pausedAt == nil { pause() } else { resume() }
+    case .paused:
+      if session.pausedAt == nil { change { $0.pause($1) }; pauseChanged = Trainer.now }
+    case .running:
+      if session.pausedAt != nil { change { $0.resume($1) }; pauseChanged = Trainer.now }
+    }
   }
 
   func end(_ keep: Session.Keep) {
@@ -278,11 +301,13 @@ final class Trainer {
   }
 
   private func tellPhone() {
-    phone.live(session.map { PhoneLink.Live(id: $0.workout.id, title: $0.workout.title, startedAt: $0.workout.startedAt) })
+    phone.live(session.map { Live($0) })
   }
 
   private func store() {
-    if let session { Disk.write(session, .session) }
+    guard let session else { return }
+    Disk.write(session, .session)
+    tellPhone()
   }
 
   // MARK: - Clocks

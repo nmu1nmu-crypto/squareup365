@@ -12,12 +12,14 @@ import { easierLine, readFromWatch, readLive, watchPlan, type WatchLive } from '
 type Link = {
   state(): Promise<{ paired: boolean; installed: boolean }>;
   live(): Promise<string | null>;
+  /** Asks the watch to send every set as it's done. It does so for 20 minutes. */
+  follow(): Promise<void>;
   /** Finished workouts that arrived, also while the app was closed. They stay there until `clear`. */
   inbox(): Promise<{ file: string; json: string }[]>;
   clear(files: string[]): Promise<void>;
   send(plan: string): Promise<boolean>;
 };
-const native = requireOptionalNativeModule<InstanceType<typeof NativeModule<{ onChange(): void }>> & Link>('WatchLink');
+const native = requireOptionalNativeModule<InstanceType<typeof NativeModule<{ onChange(): void; onReach(): void }>> & Link>('WatchLink');
 
 type Watch = { paired: boolean; installed: boolean; live: WatchLive | null; /** The watch's workout that was put aside to use the phone. */ aside: string | null };
 export const useWatch = create<Watch>(() => ({ paired: false, installed: false, live: null, aside: null }));
@@ -74,6 +76,12 @@ const refresh = () => {
 };
 
 const WAIT = 1500;
+/** Shorter than the 20 minutes the watch goes on for. */
+const ASK_AGAIN = 10 * 60_000;
+/** Only while the app is in view, because each message from the watch wakes it. */
+const follow = () => {
+  if (AppState.currentState === 'active') native?.follow().catch(() => undefined);
+};
 /** Keeps the watch in step with the routines here, and brings back what it finished. */
 export function useWatchLink(): void {
   useEffect(() => {
@@ -83,14 +91,17 @@ export function useWatchLink(): void {
       clearTimeout(timer);
       timer = setTimeout(() => void refresh(), WAIT);
     };
-    void refresh();
-    const subs = [native.addListener('onChange', () => void refresh()), AppState.addEventListener('change', (s) => s === 'active' && void refresh())];
+    const opened = () => void refresh().then(follow);
+    opened();
+    const again = setInterval(follow, ASK_AGAIN);
+    const subs = [native.addListener('onChange', () => void refresh()), native.addListener('onReach', follow), AppState.addEventListener('change', (s) => s === 'active' && opened())];
     const stop = useStore.subscribe((s, p) => {
       // Sets ticked in a live workout change nothing for the watch.
       if (s.profile !== p.profile || s.routines !== p.routines || s.workouts !== p.workouts || s.customExercises !== p.customExercises || s.hydrated !== p.hydrated) soon();
     });
     return () => {
       clearTimeout(timer);
+      clearInterval(again);
       stop();
       subs.forEach((x) => x.remove());
     };

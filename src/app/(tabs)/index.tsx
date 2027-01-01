@@ -5,6 +5,7 @@ import { BodyMap } from '@/components/body-map';
 import { Poster } from '@/components/demo';
 import { Icon } from '@/components/icon';
 import { LiveWorkout } from '@/components/live-workout';
+import { OnWatch } from '@/components/on-watch';
 import { Joined } from '@/components/superset';
 import { SwipeList, SwipeRow } from '@/components/swipe-row';
 import { Button, Card, Columns, IconButton, LinkRow, RoundButton, Row, Screen, T } from '@/components/ui';
@@ -30,7 +31,7 @@ import { partLevels } from '@/lib/trainer';
 import { nextRoutine, opening } from '@/lib/training';
 import type { PlanItem, Workout } from '@/lib/types';
 import { offerUndo } from '@/lib/undo';
-import { useOnWatch, useWatch } from '@/lib/watch';
+import { useOnWatch } from '@/lib/watch';
 import { dateKey, nextPlanned, progressOf, roundOf, thisWeek, type SessionDay, type WeekDay, type When } from '@/lib/week';
 
 /** What to do today. While a workout is going, it is the workout. */
@@ -85,17 +86,7 @@ function Today() {
   let card: ReactNode;
   let list: PlanItem[] = [];
   if (onWatch && !practising()) {
-    card = (
-      <Card style={styles.card}>
-        <View style={{ gap: 4 }}>
-          <T v="strong" tone="accent" style={{ fontSize: 13 }}>On your watch now</T>
-          <T v="title" header>{onWatch.title.trim() || 'Workout'}</T>
-          <T>Started {timeOf(onWatch.startedAt)}. Your sets appear here when you finish.</T>
-        </View>
-        <T v="small">Watch lost or flat? You can start on the phone instead.</T>
-        <Button kind="quiet" label="Use the phone instead" onPress={() => useWatch.setState({ aside: onWatch.id })} style={styles.round} />
-      </Card>
-    );
+    card = <OnWatch live={onWatch} />;
   } else if (bySession && !session) {
     card = (
       <Card style={{ backgroundColor: '#000', borderRadius: 26 }}>
@@ -215,6 +206,7 @@ function Today() {
             {buttons}
           </Row>
         }>
+        {onWatch && !practising() && <OnWatch live={onWatch} />}
         <SessionList sessions={sessions} next={round.next} below={ORDER_BUTTON} onOpen={(d) => setPicked(d.at)} onStart={(d) => start(sessionOf(d.routine, d.items))} />
         <Button kind="quiet" icon="swap" label="Change the order" onPress={() => setOrdering(true)} style={styles.round} />
         <SessionOrderSheet open={ordering} sessions={sessions} started={round.done > 0} onClose={() => setOrdering(false)} />
@@ -236,6 +228,7 @@ function Today() {
             {buttons}
           </Row>
         }>
+        {onWatch && !practising() && <OnWatch live={onWatch} />}
         <WeekList week={week} onOpen={(d) => setPicked(d.at)} onStart={(d) => start(sessionOf(d.routine!, d.items))} />
         {!planned && <Button icon="today" label="Plan my week" onPress={() => router.push('/plan')} style={styles.round} />}
         {quickStart}
@@ -285,8 +278,6 @@ function Today() {
     </Screen>
   );
 }
-
-const timeOf = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 /** A finished workout, with what to do after it below. */
 function DoneCard({ workout: w, kicker, children }: { workout: Workout; kicker: string; children: ReactNode }) {

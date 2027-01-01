@@ -206,3 +206,24 @@ private func session(_ items: [Plan.Item]) -> Session {
   let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(w)) as! NSDictionary
   #expect(try written == JSONSerialization.jsonObject(with: fixture("workout")) as! NSDictionary)
 }
+
+@Test func tellsThePhoneWhereItIs() throws {
+  var s = Session(card: plan([item("bench", 2, 8, 60), item("raise", 1, 12, 8)]).cards[0], plan: plan([item("bench", 2, 8, 60), item("raise", 1, 12, 8)]), now: t0)
+  let fresh = Live(s)
+  #expect(fresh.at == 0 && !fresh.resting && fresh.pausedAt == nil && fresh.rows.map(\.done) == [0, 0] && fresh.rows.map(\.of) == [2, 1])
+  s.setWeight(70, t0)
+  #expect(Live(s) == fresh)
+  _ = s.finishSet(t0 + 1000)
+  #expect(Live(s).resting && Live(s).rows[0].done == 1)
+  s.pause(t0 + 2000)
+  #expect(Live(s).pausedAt == t0 + 2000)
+  s.resume(t0 + 5000)
+  #expect(Live(s).pausedAt == nil && Live(s).pausedMs == 3000)
+}
+
+/// Read by tests/watch.test.ts as well.
+@Test func liveMatchesWhatThePhoneReads() throws {
+  let live = try JSONDecoder().decode(Live.self, from: fixture("live"))
+  let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(live)) as! NSDictionary
+  #expect(try written == JSONSerialization.jsonObject(with: fixture("live")) as! NSDictionary)
+}

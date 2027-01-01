@@ -155,11 +155,11 @@ struct Ring<Inside: View>: View {
 
 extension View {
   /// A title on the clock's own line. The system's sits on a line below it, which a small watch can't spare.
-  func heading(_ words: String?) -> some View {
+  func heading(_ words: String?, besideButton: Bool = false) -> some View {
     overlay {
       GeometryReader { space in
         let line = space.safeAreaInsets.top
-        if let words { Heading(words: words).frame(width: space.size.width * 0.6, height: line, alignment: .leading).padding(.leading, line * 0.35).offset(y: -line + max(0, line - 32) * 0.3) }
+        if let words { Heading(words: words).frame(width: space.size.width * (besideButton ? 0.36 : 0.6), height: line, alignment: .leading).padding(.leading, besideButton ? space.size.width * 0.27 : line * 0.35).offset(y: -line + max(0, line - 32) * 0.3) }
       }
       .allowsHitTesting(false)
     }

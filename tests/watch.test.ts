@@ -87,16 +87,19 @@ it('turns away anything broken', () => {
   expect(readFromWatch(fromWatch(), Date.now())!.workout.updatedAt).toBeGreaterThan(Date.now() - 1000);
 });
 
+// The watch app's own tests read and write the same files (tests/watch).
+const fixture = (name: string) => join(__dirname, 'watch/Tests/WatchCoreTests/Fixtures', `${name}.json`);
+
 it('reads what the watch is doing, and forgets it after some hours', () => {
-  const live = { id: 'w', title: 'Push day', startedAt: now };
-  expect(readLive(JSON.stringify(live), now + 60_000)).toEqual(live);
-  expect(readLive(JSON.stringify(live), now + 7 * 3_600_000)).toBeNull();
+  const live = readLive(readFileSync(fixture('live'), 'utf8'), now + 60_000)!;
+  expect(live).toMatchObject({ id: 'w1', title: 'Push day', startedAt: now, pausedMs: 30_000, pausedAt: null, resting: true, just: false, at: 0 });
+  expect(live.rows.map((r) => `${r.exerciseId} ${r.done}/${r.of}`)).toEqual(['bench-press 1/3', 'plank 0/2']);
+  // From a watch app older than this one.
+  expect(readLive(JSON.stringify({ id: 'w', title: 'Push day', startedAt: now }), now + 60_000)).toEqual({ id: 'w', title: 'Push day', startedAt: now, pausedMs: 0, pausedAt: null, resting: false, just: false, at: null, rows: [] });
+  expect(readLive(readFileSync(fixture('live'), 'utf8'), now + 7 * 3_600_000)).toBeNull();
   expect(readLive('null', now)).toBeNull();
   expect(easierLine(['4 h 50 min of sleep last night, and your usual is 7 h.'])).toBe('4 h 50 min of sleep last night. Go lighter if you need to.');
 });
-
-// The watch app's own tests read and write the same two files (tests/watch).
-const fixture = (name: string) => join(__dirname, 'watch/Tests/WatchCoreTests/Fixtures', `${name}.json`);
 
 it('sends a plan the watch app can read', () => {
   const plan = `${JSON.stringify(watchPlan(own, 'Slept badly. Go lighter if you need to.', ['old'], now), null, 1)}\n`;
