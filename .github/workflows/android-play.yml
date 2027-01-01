@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-play-${{ github.sha }}
+  group: android-play-${{ github.ref }}
 
 jobs:
   # No secrets here, because it uses an action from outside GitHub and Google.
@@ -64,3 +64,61 @@ jobs:
           path: build/screens
           retention-days: 14
 
+  bundle:
+    name: Build for Google Play
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: npm ci
+      - name: Build the app bundle
+        env:
+          ANDROID_KEYSTORE_BASE64: ""
+          ANDROID_KEYSTORE_PASSWORD: ""
+        run: |
+          node -e "const f='app.json',a=JSON.parse(fs.readFileSync(f));a.expo.android.versionCode=${{ github.run_number }};fs.writeFileSync(f,JSON.stringify(a,null,2))"
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew bundleRelease --no-daemon
+      - name: Sign it
+        id: sign
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Built, but not signed for Google Play. Set the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (README.md)."
+            exit 0
+          fi
+          mkdir -p build
+          cp android/app/build/outputs/bundle/release/app-release.aab build/squareUpGym.aab
+          bash scripts/sign-aab.sh build/squareUpGym.aab
+          echo "done=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.done
+        with:
+          name: squareUpGym-android-${{ github.run_number }}
+          path: build/squareUpGym.aab
+          retention-days: 14
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Send it to the internal testers
+        if: steps.sign.outputs.done && github.event_name == 'workflow_dispatch'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so upload the .aab from this run's page to Play Console by hand."
+          else
+            bundle exec fastlane android internal
+          fi

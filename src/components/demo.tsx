@@ -76,7 +76,11 @@ function useLoop(clip: string, on: boolean, fromStart = false) {
   return player;
 }
 
-/** A clip that leaves taps to what is under it. On Android the video reports each tap a second time, whatever its own pointerEvents says, so a view around it keeps them away. */
+/**
+ * A clip that leaves taps to what is under it. On Android the video copies each touch to React Native with its position
+ * measured from the video's own corner, so a finger that slides a little seems to have left the button and the tap is
+ * dropped. Its own pointerEvents doesn't stop that, but a view around it does.
+ */
 function Picture(props: VideoViewProps) {
   return (
     <View pointerEvents="none" collapsable={false} style={StyleSheet.absoluteFill}>
