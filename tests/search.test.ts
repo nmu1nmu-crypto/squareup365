@@ -38,6 +38,8 @@ describe('exercise search', () => {
     ['diamond push up', 'Close-grip push-up'],
     ['tricep dips floor', 'Floor triceps dip'],
     ['jump squats', 'Squat jump'],
+    ['full side plank', 'Full side plank'],
+    ['side bridge', 'Full side plank'],
     ['commando plank', 'Plank to push-up'],
     ['bear hold', 'Forearm bear plank'],
     ['plank', 'Plank'],
