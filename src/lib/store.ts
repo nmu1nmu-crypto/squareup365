@@ -15,7 +15,7 @@ import { listed, newId, opening, type Session, startSets, startWorkout, targetRe
 import { copiesOf, sessionOf, turnsOf, type ReadyCopy } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
 import type { WatchLive } from './watch-plan';
-import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, setRoutineSessions, settle, setWeek, thisWeek, untouched, type When } from './week';
+import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, setRoutineSessions, settle, setWeek, startWeek, thisWeek, untouched, type When } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
 export type TimerStyle = 'ring' | 'digits' | 'squares';
@@ -89,7 +89,8 @@ type Saved = { plan?: Plan | null };
 
 type Actions = {
   setDraftTheme(t: ThemeName): void;
-  completeOnboarding(p: Omit<Profile, 'updatedAt'>): void;
+  /** Ends setup. The week is the one they were shown, or without it one is made by our usual rules. */
+  completeOnboarding(p: Omit<Profile, 'updatedAt'>, week?: { day: number; copy: ReadyCopy }[]): void;
   updateProfile(p: Partial<Omit<Profile, 'updatedAt'>>): void;
   /** Turns a suggested week into routines on these weekdays, 0 for Monday. */
   planWeek(sessions: PlanSession[], weekdays: number[], from: 'setup' | 'gympal'): void;
@@ -310,9 +311,9 @@ export const useStore = create<State & Actions>()(
           }),
         moveSession: (from, to) => set((s) => (s.profile ? { profile: moveSession({ profile: s.profile, routines: s.routines }, from, to) } : s)),
         startRound: () => set((s) => (s.profile ? { profile: nextRound(s.profile, roundOf({ profile: s.profile, routines: s.routines }, s.workouts).endedAt ?? Date.now()) } : s)),
-        completeOnboarding: (p) => {
+        completeOnboarding: (p, week) => {
           const profile = { ...p, updatedAt: Date.now() };
-          set((s) => settle({ profile, routines: s.routines }, null));
+          set((s) => (week ? startWeek({ profile, routines: s.routines }, week) : settle({ profile, routines: s.routines }, null)));
         },
         updateProfile: (change) =>
           set((s) => {

@@ -1,6 +1,6 @@
 import type { BodyPart } from '@/data/exercises';
 import { splice } from './list';
-import { itemsOf } from './routine';
+import { itemsOf, type ReadyCopy } from './routine';
 import { DEFAULT_REST, SPREAD, weekdaysOf } from './setup';
 import { focusOf } from './trainer';
 import { buildPlan, finished, listed, newId, outdated, weekStart } from './training';
@@ -301,6 +301,18 @@ export function applyPlan(s: Weekly, sessions: PlanSession[], weekdays: number[]
   });
   const days = Array.from({ length: 7 }, (_, i) => made[weekdays.indexOf(i)]?.id ?? null);
   return { routines: [...made, ...kept], profile: withWeek(s.profile, { days, once: {}, turn: {}, madeAt: now }, now) };
+}
+
+/**
+ * A first week made from ready routines, one for each that differs, in place of any suggested before. They count as
+ * suggested, so a later plan replaces the ones nobody has changed.
+ */
+export function startWeek(s: Weekly, list: { day: number; copy: ReadyCopy }[], now = Date.now()): Weekly {
+  const kept = s.routines.map((r) => (untouched(r) && !r.deletedAt ? { ...r, deletedAt: now, updatedAt: now } : r));
+  const made = new Map<string, Routine>();
+  for (const { copy } of list) if (!made.has(copy.readyId)) made.set(copy.readyId, { id: newId(), ...copy, from: 'setup', madeAt: now, updatedAt: now });
+  const days = Array.from({ length: 7 }, (_, i) => made.get(list.find((d) => d.day === i)?.copy.readyId ?? '')?.id ?? null);
+  return { routines: [...made.values(), ...kept], profile: withWeek(s.profile, { days, once: {}, turn: {}, madeAt: now }, now) };
 }
 
 /** Before 24 December 2026 there was a "fitness" goal, with sets of 12. Endurance is the closest now. */

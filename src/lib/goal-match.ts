@@ -6,7 +6,7 @@ import { ON_EXPLORE, type ReadyCard } from './explore';
 import { plural } from './format';
 import { readyCopy, type ReadyCopy } from './routine';
 import { experienceOf, kitFor as kitOf, noEquipment, SPREAD, suits, weekdaysOf } from './setup';
-import { estimateMinutes, listed } from './training';
+import { estimateMinutes, listed, shorten } from './training';
 import type { Goal, PlanItem, Profile, Routine } from './types';
 import { weekRoutines } from './week';
 
@@ -43,12 +43,13 @@ export function routinesFor(kind: AimKind, profile: Profile): ReadyCard[] {
   return ON_EXPLORE.filter((r) => (rows.includes(r.category) || (!!goal && r.goal === goal)) && (!r.level || r.level === level) && workoutsOf(r).every((x) => canDo(x, profile))).sort((a, b) => score(a) - score(b));
 }
 
-export type GoalDay = { slot: Slot; day: number; copy: ReadyCopy; minutes: number };
+/** `was` is how long the routine on Explore takes, when it had to be shortened to the time they have. */
+export type GoalDay = { slot: Slot; day: number; copy: ReadyCopy; minutes: number; was?: number };
 export type GoalWeek = { days: GoalDay[]; title: string; why: string; cardio: number };
 
 const SLOT: Record<Slot, string> = { lift: 'lifting day', cardio: 'cardio day', hard: 'interval day', mobility: 'mobility day' };
 
-/** The week that serves a goal best with these days, this level and this equipment. Null when there is nothing they can lift. */
+/** The week that serves a goal best with these days, this level, this equipment and this much time. Null when there is nothing they can lift. */
 export function weekFor(kind: AimKind, profile: Profile): GoalWeek | null {
   if (kind === 'own') return null;
   const level = levelOf(profile);
@@ -76,7 +77,11 @@ export function weekFor(kind: AimKind, profile: Profile): GoalWeek | null {
     // With no cardio they can do here, that day is a walk outside.
     if (!ref) return [];
     const copy = readyCopy(ref)!;
-    return [{ slot, day: on[i], copy, minutes: estimateMinutes(copy.items, copy.restSeconds) }];
+    const day = { slot, day: on[i], copy, minutes: estimateMinutes(copy.items, copy.restSeconds) };
+    if (!profile.minutes || day.minutes <= profile.minutes) return [day];
+    const items = shorten(copy.items, profile.minutes, copy.restSeconds);
+    // The one name that promises a length.
+    return [{ ...day, copy: { ...copy, title: copy.title.replace('Forty Steady Minutes', 'Steady Minutes'), items }, minutes: estimateMinutes(items, copy.restSeconds), was: day.minutes }];
   });
   if (!days.length) return null;
   const parts = (['lift', 'hard', 'cardio', 'mobility'] as Slot[]).flatMap((s) => {

@@ -171,7 +171,7 @@ export default function Trainer() {
           <>
             <T v="strong">What’s today for?</T>
             <Segmented tight label="Goal" options={GOALS} value={goal} onChange={setGoal} />
-            <T v="small">{goalOf(goal).detail} {goal === profile.goal ? 'This is the goal in your profile.' : `Just for today. Your profile stays on ${goalOf(profile.goal).label}.`}</T>
+            <T v="small">{goalOf(goal).detail} {goal === profile.goal ? 'This is the training style in your profile.' : `Just for today. Your profile stays on ${goalOf(profile.goal).label}.`}</T>
             <T v="strong">How long have you got?</T>
             <Segmented label="Time" options={[...new Set([...MINUTES, minutes])].sort((a, b) => a - b).map((value) => ({ value, label: `${value} min` }))} value={minutes} onChange={setMinutes} />
             <T v="strong">How do you feel?</T>

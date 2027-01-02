@@ -12,14 +12,18 @@ import { BODY_PART_LABEL, BODY_PARTS, EXERCISES, getExercise, type Exercise, typ
 import { mediaFor } from '@/data/media';
 import { FIGURE } from '@/data/media.generated';
 import { dose, plural } from '@/lib/format';
+import { aimOf, CHOICES, keepGoal } from '@/lib/ask';
+import type { AimKind } from '@/lib/ask-types';
+import { weekFor } from '@/lib/goal-match';
 import { useBack, useLayout } from '@/lib/hooks';
-import { goalOf, GOALS, LEVELS, UNITS, WEEKDAYS } from '@/lib/options';
+import { LEVELS, UNITS, WEEKDAYS } from '@/lib/options';
 import { bestAddition, fits, kitFor, PRESETS, sameKit, SPREAD, SUGGESTED } from '@/lib/setup';
+import { dayNames } from '@/lib/routine';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { buildPlan, estimateMinutes, isGentle, startSets, targetReps } from '@/lib/training';
-import type { Body, Experience, Goal, Profile, Unit } from '@/lib/types';
+import type { Body, Experience, Goal, PlanItem, Profile, Unit } from '@/lib/types';
 
 type Step = 'start' | 'body' | 'level' | 'kit' | 'goal' | 'time' | 'week' | 'pick';
 /** The steps for each way to start. The first and last aren't questions, so they aren't counted. */
@@ -38,7 +42,9 @@ export default function Onboarding() {
   const [step, setStep] = useState<Step>('start');
   const [body, setBody] = useState<Body | null>(null);
   const [experience, setExperience] = useState<Experience>('new');
-  const [goal, setGoal] = useState<Goal>('muscle');
+  const [aim, setAim] = useState<AimKind | null>(null);
+  // How many reps and how much rest, for workouts built later.
+  const goal: Goal = aim === 'strength' ? 'strength' : aim === 'fitness' ? 'hiit' : 'muscle';
   const [place, setPlace] = useState<Place>('gym');
   const [kit, setKit] = useState<Pick<Profile, 'equipment' | 'dumbbells'>>({});
   const [unit, setUnit] = useState<Unit>('kg');
@@ -66,7 +72,9 @@ export default function Onboarding() {
   const base = { body: body ?? 'male', theme, unit, ...setup };
   const finishPlan = () => {
     const { setTodayView, weekView } = useStore.getState();
-    completeOnboarding({ ...base, goal, experience, minutes, weekdays, daysPerWeek: planned.daysPerWeek });
+    const profile = { ...base, goal, experience, minutes, weekdays, daysPerWeek: planned.daysPerWeek };
+    completeOnboarding(profile, weekFor(aim!, { ...profile, updatedAt: 0 })?.days);
+    keepGoal(aim!);
     if (anyDay) setTodayView(true, weekView);
   };
   const finishOwn = (ids: string[]) => {
@@ -84,7 +92,7 @@ export default function Onboarding() {
         <Button label={mode === 'own' ? 'Show my exercises' : 'Continue'} onPress={() => { setPicked(picked.filter((id) => usable.some((e) => e.id === id))); go(1); }} />
       </>
     ),
-    goal: <Button label="Continue" onPress={() => go(1)} />,
+    goal: <Button label={aim ? 'Continue' : 'Pick a goal to continue'} disabled={!aim} onPress={() => go(1)} />,
     time: <Button label={isPlannable(weekdays) ? (anyDay ? 'Suggest my sessions' : 'Suggest my week') : 'Pick at least 2 days'} disabled={!isPlannable(weekdays)} onPress={() => go(1)} />,
     week: (
       <>
@@ -147,12 +155,11 @@ export default function Onboarding() {
         </>
       )}
       {step === 'goal' && (
-        <Question title="What do you want most?" text="This sets how heavy and how long your sets are.">
-          <View accessibilityRole="radiogroup" accessibilityLabel="Goal" style={{ gap: 12 }}>
-            {GOALS.map((g) => <Choice key={g.value} on={goal === g.value} onPress={() => setGoal(g.value)} title={g.aim} detail={`${g.label}. ${g.detail}`} note={experience === 'new' && g.value === 'muscle' ? 'Suggested for beginners' : undefined} art={(on) => <GoalIcon goal={g.value} on={on} />} />)}
-          </View>
-          {experience === 'new' && <T>Sets of 10 are light enough to learn the moves and heavy enough to get stronger.</T>}
+        <Question title="What’s your goal?" text="Your week is built around it. You can change it later.">
           <T v="small" tone="muted">Talk to a doctor before starting if you have an injury or health condition.</T>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Goal" style={{ gap: 12 }}>
+            {CHOICES.filter((a) => a.kind !== 'own').map((a) => <Choice key={a.kind} on={aim === a.kind} onPress={() => setAim(a.kind)} title={a.title} detail={a.detail} art={(on) => <AimIcon kind={a.kind} on={on} />} />)}
+          </View>
         </Question>
       )}
       {step === 'time' && (
@@ -170,7 +177,7 @@ export default function Onboarding() {
           <TimePicker value={minutes} onChange={setMinutes} />
         </Question>
       )}
-      {step === 'week' && <Week setup={planned} weekdays={weekdays} anyDay={anyDay} chosenDays={weekdays.length !== suggested.days} usable={usable.filter((e) => !e.manual)} look={{ body: base.body, theme }} />}
+      {step === 'week' && <Week aim={aim!} setup={planned} weekdays={weekdays} anyDay={anyDay} chosenDays={weekdays.length !== suggested.days} usable={usable.filter((e) => !e.manual)} look={{ body: base.body, theme }} />}
       {step === 'pick' && (
         <>
           <View style={{ gap: 6 }}>
@@ -247,9 +254,9 @@ function Bars({ filled, on }: { filled: number; on: boolean }) {
   );
 }
 
-function GoalIcon({ goal, on }: { goal: Goal; on: boolean }) {
+function AimIcon({ kind, on }: { kind: AimKind; on: boolean }) {
   const t = useTheme();
-  return <Icon name={goalOf(goal).icon} size={28} color={on ? t.onAccent : t.text} />;
+  return <Icon name={aimOf(kind).icon} size={28} color={on ? t.onAccent : t.text} />;
 }
 
 function Bodies({ value, onChange }: { value: Body | null; onChange: (b: Body) => void }) {
@@ -294,31 +301,37 @@ function Thumb({ exercise, look }: { exercise: Exercise; look: Look }) {
 
 const WHO: Record<Experience, string> = { new: 'a beginner', some: 'an intermediate lifter', experienced: 'an advanced lifter' };
 
+type Suggested = { title: string; items: PlanItem[]; restSeconds?: number; day: number; was?: number };
+
 /** The whole suggested week, with the reasons, before anything is saved. */
-function Week({ setup, weekdays, anyDay, chosenDays, usable, look }: { setup: Parameters<typeof buildPlan>[0] & { minutes: number; experience: Experience }; weekdays: number[]; anyDay: boolean; chosenDays: boolean; usable: Exercise[]; look: Look }) {
-  const plan = buildPlan(setup);
-  const all = plan.sessions.flatMap((s) => s.items);
-  const missing = BODY_PARTS.filter((p) => !all.some((i) => getExercise(i.exerciseId)!.bodyPart === p));
+function Week({ aim, setup, weekdays, anyDay, chosenDays, usable, look }: { aim: AimKind; setup: Parameters<typeof buildPlan>[0] & { minutes: number; experience: Experience }; weekdays: number[]; anyDay: boolean; chosenDays: boolean; usable: Exercise[]; look: Look }) {
+  const best = weekFor(aim, { ...setup, ...look, weekdays, unit: 'kg', updatedAt: 0 });
+  // Equipment that no ready routine fits still gets a plan, by our usual rules.
+  const sessions: Suggested[] = best ? best.days.map((d) => ({ ...d.copy, day: d.day, was: d.was })) : buildPlan(setup).sessions.map((x, i) => ({ ...x, day: weekdays[i] }));
+  const outside = weekdays.filter((d) => best && !sessions.some((x) => x.day === d));
+  const all = sessions.flatMap((s) => s.items);
+  // Cardio and stretching weeks aren't meant to work every muscle.
+  const missing = aim === 'fitness' || aim === 'mobility' ? [] : BODY_PARTS.filter((p) => !all.some((i) => getExercise(i.exerciseId)!.bodyPart === p));
   // More equipment only helps when nothing they have trains that muscle. Otherwise it is the time that ran out.
-  const best = missing.some((p) => !usable.some((e) => e.bodyPart === p)) ? bestAddition(setup) : null;
-  const longest = Math.max(...plan.sessions.map((s) => estimateMinutes(s.items, s.restSeconds)));
-  const reps = targetReps(EXERCISES.find((e) => e.load !== 'bodyweight')!, setup);
+  const add = missing.some((p) => !usable.some((e) => e.bodyPart === p)) ? bestAddition(setup) : null;
+  const longest = Math.max(...sessions.map((s) => estimateMinutes(s.items, s.restSeconds)));
   return (
     <>
       <T v="title" header>{anyDay ? 'Your suggested sessions' : 'Your suggested week'}</T>
       <Columns>
         <Card tinted>
           <T><T v="strong">{plural(setup.daysPerWeek, anyDay ? 'session' : 'day')}, because</T> {chosenDays ? 'you chose it' : `it suits ${WHO[setup.experience]}`}.</T>
-          <T><T v="strong">Sets of {reps}, because</T> you want to {goalOf(setup.goal).aim.toLowerCase()}. {setup.goal === 'hiit' ? 'Short intervals follow the weights.' : setup.goal === 'endurance' ? 'Harder bodyweight moves use fewer.' : 'Most bodyweight moves use at least 10.'}</T>
+          <T><T v="strong">To {aimOf(aim).title.toLowerCase()}:</T> {best ? `${anyDay ? best.title.replace(/\bday(s?)\b/g, 'session$1') : best.title}. ${best.why}` : 'the closest plan your equipment allows.'}</T>
+          {outside.length > 0 && <T><T v="strong">{anyDay ? `${plural(outside.length, 'more time')} a week` : dayNames(outside)}:</T> a brisk walk, run or ride outside, because your equipment has no cardio.</T>}
           <T><T v="strong">{plural(usable.length, 'exercise')}</T> {usable.length === 1 ? 'fits' : 'fit'} the equipment you picked{longest < setup.minutes - 5 && `, which fills about ${longest} of your ${setup.minutes} minutes`}.</T>
-          {missing.length > 0 && <T><T v="strong">Not covered:</T> {missing.map((p) => BODY_PART_LABEL[p].toLowerCase()).join(', ')}.{best && ` ${kitLabel(best.kit)} would help most.`}</T>}
+          {missing.length > 0 && <T><T v="strong">Not covered:</T> {missing.map((p) => BODY_PART_LABEL[p].toLowerCase()).join(', ')}.{add && ` ${kitLabel(add.kit)} would help most.`}</T>}
         </Card>
         <>
-          {plan.sessions.map((s, i) => (
-            <Card key={s.title}>
+          {sessions.map((s, i) => (
+            <Card key={i}>
               <View>
-                <T v="heading" header>{anyDay ? `Session ${i + 1}` : WEEKDAYS[weekdays[i]]}: {s.title}</T>
-                <T v="small" tone="muted">{plural(s.items.length, 'exercise')}, about {estimateMinutes(s.items, s.restSeconds)} minutes</T>
+                <T v="heading" header>{anyDay ? `Session ${i + 1}` : WEEKDAYS[s.day]}: {s.title}</T>
+                <T v="small" tone="muted">{plural(s.items.length, 'exercise')}, about {estimateMinutes(s.items, s.restSeconds)} minutes{s.was && `. Shortened from ${s.was}`}</T>
               </View>
               {s.items.map((item) => {
                 const e = getExercise(item.exerciseId)!;

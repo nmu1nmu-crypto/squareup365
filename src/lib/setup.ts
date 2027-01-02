@@ -68,8 +68,8 @@ export const DEFAULT_REST = 90;
 
 /** What to start with for each level. Every big muscle group is trained at least twice a week. */
 export const SUGGESTED: Record<Experience, { days: Profile['daysPerWeek']; minutes: number; why: string }> = {
-  new: { days: 2, minutes: 30, why: 'Full body twice a week leaves time to recover.' },
-  some: { days: 4, minutes: 45, why: 'Upper and lower body, each trained twice.' },
+  new: { days: 2, minutes: 30, why: 'Twice a week leaves time to recover.' },
+  some: { days: 4, minutes: 45, why: 'Enough to keep improving, with days off to recover.' },
   experienced: { days: 5, minutes: 60, why: 'Shorter, more focused sessions.' },
 };
 /** Spreads training days out, 0 for Monday. */

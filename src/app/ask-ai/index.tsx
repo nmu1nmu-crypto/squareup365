@@ -5,7 +5,7 @@ import { Icon } from '@/components/icon';
 import { GoalFinds } from '@/components/goal-finds';
 import { LeaveOut } from '@/components/leave-out';
 import { Button, Card, Columns, Field, LinkRow, Picks, Row, Screen, Segmented, Switchy, T } from '@/components/ui';
-import { AIMS, aimOf, aimTitle, askAbout, askContext, isDue, keepGoal, problemWith, readCount, showCount, typedCount, type Asking } from '@/lib/ask';
+import { type AIMS, aimOf, aimTitle, askAbout, askContext, choiceOf, CHOICES, isDue, keepGoal, problemWith, readCount, showCount, typedCount, type Asking } from '@/lib/ask';
 import type { AimKind } from '@/lib/ask-types';
 import { remindAt } from '@/lib/check-in-alert';
 import { coachAvailable } from '@/lib/coach';
@@ -65,6 +65,9 @@ export default function AskAi() {
     setCounts({ start: shown(m, mine?.checks.at(-1)?.value ?? last), target: shown(m, mine?.target) });
   };
 
+  // Someone already losing weight carries on with the number they track.
+  const choose = (next: AimKind) => pick(aims.find((a) => a.kind !== 'own' && choiceOf(a.kind) === next)?.kind ?? next);
+
   const go = async () => {
     if (!asking) return;
     const wrong = (counts.start.trim() && start === undefined) || (counts.target.trim() && target === undefined) ? 'Check that number. It doesn’t look right.' : problemWith(asking.kind, start, target);
@@ -111,10 +114,10 @@ export default function AskAi() {
               {aims.map((a) => <LinkRow key={a.id} icon="ai" title={aimTitle(a)} detail={isDue(a, now) ? 'Time to check in' : `Check in on ${shortDate(a.checkAt)}`} onPress={() => router.push({ pathname: '/ask-ai/[id]', params: { id: a.id } })} />)}
             </Card>
           )}
-          <T v="heading" header>{kind ? 'Your goal' : aims.length ? 'Start another goal' : 'What’s your goal?'}</T>
-          {!kind && <T>Pick one to find a routine for it, or to check the routines you have.</T>}
+          <T v="heading" header>{kind ? 'Your goal' : aims.length ? 'Change your goal' : 'What’s your goal?'}</T>
+          {!kind && <T>{aims.length ? 'The same list as setup. Your week only changes if you say so.' : 'Pick one to find a routine for it, or to check the routines you have.'}</T>}
           <View accessibilityRole="radiogroup" accessibilityLabel="Goal" style={styles.grid}>
-            {AIMS.filter((a) => !kind || a.kind === kind).map((a) => <Goal key={a.kind} {...a} on={a.kind === kind} onPress={() => pick(a.kind)} />)}
+            {CHOICES.filter((a) => !kind || a.kind === choiceOf(kind)).map((a) => <Goal key={a.kind} {...a} on={!!(kind ?? aims[0]?.kind) && a.kind === choiceOf(kind ?? aims[0].kind)} onPress={() => choose(a.kind)} />)}
           </View>
           {kind && <Button kind="quiet" label="Pick a different goal" disabled={busy} onPress={() => setKind(null)} />}
           {kind && kind !== 'own' && <Segmented label="What to do" options={[{ value: 'find', label: 'Find a routine' }, { value: 'check', label: 'Check mine' }]} value={way} onChange={setWay} />}
@@ -130,7 +133,7 @@ export default function AskAi() {
           <>
             {measure && (
               <Card>
-                <T v="strong">{measure === 'bodyFat' ? 'Body fat' : 'Body weight'}</T>
+                {choiceOf(kind) === 'weight' ? <Segmented label="What to track" options={TRACKED} value={kind} onChange={pick} /> : <T v="strong">Body weight</T>}
                 <Row>
                   <Count label="Now" suffix={measure === 'bodyFat' ? '%' : unit} value={counts.start} onChange={(v) => setCounts({ ...counts, start: v })} />
                   <Count label="Target, if you have one" suffix={measure === 'bodyFat' ? '%' : unit} value={counts.target} onChange={(v) => setCounts({ ...counts, target: v })} />
@@ -165,6 +168,8 @@ export default function AskAi() {
     </Screen>
   );
 }
+
+const TRACKED: { value: AimKind; label: string }[] = [{ value: 'weight', label: 'Body weight' }, { value: 'fat', label: 'Body fat %' }];
 
 /** Asked once, before anything can be sent. */
 function Agree() {

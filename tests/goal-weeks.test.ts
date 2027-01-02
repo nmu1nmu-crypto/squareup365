@@ -1,12 +1,14 @@
 import { getExercise } from '@/data/exercises';
 import { FILLERS, LIFTS, MOBILITY, SPLITS } from '@/data/goal-weeks';
-import { AIMS } from '@/lib/ask';
+import { AIMS, CHOICES, choiceOf, keepGoal } from '@/lib/ask';
 import { isMyWeek, simplest, weekFor, type GoalWeek } from '@/lib/goal-match';
 import { MOVEMENTS } from '@/lib/movements';
 import { readyCopy } from '@/lib/routine';
 import { suits } from '@/lib/setup';
 import { useStore } from '@/lib/store';
-import { BIG, setsByPart } from '@/lib/training';
+import { runsOf } from '@/lib/superset';
+import { BIG, estimateMinutes, setsByPart } from '@/lib/training';
+import { applyPlan, mergeWeekly, untouched } from '@/lib/week';
 import type { Experience, Profile } from '@/lib/types';
 
 const KINDS = AIMS.map((a) => a.kind).filter((k) => k !== 'own');
@@ -86,4 +88,63 @@ test('using a week saves each routine once and puts them on the chosen days', ()
   // Doing it again uses the same ones.
   s().addGoalWeek(copies, null);
   expect(s().routines.length).toBe(before + 3);
+});
+
+describe('with little time', () => {
+  const MINUTES = [30, 45, 60, 90] as const;
+
+  test.each(KINDS)('%s workouts are cut to fit', (kind) => {
+    for (const minutes of MINUTES) for (const { where, p } of everyone) {
+      const full = weekFor(kind, p)!;
+      weekFor(kind, { ...p, minutes })!.days.forEach((d, i) => {
+        const who = { kind, where, minutes, experience: p.experience, days: p.daysPerWeek, id: d.copy.readyId };
+        expect({ ...who, ok: d.minutes <= minutes }).toEqual({ ...who, ok: true });
+        expect(d.copy.readyId).toBe(full.days[i].copy.readyId);
+        expect(d.was).toBe(full.days[i].minutes > minutes ? full.days[i].minutes : undefined);
+        if (!d.was) expect(d.copy).toEqual(full.days[i].copy);
+        // Still a workout, with cardio where there was some, and every superset whole.
+        expect({ ...who, ok: d.minutes >= minutes / 2 || !d.was }).toEqual({ ...who, ok: true });
+        const cardio = (x: typeof d) => x.copy.items.some((y) => getExercise(y.exerciseId)!.timed === 'cardio');
+        expect({ ...who, cardio: cardio(d) }).toEqual({ ...who, cardio: cardio(full.days[i]) });
+        for (const run of runsOf(d.copy.items)) if (d.copy.items[run[0]].group) expect(run.length).toBeGreaterThan(1);
+      });
+    }
+  });
+
+  test('the routine on Explore stays as it was', () => {
+    const before = estimateMinutes(readyCopy('lose-squat-bike')!.items, readyCopy('lose-squat-bike')!.restSeconds);
+    weekFor('weight', { ...base, minutes: 30 });
+    expect(estimateMinutes(readyCopy('lose-squat-bike')!.items, readyCopy('lose-squat-bike')!.restSeconds)).toBe(before);
+  });
+});
+
+describe('the week from setup', () => {
+  const s = useStore.getState;
+  const { updatedAt: _, ...p } = { ...base, daysPerWeek: 5 as const, minutes: 45 as const, weekdays: [0, 1, 2, 4, 5] };
+  const live = () => s().routines.filter((r) => !r.deletedAt);
+  beforeEach(() => useStore.setState({ profile: null, routines: [], aims: [] }));
+
+  test('is the one that was shown, with each routine once', () => {
+    const w = weekFor('weight', { ...p, updatedAt: 0 })!;
+    s().completeOnboarding(p, w.days);
+    expect(live().map((r) => r.readyId).sort()).toEqual([...new Set(w.days.map((d) => d.copy.readyId))].sort());
+    expect(s().profile!.week!.days.map((id) => live().find((r) => r.id === id)?.items)).toEqual([0, 1, 2, 3, 4, 5, 6].map((i) => w.days.find((d) => d.day === i)?.copy.items));
+    expect(isMyWeek(weekFor('weight', s().profile!)!, s().profile!, s().routines)).toBe(true);
+    keepGoal('weight');
+    expect(s().aims.map((a) => a.kind)).toEqual(['weight']);
+  });
+
+  test('makes way for the next plan, and for a backup that is newer', () => {
+    s().completeOnboarding(p, weekFor('weight', { ...p, updatedAt: 0 })!.days);
+    const mine = { profile: s().profile!, routines: s().routines };
+    expect(mine.routines.every(untouched)).toBe(true);
+    expect(applyPlan(mine, [{ title: 'A', note: '', items: [] }], [0], 'setup', Date.now() + 5).routines.filter((r) => !r.deletedAt).map((r) => r.title)).toEqual(['A']);
+    const theirs = { ...mine.profile, week: { days: Array(7).fill(null), madeAt: 1 } };
+    expect(mergeWeekly(mine, theirs, mine.routines, true).routines.filter((r) => !r.deletedAt)).toEqual([]);
+  });
+});
+
+test('body fat is part of losing weight', () => {
+  expect(CHOICES.map((a) => a.kind)).not.toContain('fat');
+  expect(AIMS.every((a) => CHOICES.some((c) => c.kind === choiceOf(a.kind)))).toBe(true);
 });

@@ -122,7 +122,7 @@ Added 29 December 2026. Exercises joined as a superset are done back to back, wi
 
 ## A week for each goal
 
-Added 29 December 2026. "Find a routine" under My goal suggests a whole week, put together from the routines on Explore, plus one simpler choice. The weeks are in `src/data/goal-weeks.ts`, `src/lib/goal-match.ts` fills them for someone's days, level and equipment, and `tests/goal-weeks.test.ts` checks every combination.
+Added 29 December 2026. "Find a routine" under My goal suggests a whole week, put together from the routines on Explore, plus one simpler choice. The weeks are in `src/data/goal-weeks.ts`, `src/lib/goal-match.ts` fills them for someone's days, level and equipment, and `tests/goal-weeks.test.ts` checks every combination. Since 2 January 2027 setup suggests the same week. A workout longer than the time someone has is shortened: steady cardio first, down to half of it next to lifting, then sets, down to two, then the last exercises. That order is a practical choice, not from a study.
 
 | Goal | With 2, 3, 4 and 5 days | Based on | How sure |
 | --- | --- | --- | --- |
