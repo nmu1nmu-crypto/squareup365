@@ -15,6 +15,7 @@ import { listed, newId, opening, type Session, startSets, startWorkout, targetRe
 import { copiesOf, sessionOf, turnsOf, type ReadyCopy } from './routine';
 import type { CustomExercise, Measure, Plan, PlanItem, PlanSession, Profile, Routine, SetEntry, Workout } from './types';
 import type { WatchLive } from './watch-plan';
+import { withNewDoses } from './new-doses';
 import { applyPlan, archive, changeDay, dropRoutine, editDay, moveDay, moveSession, nextRound, restore, roundOf, setRoutineDays, setRoutineSessions, settle, setWeek, startWeek, thisWeek, untouched, type When } from './week';
 
 /** How the set timer is drawn, and which time it shows. `auto` follows what you're doing. */
@@ -531,8 +532,9 @@ export const useStore = create<State & Actions>()(
     },
     {
       name: 'squareup365',
-      version: 3,
-      migrate: (saved, version) => {
+      version: 4,
+      migrate: (old, version) => {
+        const saved = version < 4 ? withNewDoses(old as State) : old;
         // Up to version 2 the big timer took over when a set started. Now the list stays, and the big timer is a tap away.
         const s = version < 3 ? { ...(saved as State), timerSmall: true } : (saved as State);
         if (version >= 2) return s;

@@ -201,7 +201,8 @@ describe('warm-ups, stretches and mobility', () => {
     for (const r of list) {
       expect(new Set(r.items.map((i) => i.exerciseId)).size).toBe(r.items.length);
       for (const e of exercises(r.id)) expect(e).toMatchObject({ level: 'Beginner', needs: [] });
-      for (const i of r.items) expect(i.reps).toBe(getExercise(i.exerciseId)!.target ?? 10);
+      // Full Body Stretch holds everything for 30 seconds, child's pose too.
+      for (const i of r.items) expect(i.reps).toBe(r.id === 'mobility-stretch' ? 30 : (getExercise(i.exerciseId)!.target ?? 10));
       expect(tipsFor(r)).toEqual(expect.arrayContaining([r.care!.feel, r.care!.ask]));
     }
   });

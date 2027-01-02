@@ -209,7 +209,7 @@ export function automatic(all: Exercise[], p: Setup): Exercise[] {
  */
 export function suitsGoal(pool: Exercise[], goal: Goal): Exercise[] {
   const wrong = (e: Exercise) =>
-    goal === 'endurance' ? e.load === 'barbell' && !e.small : goal === 'strength' && BIG.includes(e.bodyPart) && e.load === 'bodyweight' && !(e.target && e.target <= 8);
+    goal === 'endurance' ? e.load === 'barbell' && !e.small : goal === 'strength' && BIG.includes(e.bodyPart) && (e.target ?? (e.load === 'bodyweight' ? 10 : 0)) > 8;
   return pool.filter((e) => !wrong(e) || !pool.some((x) => x.bodyPart === e.bodyPart && !x.small && !wrong(x)));
 }
 
@@ -439,7 +439,7 @@ export function suggest(ex: Exercise, target: number, workouts: Workout[], setup
   if (ex.load === 'bodyweight') {
     const base = Math.max(target, last.target);
     // These are about moving comfortably, so they never push for more.
-    if (isGentle(ex)) return { kg: 0, reps: last.target, change: 'hold', reason: ex.stretch ? 'Same again. Go a little further only if it feels easy.' : 'Same again. Keep it gentle, and only do more if nothing hurt.' };
+    if (isGentle(ex)) return { kg: 0, reps: target, change: 'hold', reason: ex.stretch ? 'Same again. Go a little further only if it feels easy.' : 'Same again. Keep it gentle, and only do more if nothing hurt.' };
     if (ex.timed) {
       // Intervals on a machine stay the same length, and get harder by going faster.
       if (ex.timed === 'cardio' && !inRounds(ex) && history[0].entry.sets.length > 2) return { kg: 0, reps: target, change: 'hold', reason: last.hit && last.easy ? 'Same rounds again. Go a little faster.' : 'Same rounds again. Go hard, but finish every one.' };
@@ -490,6 +490,7 @@ export function makeSets(count: number, kg: number, reps: number): SetEntry[] {
 /**
  * An exercise as it opens in a workout: last time's numbers, or a starting suggestion when there are none or you
  * don't have those dumbbells here. The target is still the suggested one, so matching last time isn't taken for progress.
+ * A timed set that stopped before half its time doesn't come back: it was cut short, and would only be a wrong aim for next time.
  * `keep` also brings back sets you added last time.
  */
 export function opening(ex: Exercise, item: Pick<PlanItem, 'sets' | 'reps'>, workouts: Workout[], setup: Setup, keep: (routineId?: string) => boolean = () => false): WorkoutExercise {
@@ -504,7 +505,8 @@ export function opening(ex: Exercise, item: Pick<PlanItem, 'sets' | 'reps'>, wor
     targetReps: s.reps,
     sets: Array.from({ length: count }, (_, i) => {
       const { kg, reps } = last.sets[Math.min(i, last.sets.length - 1)];
-      return { id: newId(), kg, reps, rpe: null, done: false, old: { kg: true, reps: true } };
+      const cut = !!ex.timed && reps < s.reps / 2;
+      return { id: newId(), kg, reps: cut ? s.reps : reps, rpe: null, done: false, old: { kg: true, reps: !cut } };
     }),
   };
 }

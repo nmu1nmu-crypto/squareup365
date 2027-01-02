@@ -4,7 +4,7 @@ import { personalBests, weekSummary } from '@/lib/progress';
 import { PRESETS } from '@/lib/setup';
 import { listText, longLink, pack, readShared } from '@/lib/share';
 import { buildSession, recentSets } from '@/lib/trainer';
-import { buildPlan, estimateMinutes, monthStats, startSets, suggest, targetReps, timedReps, validateCoachPlan } from '@/lib/training';
+import { buildPlan, estimateMinutes, monthStats, opening, startSets, suggest, targetReps, timedReps, validateCoachPlan } from '@/lib/training';
 import type { Profile, SetEntry, Workout } from '@/lib/types';
 
 const message = (r: Parameters<typeof pack>[0], custom: Parameters<typeof pack>[1]) => listText(r, longLink(pack(r, custom)));
@@ -23,7 +23,7 @@ const log = (when: string, exerciseId: string, targetReps: number, sets: SetEntr
 describe('timed exercises', () => {
   it('start with a time, not reps, and carry no weight', () => {
     for (const e of EXERCISES.filter((x) => x.timed)) expect(e).toMatchObject({ load: 'bodyweight', startKg: 0, target: expect.any(Number) });
-    expect(targetReps(plank, { goal: 'strength' })).toBe(30);
+    expect(['plank', 'superman', 'side-plank', 'childs-pose'].map((id) => targetReps(getExercise(id)!, { goal: 'strength' }))).toEqual([60, 30, 30, 15]);
     expect([startSets(run), startSets(plank), startSets(bird), startSets(getExercise('calf-stretch')!)]).toEqual([1, 3, 2, 1]);
   });
   it('read as time', () => {
@@ -36,6 +36,12 @@ describe('timed exercises', () => {
     expect(suggest(plank, 30, [log('2026-12-10', 'plank', 40, [set(40), set(31)])])).toMatchObject({ reps: 40, change: 'hold' });
     expect(suggest(plank, 30, [log('2026-12-10', 'plank', 60, [set(60)])])).toMatchObject({ reps: 60, change: 'hold' });
     expect(suggest(run, 600, [log('2026-12-10', 'treadmill-run', 600, [set(600)])])).toMatchObject({ reps: 660, change: 'up' });
+  });
+  it('open at the full time again after a set that was cut short', () => {
+    const open = (...reps: number[]) => opening(plank, { sets: 3, reps: 60 }, [log('2026-12-10', 'plank', 60, reps.map((r) => set(r)))], { place: 'gym' }).sets.map((s) => [s.reps, s.old?.reps]);
+    expect(open(3, 2, 2)).toEqual([[60, false], [60, false], [60, false]]);
+    // An honest shorter hold is still last time's number.
+    expect(open(60, 45, 29)).toEqual([[60, true], [45, true], [60, false]]);
   });
   it('build up in small steps when done in rounds', () => {
     const ropes = getExercise('battle-ropes')!;
@@ -69,6 +75,19 @@ it('counts short rounds in seconds and long cardio in minutes', () => {
   expect(countLabel(run)).toBe('Minutes');
 });
 
+describe('the back extension bench', () => {
+  const bench = getExercise('hyperextension')!;
+  const done = (kg: number): Workout => log('2026-12-10', 'hyperextension', 10, [{ ...set(10), kg }]);
+  it('starts at 0 kg and keeps the plate you held, whatever dumbbells you own', () => {
+    const setup = { place: 'gym' as const, dumbbells: { gym: [4, 8] } };
+    const kg = (past: Workout[]) => opening(bench, { sets: 3, reps: 10 }, past, setup).sets.map((s) => s.kg);
+    expect(kg([])).toEqual([0, 0, 0]);
+    expect(kg([done(0)])).toEqual([0, 0, 0]);
+    expect(kg([done(15)])).toEqual([15, 15, 15]);
+    expect(loadLabel(bench, 0, 'kg')).toBe('Bodyweight');
+  });
+});
+
 describe('back care', () => {
   const profile: Profile = { body: 'male', goal: 'muscle', daysPerWeek: 5, place: 'gym', theme: 'green', unit: 'kg', updatedAt: 0 };
   it('has its own section of ten or more floor exercises', () => {
@@ -85,7 +104,7 @@ describe('back care', () => {
     for (const i of buildSession({ parts: ['core', 'back', 'quads'], minutes: 90, energy: 'high' }, profile, [])!.items) expect(manual).not.toContain(i.exerciseId);
     const items = ['push-up', 'plank', 'crunch', 'bird-dog'].map((exerciseId) => ({ exerciseId, sets: 3, reps: 10 }));
     const checked = validateCoachPlan({ sessions: [{ title: 'A', items }, { title: 'B', items }] }, { goal: 'muscle', place: 'gym', daysPerWeek: 2 })!;
-    expect(checked.sessions[0].items).toEqual([{ exerciseId: 'push-up', sets: 3, reps: 10 }, { exerciseId: 'plank', sets: 3, reps: 30 }, { exerciseId: 'crunch', sets: 3, reps: 10 }]);
+    expect(checked.sessions[0].items).toEqual([{ exerciseId: 'push-up', sets: 3, reps: 10 }, { exerciseId: 'plank', sets: 3, reps: 60 }, { exerciseId: 'crunch', sets: 3, reps: 10 }]);
   });
   it('never pushes for more', () => {
     expect(suggest(bird, 6, [log('2026-12-10', 'bird-dog', 6, [set(9), set(9)])])).toMatchObject({ reps: 6, change: 'hold' });
@@ -96,7 +115,7 @@ describe('stretch and mobility', () => {
   const stretches = EXERCISES.filter((e) => e.stretch);
   it('has moving ones for before training and timed holds for after', () => {
     expect(stretches).toHaveLength(27);
-    for (const e of stretches.filter((x) => x.stretch === 'after')) expect(e).toMatchObject({ timed: 'hold', target: 30, needs: [] });
+    for (const e of stretches.filter((x) => x.stretch === 'after')) expect(e).toMatchObject({ timed: 'hold', target: e.id === 'childs-pose' ? 15 : 30, needs: [] });
     expect(stretches.filter((e) => e.stretch === 'before').map((e) => e.id).sort()).toEqual(['adductor-rock-back', 'ankle-circles', 'ankle-rock', 'arm-circles', 'foam-roll-quads', 'hip-circles', 'hip-switch', 'leg-swings', 'open-book', 'shoulder-circles', 'thread-the-needle', 'wall-slide', 'worlds-greatest']);
   });
   it('never pushes for more, sets records or counts as training the muscle', () => {

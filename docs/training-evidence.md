@@ -59,6 +59,22 @@ Checked 24 December 2026. Long sessions have their own limits, below. Ski routin
 | Blue Run Ready and Red Run Ready: squats, lunges, a wall sit, bridges and core work, plus sideways leaps and squat jumps in Red only. Twice a week, starting 6 to 8 weeks before a ski trip | [Nuffield Health's physiotherapist](https://www.nuffieldhealth.com/article/how-to-prepare-your-body-for-the-skiing-season) and [Cleveland Clinic](https://health.clevelandclinic.org/ski-workout) both say 6 to 8 weeks and suggest squats, bridges, planks and side-to-side hops. Wall sits, sets and reps are our choice. We found no direct trial showing that exercises like these prevent ski injuries, and a [review of ski racers](https://pmc.ncbi.nlm.nih.gov/articles/PMC5386612) found none either, so the app doesn't promise it | Fair for fitness, weak for injuries |
 | Timed intervals rest at least as long as they work, up to 3 minutes | [FIU handout](https://push.fiu.edu/wp-content/uploads/2019/01/High_Intensity_Interval_Training___Efficient.3.pdf), [ACE](https://www.acefitness.org/continuing-education/certified/june-2025/8891/ask-ace-how-to-maximize-your-high-intensity-interval-training-workouts/) | Fair |
 
+## Starting amounts for holds and floor moves
+
+Checked 2 January 2027. These are the amounts an exercise starts with when someone adds it. Ready-made routines can ask for less, by level. Weighted lifts follow the goal instead, as above.
+
+| Exercise | Starts at | Websites say | How sure |
+| --- | --- | --- | --- |
+| Plank | 3 × 60 s | naeem's choice. Trainers say to build from 10 up to 60 seconds, and Stuart McGill says [three sets of 10](https://www.tomsguide.com/how-to/plank-exercise-how-long-do-you-need-to-hold-to-work-your-abs) is enough | High end. Beginner cards keep 20 to 30 |
+| Superman | 2 × 30 s | naeem's choice. [Healthline](https://www.healthline.com/health/fitness/superman-exercise) and [Cleveland Clinic](https://health.clevelandclinic.org/got-back-pain-try-superman-3-exercises/) count reps with a hold of a few seconds. [Fitbod](https://fitbod.me/exercises/superman-hold) has the long hold as its own exercise | No source found for 30 seconds |
+| Side plank from the knees | 2 × 30 s a side | naeem's choice. [HealthLink BC](https://www.healthlinkbc.ca/healthwise/side-plank-beginner): 6 seconds, 3 to 5 times. [ACE](https://www.acefitness.org/resources/pros/expert-articles/7077/low-back-exercises-stuart-mcgill-s-big-three/?topicScope=search): 10 seconds, about 8 times | High end |
+| Child’s pose | 1 × 15 s | naeem's choice. [ColumbiaDoctors](https://www.columbiadoctors.org/health-library/multimedia/child-s-pose/): 15 to 30 seconds, 2 to 4 times | Good |
+| Forearm bear plank | 2 × 20 s | [Peloton](https://www.onepeloton.com/blog/bear-plank), for the version on the hands: 10 to 30 seconds | Fair |
+| Bird dog | 2 × 8 a side | [Kaiser Permanente](https://healthy.kaiserpermanente.org/health-wellness/health-encyclopedia/he.low-back-pain-exercises.ad1482): 8 to 12. ACE: about 8 | Good |
+| Curl-up | 2 × 8 | Kaiser Permanente: 8 to 12. ACE: about 8, held for 10 seconds | Good |
+| Lying back extension | 2 × 8 | [NHS, Wigan](https://www.wwl.nhs.uk/media/.leaflets/6214e7c8e2e1f0.63708939.pdf): 10 | Good |
+| Back extension bench | 3 × 10, 0 kg | [Fitness Volt](https://fitnessvolt.com/45-degree-hyperextension/): 6 to 15, and add a weight once 15 feel solid | Fair |
+
 ## Mobility
 
 Added 25 December 2026. The Warm-up & Stretch and Mobility routines on Explore aren't strength or cardio training, so the rules above don't apply to them. `tests/ready-routines.test.ts` checks these instead.

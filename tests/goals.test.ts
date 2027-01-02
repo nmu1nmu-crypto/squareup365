@@ -26,7 +26,9 @@ describe('the four goals', () => {
     const reps = (id: string, goal: Profile['goal'], experience?: Profile['experience']) => targetReps(ex(id), { goal, experience });
     expect([reps('bench-press', 'strength'), reps('bench-press', 'strength', 'new'), reps('bench-press', 'muscle'), reps('machine-chest-press', 'endurance'), reps('bench-press', 'hiit')]).toEqual([6, 8, 10, 15, 10]);
     // Raises stay at 10 or more, hard bodyweight moves stay low and timed ones keep their time.
-    expect([reps('lateral-raise', 'strength'), reps('pull-up', 'endurance'), reps('bodyweight-squat', 'endurance'), reps('plank', 'endurance')]).toEqual([10, 6, 15, 30]);
+    expect([reps('lateral-raise', 'strength'), reps('pull-up', 'endurance'), reps('bodyweight-squat', 'endurance'), reps('plank', 'endurance')]).toEqual([10, 6, 15, 60]);
+    // The back extension bench starts without a weight, so it stays at 10 or more too.
+    expect([reps('hyperextension', 'strength'), reps('hyperextension', 'endurance')]).toEqual([10, 15]);
   });
   it('turn an old "fitness" profile into Endurance and leave its week alone', () => {
     const old = { ...profile, goal: 'fitness' as Profile['goal'] };
