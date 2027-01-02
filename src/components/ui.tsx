@@ -2,7 +2,7 @@ import { useFocusEffect, useScrollToTop } from 'expo-router';
 import { Children, createContext, use, useCallback, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type Ref } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLayout, useMenuSpace } from '@/lib/hooks';
+import { useAndroidKeyboard, useLayout, useMenuSpace } from '@/lib/hooks';
 import { type Host, pageScroll } from '@/lib/page-scroll';
 import { useTheme } from '@/lib/theme';
 import { Glow } from './glow';
@@ -187,9 +187,9 @@ export const ScrollLock = createContext<{ locked: boolean; lock: (on: boolean) =
  * stays put above the menu. `header` is a page's own title and buttons, which stay in view above everything that scrolls. `fill` stretches a short page down to the menu. On a page with no menu it stretches to the bottom, and that page must hide its header, because iOS lays the page out behind it. `hero` fills the top of a page that hides its header, out to the edges, and its `bar` of buttons stays in view over it. `tight` closes up the gaps on a page that has a lot to show at once. Left and
  * right insets matter on iPhone Duo, where the system bars can sit on the side of the screen.
  */
-export function Screen({ children, tab, header, footer, panel, float, hero, fill, tight }: PropsWithChildren<{ tab?: boolean; tight?: boolean; fill?: boolean; header?: ReactNode; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode; bar: ReactNode } }>) {
+export function Screen({ children, tab, header, footer, panel, float, hero, fill, tight, keep }: PropsWithChildren<{ /** Stays in view while the rest scrolls: above it, or beside it where there are two columns. It can grow until only `leave` points are left for the rest. Null when there is nothing to keep just now. */ keep?: { content: ReactNode; leave: number } | null; tab?: boolean; tight?: boolean; fill?: boolean; header?: ReactNode; footer?: ReactNode; panel?: ReactNode; float?: ReactNode; hero?: { color: string; content: ReactNode; bar: ReactNode } }>) {
   const t = useTheme();
-  const { two } = useLayout();
+  const { two, wide } = useLayout();
   const menu = useMenuSpace() + (float ? FLOAT_SPACE : 0);
   const under = useMenuSpace();
   const { top } = useSafeAreaInsets();
@@ -212,22 +212,37 @@ export function Screen({ children, tab, header, footer, panel, float, hero, fill
     };
   }, []));
   const edge = two ? 28 : tight ? 16 : 20;
+  const typing = useAndroidKeyboard();
+  const [room, setRoom] = useState(0);
+  const beside = !!keep && two;
+  const body = (
+    <ScrollView ref={scroll} onScroll={pinned ? (e) => { down.current = e.nativeEvent.contentOffset.y; setMoved(down.current > 2); } : undefined} scrollEventThrottle={32} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
+      {tab && !header && <Glow />}
+      {hero?.content}
+      <SafeAreaView edges={beside ? ['right'] : header ? (tab ? ['left', 'right'] : ['left', 'right', 'bottom']) : tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: edge }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 12, gap: 8 }, !!header && { paddingTop: tight ? 0 : 8 }, beside && { paddingLeft: 12 }, !!keep && !two && { paddingTop: 8 }]}>
+        <ScrollLock value={scrolling}>{children}</ScrollLock>
+      </SafeAreaView>
+    </ScrollView>
+  );
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       {/* The light stays behind a title that stays put, so the title never needs a background of its own. */}
       {tab && !!header && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}><Glow /></View>}
       {header && (
-        <SafeAreaView edges={['top', 'left', 'right']} style={{ borderBottomWidth: 1, borderColor: moved ? t.line : 'transparent' }}>
+        <SafeAreaView edges={['top', 'left', 'right']} style={{ borderBottomWidth: 1, borderColor: moved && (!keep || two) ? t.line : 'transparent' }}>
           <View style={[styles.header, { paddingHorizontal: edge }, !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 7, gap: 8 }]}>{header}</View>
         </SafeAreaView>
       )}
-      <ScrollView ref={scroll} onScroll={pinned ? (e) => { down.current = e.nativeEvent.contentOffset.y; setMoved(down.current > 2); } : undefined} scrollEventThrottle={32} scrollEnabled={!locked} scrollIndicatorInsets={{ bottom: tab && !footer && !panel ? menu : 0 }} contentInsetAdjustmentBehavior={tab || hero || fill ? 'never' : 'automatic'} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={fill && { flexGrow: 1 }}>
-        {tab && !header && <Glow />}
-        {hero?.content}
-        <SafeAreaView edges={header ? (tab ? ['left', 'right'] : ['left', 'right', 'bottom']) : tab ? ['top', 'left', 'right'] : fill ? ['top', 'left', 'right', 'bottom'] : ios ? ['left', 'right'] : footer ? ['left', 'right'] : ['left', 'right', 'bottom']} style={[styles.page, { paddingHorizontal: edge }, tab && !footer && !panel && { paddingBottom: 32 + menu }, fill && { flexGrow: 1, paddingBottom: (tab && menu) || 20 }, fill && !tab && { paddingTop: 10 }, tight && { paddingTop: 8, paddingBottom: 12, gap: 8 }, !!header && { paddingTop: tight ? 0 : 8 }]}>
-          <ScrollLock value={scrolling}>{children}</ScrollLock>
-        </SafeAreaView>
-      </ScrollView>
+      {keep === undefined ? body : (
+        <View onLayout={(e) => setRoom(e.nativeEvent.layout.height)} style={[styles.kept, beside && { flexDirection: 'row' }]}>
+          {keep && (
+            <SafeAreaView edges={two ? ['left'] : ['left', 'right']} style={[{ paddingLeft: edge, paddingRight: two ? 12 : edge }, two ? { flexGrow: wide ? 1 : 1.7, flexBasis: edge + 12, paddingBottom: 12 } : { borderBottomWidth: 1, borderColor: moved ? t.line : 'transparent' }, !two && room > 0 && { maxHeight: room - (typing ? 0 : keep.leave) }]}>
+              {keep.content}
+            </SafeAreaView>
+          )}
+          {beside ? <View style={{ flexGrow: 1, flexBasis: edge + 12 }}>{body}</View> : body}
+        </View>
+      )}
       {/* Keeps the clock on the card's colour once the hero has scrolled away, and then the buttons too. */}
       {hero && (
         <View pointerEvents="box-none" style={[styles.strip, moved && { backgroundColor: hero.color, borderColor: t.line }]}>
@@ -250,8 +265,9 @@ export function Screen({ children, tab, header, footer, panel, float, hero, fill
  * Two columns when there is room, otherwise one. They are equal, so the gap sits on the fold of an open
  * foldable, unless `lead` gives the first one extra room on windows too narrow to share evenly.
  */
-export function Columns({ children, lead, tight }: PropsWithChildren<{ lead?: boolean; tight?: boolean }>) {
-  const { two, wide } = useLayout();
+export function Columns({ children, lead, tight, single }: PropsWithChildren<{ lead?: boolean; tight?: boolean; /** One column even when there is room, as the other is kept in view by the page. */ single?: boolean }>) {
+  const { two: room, wide } = useLayout();
+  const two = room && !single;
   return (
     <View style={{ flexDirection: two ? 'row' : 'column', gap: two ? 24 : tight ? 8 : 16, alignItems: two ? 'flex-start' : 'stretch' }}>
       {Children.toArray(children).map((child, i) => (
@@ -310,6 +326,7 @@ const styles = StyleSheet.create({
   header: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: 7, gap: 16 },
   float: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 14 },
   page: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingTop: 20, paddingBottom: 32, gap: 16 },
+  kept: { flex: 1, width: '100%', maxWidth: 1240, alignSelf: 'center' },
   footer: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 24 },

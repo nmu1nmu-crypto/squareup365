@@ -53,6 +53,12 @@ export function useNow(intervalMs = 1000): number {
   return now;
 }
 
+/** The time for a live workout's clocks, which stands still while it is paused. */
+export function useWorkoutNow(intervalMs = 1000): number {
+  const now = useNow(intervalMs);
+  return useStore((s) => s.pausedAt) ?? now;
+}
+
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { CHECK_IN } from './check-in-alert';
 import { linesFor, setsLeft, soundOf, voiceOf } from './rest-lines';
-import { practising, useStore } from './store';
+import { practising, restDue, useStore } from './store';
 
 const CHANNEL = 'rest';
 /** On Android a sound belongs to its channel, so each spoken line has its own. They start with this. */
@@ -79,12 +79,13 @@ export function useRestAlert() {
       .then((all) => all.forEach(({ identifier }) => !identifier.startsWith(CHECK_IN) && cancelOne(identifier)))
       .catch(() => undefined);
     const stop = useStore.subscribe((s, prev) => {
-      if (s.restEndsAt === prev.restEndsAt && voiceOf(s.profile) === voiceOf(prev.profile)) return;
+      const [due, was] = [restDue(s), restDue(prev)];
+      if (due === was && voiceOf(s.profile) === voiceOf(prev.profile)) return;
       // A practice rest alerts nobody, and isn't the time to ask for permission.
       if (practising()) return;
-      if (s.restEndsAt && s.restEndsAt > Date.now()) void plan(s.restEndsAt).catch(() => undefined);
-      else if (!prev.restEndsAt || prev.restEndsAt > Date.now()) {
-        // Skipped. One that ran out is left alone, because its alert is only just arriving.
+      if (due && due > Date.now()) void plan(due).catch(() => undefined);
+      else if (!was || was > Date.now()) {
+        // Skipped or paused. One that ran out is left alone, because its alert is only just arriving.
         turn++;
         cancel();
       }

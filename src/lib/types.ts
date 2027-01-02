@@ -94,7 +94,7 @@ export type Workout = {
   restSeconds?: number;
   /** How hard it felt, from 1 to 10. */
   effort?: number | null;
-  /** How long it was paused, on the Apple Watch. */
+  /** How long it was paused, here or on the Apple Watch. A pause under way is added when it ends. */
   pausedMs?: number;
   updatedAt: number;
   /** Tombstone, so a delete on one device reaches the others. */

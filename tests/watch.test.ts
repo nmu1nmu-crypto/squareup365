@@ -108,10 +108,13 @@ describe('using the phone instead', () => {
     readLive(JSON.stringify({ id: 'spin', title: 'Spin', startedAt: Date.now() - 1_800_000, pausedMs: 0, resting: false, just: false, at: 0, rows: [{ e, done: 0, of: done.length }], workout: { id: 'spin', title: 'Spin', place: 'gym', startedAt: Date.now() - 1_800_000, routineId: 'pull', restSeconds: 60, exercises: [{ exerciseId: e, targetReps: 2700, sets: sets(...done) }] }, ...more }))!;
   beforeEach(() => useStore.setState({ active: null, running: null, restEndsAt: null, taken: null, profile, routines: [push, pull], workouts: [done], received: [] }));
 
-  it('carries on a paused ride, with the clock where it stood', () => {
+  it('keeps a paused ride paused, and goes on with the clock where it stood', () => {
     const now = Date.now();
     useStore.getState().takeOver(from({ pausedAt: now - 600_000, holdFrom: now - 1_500_000 }));
+    expect(useStore.getState()).toMatchObject({ pausedAt: now - 600_000, active: { pausedMs: 0 } });
+    useStore.getState().resume();
     const s = useStore.getState();
+    expect(s.pausedAt).toBeNull();
     expect(s.active).toMatchObject({ id: 'spin', title: 'Spin', routineId: 'pull', finishedAt: null });
     // 15 minutes ridden, then 10 minutes of pause that don't count.
     expect(Math.round((Date.now() - s.running!.startedAt) / 1000)).toBe(900);
@@ -128,6 +131,13 @@ describe('using the phone instead', () => {
     expect(s.active!.exercises[0].sets[1].old).toEqual({ kg: false, reps: true });
     expect(s.restEndsAt).toBe(now + 40_000);
     expect(s.running).toBeNull();
+  });
+
+  it('keeps what was left of a rest that was paused', () => {
+    const now = Date.now();
+    useStore.getState().takeOver(from({ resting: true, pausedAt: now - 300_000, restFrom: now - 320_000, restUntil: now - 260_000 }, 'one-arm-row', [true, false]));
+    useStore.getState().resume();
+    expect(Math.round((useStore.getState().restEndsAt! - Date.now()) / 1000)).toBe(40);
   });
 
   it('never replaces a workout on the phone', () => {

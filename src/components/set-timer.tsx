@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useState } from 'react';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { clock } from '@/lib/format';
-import { useAndroidKeyboard, useLayout, useMenuSpace, useNow } from '@/lib/hooks';
+import { useAndroidKeyboard, useLayout, useMenuSpace, useWorkoutNow } from '@/lib/hooks';
 import { spot } from '@/lib/practice';
 import { useStore, type TimerStyle } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -44,8 +45,8 @@ export function SetTimer(props: Props) {
 /** What the timer reads right now. */
 function useReading({ setLabel, target, startedAt, restSeconds }: Props) {
   const t = useTheme();
-  const now = useNow(250);
-  const { running, restStartedAt, restEndsAt, lastSetMs, timerShows } = useStore();
+  const now = useWorkoutNow(250);
+  const { running, restStartedAt, restEndsAt, pausedAt, lastSetMs, timerShows } = useStore();
   const resting = restEndsAt !== null;
   const left = resting ? Math.max(0, Math.ceil((restEndsAt - now) / 1000) * 1000) : restSeconds * 1000;
   const ms = { set: running ? now - running.startedAt : (lastSetMs ?? 0), rest: left, total: now - startedAt };
@@ -54,12 +55,13 @@ function useReading({ setLabel, target, startedAt, restSeconds }: Props) {
   const lap = { set: target ? target * 1000 : 60_000, rest: resting ? Math.max(1, restEndsAt - (restStartedAt ?? now)) : restSeconds * 1000, total: 3_600_000 }[shows];
   return {
     resting,
+    paused: pausedAt !== null,
     phase,
     ms,
     shows,
     time: clock(ms[shows]),
     fraction: shows === 'rest' ? Math.min(1, ms.rest / lap) : shows === 'set' && target ? Math.min(1, ms.set / lap) : (Math.max(0, ms[shows]) % lap) / lap,
-    label: shows === 'total' ? 'Total time' : shows === 'rest' ? (!resting ? 'Next rest' : left ? 'Rest' : 'Rest over') : resting ? 'Last set' : setLabel,
+    label: pausedAt !== null ? 'Paused' : shows === 'total' ? 'Total time' : shows === 'rest' ? (!resting ? 'Next rest' : left ? 'Rest' : 'Rest over') : resting ? 'Last set' : setLabel,
     color: resting ? t.rest : t.accent,
     onColor: resting ? t.onRest : t.onAccent,
   };
@@ -78,7 +80,7 @@ function Small(props: Props) {
   const above = typing ? 0 : menu;
   const going = r.phase !== 'total';
   const grows = going && height >= SHORT;
-  const label = r.shows === 'set' && !r.resting && props.load ? `${r.label} · ${props.load}` : r.label;
+  const label = r.shows === 'set' && !r.resting && !r.paused && props.load ? `${r.label} · ${props.load}` : r.label;
   return (
     <SafeAreaView edges={above ? ['left', 'right'] : ['left', 'right', 'bottom']} style={{ paddingBottom: above }}>
       <View style={[styles.small, { backgroundColor: t.card, borderColor: t.line }]}>
@@ -92,7 +94,8 @@ function Small(props: Props) {
             <T v="title" numberOfLines={1} style={{ fontSize: 24, lineHeight: 28 }}>{r.time}</T>
           </Pressable>
           {r.resting && !stacked && <RestSteps size="compact" />}
-          <Button ref={spot('action')} label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
+          <PauseButton paused={r.paused} color={r.color} onColor={r.onColor} size={48} />
+          <Button ref={spot('action')} kind={r.paused ? 'quiet' : 'primary'} label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ minHeight: 48, flexShrink: 1 }} />
         </View>
         {stacked && <RestSteps size="row" />}
       </View>
@@ -100,12 +103,31 @@ function Small(props: Props) {
   );
 }
 
+/** Stops every clock of the workout, and while it's paused, sets them going again. Then it is the bright button. */
+function PauseButton({ paused, color, onColor, size }: { paused: boolean; color: string; onColor: string; size: number }) {
+  const t = useTheme();
+  const { pause, resume } = useStore.getState();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={paused ? 'Resume workout' : 'Pause workout'}
+      onPress={() => {
+        if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        if (paused) resume();
+        else pause();
+      }}
+      style={({ pressed }) => [styles.pause, { width: size, height: size, backgroundColor: paused ? color : t.raised, opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={paused ? 'play' : 'pause'} size={22} color={paused ? onColor : t.text} />
+    </Pressable>
+  );
+}
+
 /** Seconds the rest changes by with each tap. */
 const REST_STEP = 10;
 
 /** Takes time off this rest, or adds to it. The voice, the alerts and the next set follow the new end. */
-function RestSteps({ size }: { size: 'full' | 'compact' | 'row' }) {
-  const shape = { full: { width: 68, minHeight: 54 }, compact: { minWidth: 46, minHeight: 48 }, row: { flex: 1, minHeight: 44, paddingVertical: 8 } }[size];
+function RestSteps({ size }: { size: 'full' | 'slim' | 'compact' | 'row' }) {
+  const shape = { full: { width: 68, minHeight: 54 }, slim: { width: 50, minHeight: 54 }, compact: { minWidth: 46, minHeight: 48 }, row: { flex: 1, minHeight: 44, paddingVertical: 8 } }[size];
   return (
     <View style={{ flexDirection: 'row', gap: size === 'compact' ? 6 : 8 }}>
       {[-REST_STEP, REST_STEP].map((step) => (
@@ -113,7 +135,7 @@ function RestSteps({ size }: { size: 'full' | 'compact' | 'row' }) {
           key={step}
           ref={step > 0 ? spot('plus10') : undefined}
           kind="quiet"
-          label={`${step < 0 ? '−' : '+'}${REST_STEP}${size === 'compact' ? '' : 's'}`}
+          label={`${step < 0 ? '−' : '+'}${REST_STEP}${size === 'compact' || size === 'slim' ? '' : 's'}`}
           spoken={`${step < 0 ? 'Take off' : 'Add'} ${REST_STEP} seconds of rest`}
           onPress={() => useStore.getState().adjustRest(step)}
           style={[{ paddingHorizontal: 6 }, shape]}
@@ -180,8 +202,10 @@ function Big(props: Props) {
           </View>
         </View>
         <View style={styles.row}>
-          {r.resting && <RestSteps size="full" />}
-          <Button label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ flex: 1, minHeight: 54 }} />
+          {/* Slimmer beside a long main button, so its words stay on one line. */}
+          {r.resting && <RestSteps size={props.action.length > 12 ? 'slim' : 'full'} />}
+          <PauseButton paused={r.paused} color={r.color} onColor={r.onColor} size={54} />
+          <Button kind={r.paused ? 'quiet' : 'primary'} label={props.action} onPress={props.onAction} color={r.color} onColor={r.onColor} style={{ flex: 1, minHeight: 54 }} />
         </View>
       </View>
     </SafeAreaView>
@@ -274,6 +298,7 @@ function Digits({ time, size }: { time: string; size: number }) {
 const styles = StyleSheet.create({
   small: { width: '94%', maxWidth: 620, alignSelf: 'center', justifyContent: 'center', gap: 8, marginVertical: 6, paddingLeft: 18, paddingRight: 7, paddingVertical: 5, minHeight: 60, borderRadius: 20, borderWidth: 1 },
   reading: { flex: 1, minHeight: 48, justifyContent: 'center' },
+  pause: { borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   progress: { position: 'absolute', top: -1, left: 20, right: 20 },
   smallRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   big: { borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderBottomWidth: 0 },
