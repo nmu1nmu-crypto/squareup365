@@ -1,6 +1,7 @@
 import { getExercise, type Exercise } from '@/data/exercises';
 import { shortRounds } from './format';
 import { nameOf, sessionOf } from './routine';
+import { voiceOf } from './rest-lines';
 import { DEFAULT_REST, weightsFor } from './setup';
 import { estimateMinutes, finished, listed, startWorkout } from './training';
 import type { PlanItem, Profile, Routine, SetEntry, Workout } from './types';
@@ -50,6 +51,8 @@ export type WatchPlan = {
   just: boolean;
   hideEffort: boolean;
   bySession: boolean;
+  /** Who counts down the rest. Missing when it's turned off. */
+  voice?: string;
   cards: WatchCard[];
   /** The round of sessions, in order. */
   sessions: { n: number; card: string; done: boolean }[];
@@ -128,6 +131,7 @@ export function watchPlan({ profile, routines, workouts }: Own, easier: string |
         return { date, card: day.routine && day.items.length ? planned(day.routine, day.items, date) : null, done: doneOn.has(date) };
       });
   const exercises = Object.fromEntries([...new Set(items.map((i) => i.exerciseId))].map((id) => [id, about(getExercise(id)!, items, profile)]));
+  const voice = voiceOf(profile);
   return {
     v: VERSION,
     unit: profile.unit,
@@ -138,6 +142,7 @@ export function watchPlan({ profile, routines, workouts }: Own, easier: string |
     just: !!profile.justTrain,
     hideEffort: !!profile.hideEffort,
     bySession: !!profile.bySession,
+    ...(voice && { voice: voice.id }),
     cards: [...cards.values()],
     sessions,
     days,

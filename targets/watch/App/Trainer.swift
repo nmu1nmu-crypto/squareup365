@@ -24,6 +24,12 @@ final class Trainer {
   private let phone = PhoneLink()
   private var alarm: Task<Void, Never>?
   private var idling: Task<Void, Never>?
+  private let speaker = Speaker()
+  private var talking: Task<Void, Never>?
+  /// The rest being counted down out loud, and by whom.
+  private var counted: (rest: Session.Rest, voice: String)?
+  /// Turned off on this watch only. Off on the phone is off here as well.
+  private(set) var quiet = UserDefaults.standard.bool(forKey: "quiet")
   private(set) var launched = false
   /// Goes up with every press of the Action button, so the screen comes back to the set it's about.
   private(set) var presses = 0
@@ -221,6 +227,7 @@ final class Trainer {
   private func leave() {
     session = nil
     asksIfTraining = false
+    countDown()
     alarm?.cancel()
     idling?.cancel()
     UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
@@ -297,6 +304,8 @@ final class Trainer {
     if receipt.v == Plan.version, let new = try? JSONDecoder().decode(Plan.self, from: data) {
       plan = new
       Disk.write(new, .plan)
+      // The voice may have changed.
+      countDown()
     } else if receipt.v == 0 {
       // The phone was erased or signed out.
       plan = nil
@@ -318,6 +327,7 @@ final class Trainer {
 
   /// Waits for the end of a rest or a hold, whichever is running, and for a watch left on by mistake.
   private func schedule() {
+    countDown()
     alarm?.cancel()
     idling?.cancel()
     let center = UNUserNotificationCenter.current()
@@ -347,6 +357,43 @@ final class Trainer {
         guard !Task.isCancelled, let self, self.session?.isIdle(Trainer.now) == true else { return }
         self.asksIfTraining = true
         self.tap(.notification)
+      }
+    }
+  }
+
+  func toggleVoice() {
+    quiet.toggle()
+    UserDefaults.standard.set(quiet, forKey: "quiet")
+    tap(.click)
+    countDown()
+  }
+
+  /// Plans what is said in the rest under way. Pausing, skipping or changing that rest cuts off what was being said.
+  /// One that ran out may still be saying its last word.
+  private func countDown() {
+    let now = Trainer.now
+    var new: (rest: Session.Rest, voice: String)?
+    if let s = session, s.pausedAt == nil, let rest = s.rest, let voice = plan?.voice, !quiet { new = (rest, voice) }
+    guard new?.rest != counted?.rest || new?.voice != counted?.voice else { return }
+    talking?.cancel()
+    let speaker = self.speaker
+    if let old = counted, old.rest.until > now { Task { await speaker.hush() } }
+    counted = new
+    guard let new, let lines = session?.lines(now), !lines.isEmpty else { return }
+    talking = Task {
+      await speaker.ready(new.voice)
+      for (line, at) in lines {
+        try? await Task.sleep(for: .milliseconds(max(0, at - Trainer.now)), tolerance: .milliseconds(50))
+        if Task.isCancelled { return }
+        // Held up while the watch was asleep, so it would be wrong by now.
+        guard Trainer.now - at < 1500 else { continue }
+        // On its own, so the end of the rest doesn't cut off the last word.
+        Task {
+          let heard = await speaker.say(line, new.voice)
+          #if DEBUG
+          Demo.said(line, late: Trainer.now - at, heard: heard)
+          #endif
+        }
       }
     }
   }

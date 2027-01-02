@@ -23,7 +23,7 @@ struct TrainingView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .onChange(of: trainer.presses) { page = .now }
-        .heading(page == .now && session.rest != nil && !session.just ? nil : title, besideButton: canPause)
+        .heading(page == .now && session.rest != nil && !session.just ? nil : title, besideButton: canPause || canMute)
         .toolbar {
           if page == .now, session.rest != nil, !session.just {
             ToolbarItem(placement: .topBarLeading) {
@@ -36,6 +36,12 @@ struct TrainingView: View {
               Button { trainer.pause() } label: { Image(systemName: "pause.fill").foregroundStyle(Look.amber) }
                 .tint(Look.raised)
                 .accessibilityLabel("Pause")
+            }
+          } else if canMute {
+            ToolbarItem(placement: .topBarLeading) {
+              Button { trainer.toggleVoice() } label: { Image(systemName: trainer.quiet ? "speaker.slash.fill" : "speaker.wave.2.fill").foregroundStyle(trainer.quiet ? Look.muted : look.ink) }
+                .tint(Look.raised)
+                .accessibilityLabel(trainer.quiet ? "Turn on rest voice" : "Turn off rest voice")
             }
           }
         }
@@ -52,6 +58,9 @@ struct TrainingView: View {
 
   /// Pause sits in the corner of the set, except in a rest, where taking back a set has that corner.
   private var canPause: Bool { page == .now && session.pausedAt == nil && !session.allDone && (session.rest == nil || session.just) }
+
+  /// The voice that counts down the rest. Just train has no rests.
+  private var canMute: Bool { page == .body && trainer.plan?.voice != nil && !session.just }
 
   private var title: String {
     switch page {

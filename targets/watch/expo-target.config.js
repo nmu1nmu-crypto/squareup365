@@ -7,6 +7,6 @@ module.exports = {
   bundleIdentifier: '.watchkitapp',
   deploymentTarget: '26.0',
   icon: '../../assets/icon.png',
-  frameworks: ['SwiftUI', 'HealthKit', 'WatchConnectivity', 'UserNotifications'],
+  frameworks: ['SwiftUI', 'HealthKit', 'WatchConnectivity', 'UserNotifications', 'AVFoundation'],
   entitlements: { 'com.apple.developer.healthkit': true },
 };

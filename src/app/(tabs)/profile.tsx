@@ -291,6 +291,7 @@ function Choice<V extends string | number>({ title, value, options, onChange, ..
 function RestVoices() {
   const t = useTheme();
   const voice = useStore((s) => voiceOf(s.profile)?.id ?? null);
+  const watch = useWatch((s) => s.paired);
   const pick = (id: RestVoice | null) => {
     useStore.getState().updateProfile(id ? { restVoice: id, muteRest: false } : { muteRest: true });
     if (id) say(id, 'ten');
@@ -311,7 +312,7 @@ function RestVoices() {
   };
   return (
     <View style={{ gap: 4 }}>
-      <T v="small">Speaks with 10 seconds left and again with 1 second left. Tap a voice to hear it.</T>
+      <T v="small">Speaks with 10 seconds left and again with 1 second left. Tap a voice to hear it.{watch && ' Your Apple Watch uses it too.'}</T>
       <View accessibilityRole="radiogroup" accessibilityLabel="Voice during rest">
         {VOICES.map((v) => row(v.id, v.name, v.about))}
         {row(null, 'Off', 'No voice')}

@@ -14,6 +14,8 @@ struct Plan: Codable, Equatable {
   var just = false
   var hideEffort = false
   var bySession = false
+  /// Who counts down the rest (`RestLine`). Missing when it's turned off on the phone.
+  var voice: String?
   var cards: [Card] = []
   var sessions: [Slot] = []
   var days: [Day] = []

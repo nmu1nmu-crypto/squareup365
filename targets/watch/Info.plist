@@ -8,6 +8,10 @@
 	<string>squareUpGym shows your heart rate, heart rate zone and calories while you train. They stay on your devices.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>squareUpGym saves your finished workouts, and how hard you said they felt, to Apple Health.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>WKBackgroundModes</key>
 	<array>
 		<string>workout-processing</string>

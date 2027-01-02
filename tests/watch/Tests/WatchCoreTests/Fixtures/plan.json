@@ -8,6 +8,7 @@
  "just": false,
  "hideEffort": false,
  "bySession": true,
+ "voice": "amelia",
  "cards": [
   {
    "id": "push",

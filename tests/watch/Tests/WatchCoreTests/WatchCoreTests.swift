@@ -75,6 +75,21 @@ private func session(_ items: [Plan.Item]) -> Session {
   #expect(s.rest == nil)
 }
 
+@Test func saysWhatIsLeftOfTheRest() {
+  var s = session([item("bench", 3, 8, 60)])
+  #expect(s.lines(t0).isEmpty)
+  s.finishSet(t0)
+  #expect(s.lines(t0).map(\.line) == [.ten, .next])
+  #expect(s.lines(t0).map(\.at) == [t0 + 80 * second, t0 + 89 * second])
+  #expect(s.lines(t0 + 85 * second).map(\.line) == [.next])
+  s.adjustRest(10, t0)
+  #expect(s.lines(t0).first?.at == t0 + 90 * second)
+  s.pause(t0 + 20 * second)
+  #expect(s.lines(t0 + 20 * second).isEmpty)
+  s.resume(t0 + 50 * second)
+  #expect(s.lines(t0 + 50 * second).first?.at == t0 + 120 * second)
+}
+
 @Test func aNewWeightCarriesOnButRepsDont() {
   var s = session([item("bench", 3, 8, 60)])
   #expect(s.set.oldKg && s.set.oldReps)
@@ -194,7 +209,7 @@ private func session(_ items: [Plan.Item]) -> Session {
 /// Written by tests/watch.test.ts, so both sides agree on what is sent.
 @Test func readsThePlanThePhoneSends() throws {
   let p = try JSONDecoder().decode(Plan.self, from: fixture("plan"))
-  #expect(p.v == Plan.version && p.sessions.count == 2 && p.look == .numbers)
+  #expect(p.v == Plan.version && p.sessions.count == 2 && p.look == .numbers && p.voice == "amelia")
   let s = Session(card: p.cards[0], plan: p, now: t0)
   #expect(s.workout.exercises.count == 4 && s.workout.exercises[1].group == 1 && s.exercises.count == 4)
   #expect(s.set.kg == 60 && s.set.oldKg)

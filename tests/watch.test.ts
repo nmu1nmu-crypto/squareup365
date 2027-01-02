@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { EXERCISES } from '@/data/exercises';
 import { MEDIA } from '@/data/media.generated';
 import { minutesOf } from '@/lib/progress';
+import { VOICES } from '@/lib/rest-lines';
 import { useStore } from '@/lib/store';
 import type { Profile, Routine, Workout } from '@/lib/types';
 import { collect } from '@/lib/watch';
@@ -147,6 +148,16 @@ describe('using the phone instead', () => {
     expect(useStore.getState().workouts.filter((w) => w.id === 'spin')).toHaveLength(1);
     expect(useStore.getState().workouts.find((w) => w.id === 'spin')!.exercises[0].exerciseId).toBe('exercise-bike');
   });
+});
+
+it('sends the voice for the rest, and none when it is off', () => {
+  const voice = (change: Partial<Profile>) => watchPlan({ ...own, profile: { ...profile, ...change } }, null, [], now).voice;
+  expect(voice({})).toBe('amelia');
+  expect(voice({ restVoice: 'archer' })).toBe('archer');
+  expect(voice({ muteRest: true })).toBeUndefined();
+  // The watch app carries its own copies.
+  const files = VOICES.flatMap((v) => [`rest_${v.id}_next.m4a`, `rest_${v.id}_ten.m4a`]);
+  expect(readdirSync(join(__dirname, '../targets/watch/voice')).sort()).toEqual(files.sort());
 });
 
 it('sends a plan the watch app can read', () => {

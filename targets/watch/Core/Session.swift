@@ -1,5 +1,13 @@
 import Foundation
 
+/// What is said during a rest. The phone's half is src/lib/rest-lines.ts, and the recordings are in targets/watch/voice.
+enum RestLine: String, CaseIterable {
+  case ten, next
+
+  /// How long before the end of the rest, in milliseconds.
+  var before: Double { self == .ten ? 10_000 : 1000 }
+}
+
 /// A workout in progress. It holds everything needed to carry on after the watch restarts, and is saved after every change.
 /// Nothing here reads the clock: each step is told the time, in milliseconds, so it can be tested.
 struct Session: Codable, Equatable {
@@ -84,6 +92,11 @@ struct Session: Codable, Equatable {
     guard pausedAt == nil else { return nil }
     if let holdFrom { return holdFrom + Double(holdTarget) * 1000 }
     return rest?.until
+  }
+  /// What is still to be said in this rest, and when. One that starts too short for a line leaves it out.
+  func lines(_ now: Double) -> [(line: RestLine, at: Double)] {
+    guard pausedAt == nil, let rest else { return [] }
+    return RestLine.allCases.map { ($0, rest.until - $0.before) }.filter { $0.at >= now }
   }
   /// Time to swap sides, half way through a timed set with two of them.
   var swapsAt: Double? {

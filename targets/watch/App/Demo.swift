@@ -17,6 +17,7 @@ enum Demo {
     plan.theme = environment["THEME"] ?? "green"
     plan.just = screen.hasPrefix("just")
     if screen == "easier" { plan.easier = Plan.Easier(date: Trainer.day(Trainer.now), text: "4 h 50 min of sleep last night. Go lighter if you need to.") }
+    if screen == "voice" { countOutLoud(trainer, plan); return true }
     if screen == "press" { pressThrough(trainer, plan) }
     if screen == "home" || screen == "easier" { trainer.pose(plan: plan, session: nil, stage: .home, saved: nil); return true }
     if screen == "empty" { trainer.pose(plan: nil, session: nil, stage: .home, saved: nil); return true }
@@ -87,12 +88,41 @@ enum Demo {
     exit(0)
   }
 
+  private static var heard: [String] = []
+  static func said(_ line: RestLine, late: Double, heard played: Bool) {
+    guard screen == "voice" else { return }
+    print("said \(line.rawValue), over \(Int(late)) ms after it was due, \(played ? "played" : "NOT PLAYED")")
+    heard.append(line.rawValue)
+  }
+
+  /// Sits through two short rests, one of them skipped, and says what was spoken (scripts/watch-screens.sh reads it).
+  private static func countOutLoud(_ trainer: Trainer, _ plan: Plan) {
+    var s = Session(card: plan.cards[0], plan: plan, now: Trainer.now)
+    s.workout.restSeconds = 12
+    trainer.pose(plan: plan, session: s, stage: .training, saved: nil)
+    Task {
+      trainer.change { $0.finishSet($1) }
+      try? await Task.sleep(for: .seconds(15))
+      let whole = heard == ["ten", "next"] && trainer.session?.rest == nil
+      trainer.change { $0.finishSet($1) }
+      try? await Task.sleep(for: .seconds(1))
+      trainer.skipRest()
+      try? await Task.sleep(for: .seconds(13))
+      let skipped = heard.count == 2
+      print("\(whole ? "ok" : "WRONG"): says both lines in a rest")
+      print("\(skipped ? "ok" : "WRONG"): says nothing once a rest is skipped")
+      print("voice finished")
+      exit(0)
+    }
+  }
+
   static let sample: Plan = {
     func item(_ e: String, _ sets: Int, _ reps: Int, _ kg: Double = 0, _ group: Int? = nil) -> Plan.Item {
       Plan.Item(e: e, target: reps, group: group, sets: Array(repeating: Plan.Numbers(kg: kg, reps: reps, old: true), count: sets))
     }
     var plan = Plan()
     plan.bySession = true
+    plan.voice = "amelia"
     plan.cards = [
       Plan.Card(id: "push", routineId: "push", title: "Push day", rest: 90, minutes: 25, items: [item("bench-press", 3, 8, 60), item("shoulder-press", 2, 10, 18, 1), item("lateral-raise", 2, 12, 8, 1), item("plank", 2, 45), item("exercise-bike", 1, 600)]),
       Plan.Card(id: "pull", routineId: "pull", title: "Pull day", rest: 90, minutes: 30, items: [item("one-arm-row", 3, 10, 22)]),

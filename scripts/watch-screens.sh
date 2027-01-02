@@ -29,6 +29,14 @@ shoot() { # <device> <folder> <screen>...
   done
   cat "$said" || true
   if grep -q WRONG "$said" || ! grep -q "session after" "$said"; then echo "::error::The Action button run failed on $2"; failed=1; fi
+  echo "$2: the voice in a rest"
+  said="$PWD/build/screens/$2-voice.txt"
+  for _ in 1 2; do
+    SIMCTL_CHILD_SCREEN=voice xcrun simctl launch --terminate-running-process --stdout="$said" "$device" $id >/dev/null
+    for _ in {1..60}; do grep -q "voice finished" "$said" 2>/dev/null && break 2; sleep 1; done
+  done
+  cat "$said" || true
+  if grep -q WRONG "$said" || ! grep -q "voice finished" "$said"; then echo "::error::The voice run failed on $2"; failed=1; fi
   xcrun simctl shutdown "$device"
   return $failed
 }
