@@ -6,7 +6,7 @@ import Foundation
 enum Demo {
   private static let environment = ProcessInfo.processInfo.environment
   private static let screen = environment["SCREEN"] ?? ""
-  static var page: TrainingView.Page? { ["body": .body, "end": .body, "list": .list, "justlist": .list][screen] }
+  static var page: TrainingView.Page? { ["body": .body, "nozones": .body, "end": .body, "list": .list, "justlist": .list][screen] }
   static var adjusts: Bool { screen == "adjust" }
   static var ends: Bool { screen == "end" }
 
@@ -24,7 +24,7 @@ enum Demo {
     let now = Trainer.now
     var s = Session(card: plan.cards[0], plan: plan, now: now - 866_000)
     let sets: Int = switch screen {
-    case "set", "adjust", "body", "end", "list", "none": 1
+    case "set", "adjust", "body", "nozones", "end", "list", "none": 1
     case "rest", "dim": 2
     case "next": 3
     case "superset": 3
@@ -44,7 +44,7 @@ enum Demo {
         let slow = 26 * sin(x / 9), quick = 9 * sin(x / 3.7)
         return 112 + slow + quick + x / 14
       }
-      trainer.health.pose(heart: 128, calories: 96, zone: screen == "cardio" ? 3 : 2, average: 117, highest: 152, line: line)
+      trainer.health.pose(heart: 128, calories: 96, zone: screen == "nozones" ? nil : screen == "cardio" ? 3 : 2, average: 117, highest: 152, line: line)
     }
     if screen == "effort" || screen == "summary" {
       while !s.finishSet(now) { s.endRest(now) }
