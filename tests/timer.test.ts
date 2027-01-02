@@ -60,6 +60,40 @@ describe('the set timer', () => {
     store().startRest();
     expect(store()).toMatchObject({ timerShows: 'total', timerStyle: 'squares' });
   });
+  it('stands still while paused, then goes on where it was', () => {
+    store().startSet('a');
+    jest.setSystemTime(T0 + 30_000);
+    store().pause();
+    jest.setSystemTime(T0 + 90_000);
+    store().pause();
+    expect(store().pausedAt).toBe(T0 + 30_000);
+    store().resume();
+    expect(store()).toMatchObject({ pausedAt: null, running: { setId: 'a', startedAt: T0 + 60_000 }, active: { pausedMs: 60_000 } });
+    store().startRest();
+    expect(store()).toMatchObject({ lastSetMs: 30_000, restEndsAt: T0 + 150_000 });
+    store().pause();
+    jest.setSystemTime(T0 + 100_000);
+    store().adjustRest(-10);
+    expect(store()).toMatchObject({ pausedAt: T0 + 90_000, restEndsAt: T0 + 140_000 });
+    store().resume();
+    expect(store()).toMatchObject({ restStartedAt: T0 + 100_000, restEndsAt: T0 + 150_000, active: { pausedMs: 70_000 } });
+  });
+  it('ends a pause with the next set or rest, and leaves it out of the finished time', () => {
+    store().startSet('a');
+    jest.setSystemTime(T0 + 10_000);
+    store().pause();
+    jest.setSystemTime(T0 + 30_000);
+    store().startRest();
+    expect(store()).toMatchObject({ pausedAt: null, lastSetMs: 10_000, restEndsAt: T0 + 90_000, active: { pausedMs: 20_000 } });
+    store().pause();
+    jest.setSystemTime(T0 + 35_000);
+    store().startSet('b');
+    expect(store()).toMatchObject({ pausedAt: null, active: { pausedMs: 25_000 }, running: { startedAt: T0 + 35_000 } });
+    store().pause();
+    jest.setSystemTime(T0 + 95_000);
+    expect(store().finish('time')).toMatchObject({ pausedMs: 85_000, finishedAt: T0 + 95_000 });
+    expect(store()).toMatchObject({ active: null, pausedAt: null });
+  });
   it('stops with the workout', () => {
     store().startSet('a');
     store().discard();

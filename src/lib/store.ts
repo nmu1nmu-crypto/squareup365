@@ -31,6 +31,8 @@ type State = {
   running: { setId: string; startedAt: number } | null;
   restStartedAt: number | null;
   restEndsAt: number | null;
+  /** When the live workout was paused, or null while it runs. Every clock stands at this time until it goes on. */
+  pausedAt: number | null;
   /** How long the last timed set took, in ms. */
   lastSetMs: number | null;
   timerStyle: TimerStyle;
@@ -128,6 +130,10 @@ type Actions = {
   /** Carries on here with the workout the watch is doing, its clocks where they stood. */
   takeOver(live: WatchLive): void;
   discard(): void;
+  /** Stops every clock of the live workout, until `resume` or the next set or rest. */
+  pause(): void;
+  /** Goes on with the set, the rest and the workout where they stood. */
+  resume(): void;
   /** Starts timing a set, which ends any rest. */
   /** `at` is when it started, if that wasn't just now. */
   startSet(setId: string, at?: number): void;
@@ -182,6 +188,7 @@ const initial: Omit<State, 'hydrated'> = {
   running: null,
   restStartedAt: null,
   restEndsAt: null,
+  pausedAt: null,
   lastSetMs: null,
   timerStyle: 'ring',
   timerShows: 'auto',
@@ -222,10 +229,28 @@ function publishExercises({ customExercises }: { customExercises: CustomExercise
   setCustomExercises(customExercises.map(toExercise));
 }
 
-const IDLE = { running: null, restStartedAt: null, restEndsAt: null, lastSetMs: null };
+const IDLE = { running: null, restStartedAt: null, restEndsAt: null, pausedAt: null, lastSetMs: null };
+
+type Clocks = Pick<State, 'active' | 'running' | 'restStartedAt' | 'restEndsAt' | 'pausedAt'>;
+/** The clocks with any pause over: everything moves on by as long as it lasted. */
+function resumed({ active, running, restStartedAt, restEndsAt, pausedAt }: Clocks): Clocks {
+  if (pausedAt === null) return { active, running, restStartedAt, restEndsAt, pausedAt };
+  const gone = Math.max(0, Date.now() - pausedAt);
+  const later = (at: number | null) => at && at + gone;
+  return {
+    active: active && { ...active, pausedMs: (active.pausedMs ?? 0) + gone },
+    running: running && { ...running, startedAt: running.startedAt + gone },
+    restStartedAt: later(restStartedAt),
+    restEndsAt: later(restEndsAt),
+    pausedAt: null,
+  };
+}
+
+/** When this rest will run out. Null without one, and while the workout is paused, because then nobody knows. */
+export const restDue = (s: Pick<State, 'restEndsAt' | 'pausedAt'>): number | null => (s.pausedAt === null ? s.restEndsAt : null);
 
 /** What the practice tour may change on screen. Everything the person has made is in here, so nothing done during the tour can stay. */
-const PRACTISED = ['profile', 'active', 'running', 'restStartedAt', 'restEndsAt', 'lastSetMs', 'timerShows', 'timerSmall', 'weekView', 'workouts', 'routines', 'customExercises', 'measures', 'aims'] as const satisfies (keyof State)[];
+const PRACTISED = ['profile', 'active', 'running', 'restStartedAt', 'restEndsAt', 'pausedAt', 'lastSetMs', 'timerShows', 'timerSmall', 'weekView', 'workouts', 'routines', 'customExercises', 'measures', 'aims'] as const satisfies (keyof State)[];
 type Practised = Pick<State, (typeof PRACTISED)[number]>;
 /** The person's own data while the practice tour has the screens. This is what gets saved on the device then, so closing the app halfway loses nothing. */
 let kept: Practised | null = null;
@@ -375,7 +400,7 @@ export const useStore = create<State & Actions>()(
         },
         tickExercise: (index, done) => editSets(null, index, (sets) => sets.map((s) => ({ ...s, done }))),
         finish: (keep = 'done') => {
-          const { active } = get();
+          const { active } = resumed(get());
           if (!active) return null;
           const now = Date.now();
           // Keep unticked sets inside exercises you started: a missed set is how progression knows to hold.
@@ -399,25 +424,30 @@ export const useStore = create<State & Actions>()(
           const { active, profile } = get();
           if (active || !profile || !live.workout) return;
           const now = Date.now();
-          // A pause ends here, because the phone has none.
-          const gone = live.pausedAt === null ? 0 : Math.max(0, now - live.pausedAt);
+          // Paused there, it stays paused here.
+          const { pausedAt, restUntil: restEndsAt } = live;
           const next = live.at === null ? undefined : live.workout.exercises.find((e) => e.exerciseId === live.rows[live.at!].exerciseId)?.sets.find((s) => !s.done);
-          const restEndsAt = live.restUntil === null ? null : live.restUntil + gone;
           set((s) => ({
-            active: { ...live.workout!, pausedMs: live.pausedMs + gone, updatedAt: now },
+            active: { ...live.workout!, pausedMs: live.pausedMs, updatedAt: now },
             ...IDLE,
+            pausedAt,
             timerShows: follow(s.timerShows),
-            ...(live.holdFrom !== null && next ? { running: { setId: next.id, startedAt: live.holdFrom + gone } } : restEndsAt !== null && restEndsAt > now && { restEndsAt, restStartedAt: (live.restFrom ?? now) + gone }),
+            ...(live.holdFrom !== null && next ? { running: { setId: next.id, startedAt: live.holdFrom } } : restEndsAt !== null && restEndsAt > (pausedAt ?? now) && { restEndsAt, restStartedAt: live.restFrom ?? now }),
             taken: live.id,
           }));
         },
         discard: () => set({ active: null, ...IDLE }),
-        startSet: (setId, at = Date.now()) => set((s) => ({ ...IDLE, running: { setId, startedAt: at }, timerShows: follow(s.timerShows) })),
+        pause: () => set((s) => (s.active && s.pausedAt === null ? { pausedAt: Date.now() } : s)),
+        resume: () => set((s) => (s.pausedAt === null ? s : resumed(s))),
+        startSet: (setId, at = Date.now()) => set((s) => ({ active: resumed(s).active, ...IDLE, running: { setId, startedAt: at }, timerShows: follow(s.timerShows) })),
         setTimer: (change) => set(change),
         startRest: () =>
-          set((s) => {
+          set((before) => {
+            const s = { ...before, ...resumed(before) };
             const now = Date.now();
             return {
+              active: s.active,
+              pausedAt: null,
               running: null,
               timerShows: follow(s.timerShows),
               lastSetMs: s.running && now - s.running.startedAt,
@@ -429,7 +459,7 @@ export const useStore = create<State & Actions>()(
         adjustRest: (seconds) =>
           set((s) => {
             if (s.restEndsAt === null) return s;
-            const now = Date.now();
+            const now = s.pausedAt ?? Date.now();
             // After the rest has run out, added time counts from now.
             return { restEndsAt: Math.max(now, Math.max(now, s.restEndsAt) + seconds * 1000) };
           }),

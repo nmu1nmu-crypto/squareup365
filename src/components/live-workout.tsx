@@ -6,11 +6,11 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { getExercise, type Exercise } from '@/data/exercises';
 import { amount, plural, setsLabel, weight, weightNumber } from '@/lib/format';
 import { logWorkout } from '@/lib/health-sync';
-import { useLayout, useNow } from '@/lib/hooks';
+import { useLayout, useWorkoutNow } from '@/lib/hooks';
 import { did, spot } from '@/lib/practice';
 import { DEFAULT_REST } from '@/lib/setup';
 import { EMPTY_TITLE, itemsOf } from '@/lib/routine';
-import { practising, useStore } from '@/lib/store';
+import { practising, restDue, useStore } from '@/lib/store';
 import { endsRound, nextInRun, runAt } from '@/lib/superset';
 import { useTheme } from '@/lib/theme';
 import { minutesLeft, timedReps } from '@/lib/training';
@@ -33,8 +33,9 @@ const REST_LAPSES = 5 * 60_000;
 export function LiveWorkout({ workout }: { workout: Workout }) {
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const t = useTheme();
-  const now = useNow(1000);
-  // Time paused on the watch, before the workout was moved here, doesn't count.
+  const now = useWorkoutNow(1000);
+  const paused = useStore((s) => s.pausedAt !== null);
+  // Time paused, here or on the watch before the workout was moved, doesn't count.
   const began = workout.startedAt + (workout.pausedMs ?? 0);
   const restEndsAt = useStore((s) => s.restEndsAt);
   const profile = useStore((s) => s.profile)!;
@@ -44,7 +45,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   const focus = useBigTimer() && !two;
   // Side by side on an open foldable, the list has little room.
   const narrow = two && !wide;
-  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer, updateProfile, tickExercise } = useStore.getState();
+  const { finish, discard, setRest, removeExercise, insertExercise, postponeExercise, createRoutine, editSet, addSet, startSet, startRest, setTimer, updateProfile, tickExercise, resume } = useStore.getState();
   const [chosen, setChosen] = useState<number | null>(null);
   // After a set the workout leads the way through a superset, until you pick an exercise yourself.
   const [leading, setLeading] = useState(true);
@@ -94,6 +95,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
 
   /** In the middle of a superset's round the next exercise comes straight away. Otherwise it's time to rest. */
   const afterSet = (x: number) => {
+    resume();
     const list = useStore.getState().active!.exercises;
     setLeading(true);
     const straightOn = !endsRound(list, x);
@@ -109,8 +111,10 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
   };
   const advance = () => {
     if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    // Going on with the workout ends a pause, which moves the clocks.
+    resume();
     if (timed) {
-      editSet(null, timed.x, timed.n, { done: true, ...(timing?.timed && running && { reps: timedReps(timing, running.startedAt) }) });
+      editSet(null, timed.x, timed.n, { done: true, ...(timing?.timed && running && { reps: timedReps(timing, useStore.getState().running!.startedAt) }) });
       return afterSet(timed.x);
     }
     if (up < 0) return end();
@@ -137,11 +141,12 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
       startSet(workout.exercises[upIn].sets[up].id, restEndsAt);
     };
   });
+  const due = useStore(restDue);
   useEffect(() => {
-    if (restEndsAt === null) return;
-    const timer = setTimeout(() => startNext.current(), Math.max(0, restEndsAt - Date.now()));
+    if (due === null) return;
+    const timer = setTimeout(() => startNext.current(), Math.max(0, due - Date.now()));
     return () => clearTimeout(timer);
-  }, [restEndsAt]);
+  }, [due]);
 
   // Newly added exercises open straight away.
   const previousCount = useRef(count);
@@ -211,7 +216,7 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
               {/* The same picture grows in place, so the clip plays on without starting again. */}
               <View style={big ? styles.topBig : styles.top}>
                 <Pressable ref={spot('video')} accessibilityRole="button" accessibilityLabel={guideLabel(exercise, big)} accessibilityState={{ expanded: big }} onPress={() => guide(exercise.id)} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }, big && { width: '100%', maxWidth: height * 0.5 * CLIP, alignSelf: 'center' }]}>
-                  <MovingPoster exercise={exercise} compact whole paused={restEndsAt !== null} asked={big} />
+                  <MovingPoster exercise={exercise} compact whole paused={paused || restEndsAt !== null} asked={big} />
                   <GrowMark big={big} />
                 </Pressable>
                 <View style={[{ gap: 6, justifyContent: 'space-between' }, !big && { flex: 1 }]}>
@@ -388,11 +393,11 @@ function Focus({ exercise, sets, timedId, onEdit, guided, onGuide }: { exercise:
   const t = useTheme();
   const { height } = useLayout();
   const unit = useStore((s) => s.profile!.unit);
-  const resting = useStore((s) => s.restEndsAt !== null);
+  const still = useStore((s) => s.restEndsAt !== null || s.pausedAt !== null);
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}, ${guided ? 'hide' : 'show'} how to do it`} accessibilityState={{ expanded: guided }} onPress={onGuide} style={[styles.hero, { height: Math.max(92, height * 0.6 - 308) }]}>
-        <MovingPoster exercise={exercise} whole paused={resting} asked={guided} />
+        <MovingPoster exercise={exercise} whole paused={still} asked={guided} />
       </Pressable>
       <View>
         <T v="title" header style={{ fontSize: 26, lineHeight: 31 }}>{exercise.name}</T>

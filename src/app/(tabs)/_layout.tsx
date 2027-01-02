@@ -9,7 +9,7 @@ import { Lifter } from '@/components/lifter';
 import { useBigTimer } from '@/components/set-timer';
 import { T } from '@/components/ui';
 import { clock } from '@/lib/format';
-import { MENU_HEIGHT, useAndroidKeyboard, useLayout, useMenuGap, useNow, useReducedMotion } from '@/lib/hooks';
+import { MENU_HEIGHT, useAndroidKeyboard, useLayout, useMenuGap, useReducedMotion, useWorkoutNow } from '@/lib/hooks';
 import { spot } from '@/lib/practice';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
@@ -85,7 +85,7 @@ export default function TabLayout() {
 
 /** How long the workout has been going. Tapping it goes back to the workout. */
 function Clock({ startedAt, color }: { startedAt: number; color: string }) {
-  const now = useNow(1000);
+  const now = useWorkoutNow(250);
   return <T v="label" numberOfLines={1} style={[styles.label, { color, fontVariant: ['tabular-nums'] }]}>{clock(now - startedAt)}</T>;
 }
 
