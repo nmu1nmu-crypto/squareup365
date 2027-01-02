@@ -516,6 +516,9 @@ struct BodyView: View {
       .foot()
     }
     .sheet(isPresented: $ending) { EndView(session: session) }
+    #if DEBUG
+    .onAppear { if Demo.ends { ending = true } }
+    #endif
   }
 }
 

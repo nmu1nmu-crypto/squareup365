@@ -33,9 +33,9 @@ shoot() { # <device> <folder> <screen>...
   return $failed
 }
 
-shoot "$1" large home easier empty set adjust rest next superset holding cardio body list just justlist effort summary none set:picture superset:picture next:numbers:blue &
+shoot "$1" large home easier empty set adjust rest next superset holding cardio body end list just justlist effort summary none set:picture superset:picture next:numbers:blue &
 large=$!
-shoot "$2" small home set rest next superset holding cardio body effort summary just set:picture superset:picture &
+shoot "$2" small home set rest next superset holding cardio body end effort summary just set:picture superset:picture &
 small=$!
 status=0
 wait $large || status=1
