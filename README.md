@@ -81,7 +81,7 @@ Supabase's free plan allows 5 GB of cached downloads a month for the whole organ
 
 ## Server
 
-Sign-in, backup, account deletion and the coach run on the Supabase project `squareup365` (`unxoyokcdedsxwezoyet`, London). The database and both functions are deployed. The project URL and publishable key are in `.env`. They ship inside the app, so they are public by design. Never put a secret there.
+Sign-in, backup, account deletion and the coach run on the Supabase project `squareupGym` (`unxoyokcdedsxwezoyet`, London). It was called `squareup365` until 27 December 2026. That name now belongs to a different app's project, so check the ID before changing anything. The database and both functions are deployed. The project URL and publishable key are in `.env`. They ship inside the app, so they are public by design. Never put a secret there.
 
 On iPhone and iPad the main sign-in is Sign in with Apple (`src/lib/apple.ios.ts`), with an email code below it. It needs the Apple provider switched on in Supabase (Authentication > Sign In / Providers > Apple) with `com.squareup365.app` as the client ID. The secret key stays empty, because that is only for web sign-in. The TestFlight workflow turns the permission on for the app ID.
 
