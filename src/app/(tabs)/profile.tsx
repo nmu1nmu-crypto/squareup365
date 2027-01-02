@@ -30,7 +30,7 @@ import { THEMES, useTheme } from '@/lib/theme';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { finished, listed } from '@/lib/training';
 import type { Body } from '@/lib/types';
-import { TOUR_TITLE } from '@/lib/tour';
+import { TOUR_TITLE, WATCH_TOUR_TITLE } from '@/lib/tour';
 import { usesApple, useUser } from '@/lib/user';
 import { useWatch } from '@/lib/watch';
 import { dateKey } from '@/lib/week';
@@ -165,11 +165,12 @@ export default function ProfileTab() {
   );
 }
 
-/** The guided tours. Add the watch's own once there is a watch app: Apple turns away apps that show unfinished features. */
+/** The guided tours. With an Apple Watch paired, its guide shares the space of the phone's, so the page doesn't grow. */
 function Tours() {
   const t = useTheme();
   // The practice needs the workout page to itself.
   const busy = useStore((s) => s.active !== null);
+  const watch = useWatch((s) => s.paired);
   return (
     <Group title="Guided tours">
       <View style={styles.tours}>
@@ -178,10 +179,21 @@ function Tours() {
           <T v="strong">Try a practice workout</T>
           {busy && <T v="small">Finish your workout first</T>}
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/tour')} style={({ pressed }) => [styles.tour, { backgroundColor: t.tint, borderColor: t.outline, opacity: pressed ? 0.7 : 1 }]}>
-          <Icon name="phone" size={26} color={t.accent} />
-          <T v="strong">{TOUR_TITLE}</T>
-        </Pressable>
+        {watch ? (
+          <View style={styles.guides}>
+            {([['phone', 'iPhone', TOUR_TITLE, '/tour'], ['watch', 'Apple Watch', WATCH_TOUR_TITLE, '/tour?on=watch']] as const).map(([icon, label, spoken, href]) => (
+              <Pressable key={icon} accessibilityRole="button" accessibilityLabel={spoken} onPress={() => router.push(href)} style={({ pressed }) => [styles.guide, { backgroundColor: t.tint, borderColor: t.outline, opacity: pressed ? 0.7 : 1 }]}>
+                <Icon name={icon} size={22} color={t.accent} />
+                <View style={{ flex: 1 }}><T v="strong">{label}</T></View>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/tour')} style={({ pressed }) => [styles.tour, { backgroundColor: t.tint, borderColor: t.outline, opacity: pressed ? 0.7 : 1 }]}>
+            <Icon name="phone" size={26} color={t.accent} />
+            <T v="strong">{TOUR_TITLE}</T>
+          </Pressable>
+        )}
       </View>
     </Group>
   );
@@ -427,10 +439,15 @@ function Health() {
   );
 }
 
+/** Two of these are equally wide, with or without padding of their own. */
+const HALF = { flexGrow: 1, flexShrink: 1, flexBasis: '48%' } as const;
+
 const styles = StyleSheet.create({
   group: { gap: 10, marginBottom: 12 },
   tours: { flexDirection: 'row', gap: 12 },
-  tour: { flex: 1, borderRadius: 24, borderWidth: 1, padding: 16, gap: 8 },
+  guides: { ...HALF, gap: 12 },
+  guide: { flexGrow: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 3 },
+  tour: { ...HALF, borderRadius: 24, borderWidth: 1, padding: 16, gap: 8 },
   dot: { width: 14, height: 14, borderRadius: 7 },
   voice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 },
   line: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },

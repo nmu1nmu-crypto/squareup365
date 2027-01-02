@@ -55,7 +55,7 @@ jobs:
         run: |
           cd build/screens
           for f in *.png; do
-            sips -Z 420 -s format jpeg -s formatOptions 70 "$f" --out small.jpg >/dev/null
+            sips -Z 514 -s format jpeg -s formatOptions 85 "$f" --out small.jpg >/dev/null
             echo "PICTURE $f $(base64 -i small.jpg | tr -d '\n')"
           done
 
