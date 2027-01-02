@@ -17,15 +17,19 @@ import { daysOf } from './week';
 
 type Counted = 'bodyFat' | 'kg';
 export const AIMS: { kind: AimKind; title: string; detail: string; icon: IconName; measure?: Counted; way?: 'up' | 'down' }[] = [
-  { kind: 'fat', title: 'Reduce body fat %', detail: 'Keep your muscle while you lose fat.', icon: 'pulse', measure: 'bodyFat', way: 'down' },
-  { kind: 'muscle', title: 'Gain muscle', detail: 'Enough sets, in the right places.', icon: 'stats', measure: 'kg', way: 'up' },
-  { kind: 'strength', title: 'Get stronger', detail: 'Lift more on the big lifts.', icon: 'exercises' },
+  { kind: 'weight', title: 'Lose weight', detail: 'Burn more and keep your muscle.', icon: 'pulse', measure: 'kg', way: 'down' },
+  { kind: 'muscle', title: 'Build muscle', detail: 'Enough sets, in the right places.', icon: 'stats', measure: 'kg', way: 'up' },
+  { kind: 'strength', title: 'Get stronger', detail: 'Big lifts, few reps, long rests.', icon: 'exercises' },
   { kind: 'fitness', title: 'Get fitter', detail: 'More stamina, less out of breath.', icon: 'heart' },
-  { kind: 'weight', title: 'Lose weight', detail: 'Training that goes with eating a little less.', icon: 'ruler', measure: 'kg', way: 'down' },
-  { kind: 'mobility', title: 'Move more freely', detail: 'Warm-ups and stretches that fit in.', icon: 'figure' },
-  { kind: 'balance', title: 'Even out my training', detail: 'Find muscles that get too little or too much.', icon: 'swap' },
-  { kind: 'own', title: 'Something else', detail: 'Say it in your own words.', icon: 'chat' },
+  { kind: 'mobility', title: 'Move more freely', detail: 'Stretching, with light lifting between.', icon: 'figure' },
+  { kind: 'balance', title: 'Train everything evenly', detail: 'A bit of it all, with nothing left behind.', icon: 'swap' },
+  { kind: 'own', title: 'Something else', detail: 'Say it in your own words. Uses AI.', icon: 'chat' },
+  { kind: 'fat', title: 'Reduce body fat %', detail: 'Keep your muscle while you lose fat.', icon: 'pulse', measure: 'bodyFat', way: 'down' },
 ];
+/** The goals to choose from, in setup and under My goal. Body fat isn't one of its own: it is a way to measure Lose weight. */
+export const CHOICES = AIMS.filter((a) => a.kind !== 'fat');
+/** The choice a goal belongs to. */
+export const choiceOf = (kind: AimKind): AimKind => (kind === 'fat' ? 'weight' : kind);
 export const aimOf = (kind: AimKind) => AIMS.find((a) => a.kind === kind)!;
 export const aimTitle = (a: Pick<Aim, 'kind' | 'words'>): string => (a.kind === 'own' && a.words ? a.words : aimOf(a.kind).title);
 
@@ -290,7 +294,10 @@ export async function askAbout(a: Asking, now = Date.now()): Promise<string> {
   const first = same?.start ?? a.start;
   const next = same?.review && first !== undefined && a.start !== undefined ? { ...checkedIn(fresh, { value: a.start }, now), start: first } : { ...fresh, start: first };
   const answer = await review(next);
-  useStore.getState().saveAim({ ...next, review: answer });
+  const { aims, saveAim, deleteAim } = useStore.getState();
+  saveAim({ ...next, review: answer });
+  // Losing weight is one goal, whichever way it is measured. The other way goes, unless they have used it.
+  for (const other of aims) if (other.kind !== a.kind && choiceOf(other.kind) === 'weight' && choiceOf(a.kind) === 'weight' && !other.review && !other.checks.length && !other.reminderId) deleteAim(other.id);
   return next.id;
 }
 

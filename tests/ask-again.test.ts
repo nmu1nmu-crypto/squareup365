@@ -27,3 +27,12 @@ it('leaves the goal alone when the AI can’t be reached', async () => {
   await expect(ask(18)).rejects.toThrow('no signal');
   expect(useStore.getState().aims[0].checks).toEqual([]);
 });
+
+it('keeps one goal for losing weight when the way to measure it changes', async () => {
+  keepGoal('weight');
+  await ask(19);
+  expect(useStore.getState().aims.map((a) => a.kind)).toEqual(['fat']);
+  // Numbers they have already tracked stay.
+  await askAbout({ kind: 'weight', words: '', start: 80, routineIds: [] });
+  expect(useStore.getState().aims.map((a) => a.kind).sort()).toEqual(['fat', 'weight']);
+});

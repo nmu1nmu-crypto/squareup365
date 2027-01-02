@@ -114,6 +114,30 @@ function trim(items: PlanItem[], minutes: number, rest: number): PlanItem[] {
   return out;
 }
 
+/**
+ * Cuts a ready-made routine to the time someone has. Steady cardio gets shorter first, but keeps half its time next to
+ * lifting. Then sets go, and then the last exercises. The exercises of a superset always keep the same number of sets.
+ */
+export function shorten(items: PlanItem[], minutes: number, rest: number): PlanItem[] {
+  const steady = (i: PlanItem) => i.sets === 1 && getExercise(i.exerciseId)?.timed === 'cardio';
+  const least = items.every(steady) ? () => 300 : (reps: number) => Math.max(300, reps / 2);
+  const out = items.map((i) => ({ ...i, floor: least(i.reps) }));
+  while (minutesOf(out, rest) > minutes) {
+    const long = out.filter((i) => steady(i) && i.reps - 60 >= i.floor).sort((a, b) => b.reps - a.reps)[0];
+    const runs = runsOf(out).filter((run) => !steady(out[run[0]]));
+    const most = Math.max(0, ...runs.flat().map((i) => out[i].sets));
+    if (long) long.reps -= 60;
+    else if (most > 2) for (const i of runs.findLast((run) => run.some((x) => out[x].sets === most))!) out[i].sets = Math.min(out[i].sets, most - 1);
+    else if (runs.length > 2) {
+      // Cardio is there for a reason, so what it ends with stays as long as there is something else to drop.
+      const lifts = runs.filter((run) => run.every((i) => getExercise(out[i].exerciseId)?.timed !== 'cardio'));
+      const last = (lifts.length > 1 ? lifts : runs).at(-1)!;
+      out.splice(last[0], last.length);
+    } else break;
+  }
+  return out.map(({ floor: _, ...i }) => i);
+}
+
 /** Sets for each body part. A muscle that helps counts for half a set, as in the monthly summary. */
 export function setsByPart(items: PlanItem[]): Record<BodyPart, number> {
   const out = Object.fromEntries(BODY_PARTS.map((p) => [p, 0])) as Record<BodyPart, number>;
