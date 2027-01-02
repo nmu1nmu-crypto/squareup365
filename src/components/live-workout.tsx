@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { getExercise, type Exercise } from '@/data/exercises';
 import { amount, plural, setsLabel, weight, weightNumber } from '@/lib/format';
 import { logWorkout } from '@/lib/health-sync';
@@ -188,10 +188,40 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
     router.push({ pathname: '/routine/[id]', params: { id } });
   };
 
+  // The exercise you're on stays in view while the list scrolls. A phone on its side is too short for both.
+  const keeps = !just && !focus && !!exercise && height >= 600;
+  const current = exercise && (
+    <Card style={[styles.current, keeps && { flexShrink: 1 }]}>
+      {/* The same picture grows in place, so the clip plays on without starting again. */}
+      <View style={big ? styles.topBig : styles.top}>
+        <Pressable ref={spot('video')} accessibilityRole="button" accessibilityLabel={guideLabel(exercise, big)} accessibilityState={{ expanded: big }} onPress={() => guide(exercise.id)} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }, big && { width: '100%', maxWidth: height * 0.5 * CLIP, alignSelf: 'center' }]}>
+          <MovingPoster exercise={exercise} compact whole paused={paused || restEndsAt !== null} asked={big} />
+          <GrowMark big={big} />
+        </Pressable>
+        <View style={[{ gap: 6, justifyContent: 'space-between' }, !big && { flex: 1 }]}>
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+              <T v="heading" header style={{ flex: 1, fontSize: 18, lineHeight: 22 }}>{exercise.name}</T>
+              <Pressable ref={spot('change')} accessibilityRole="button" accessibilityLabel={`Change ${exercise.name}`} hitSlop={10} onPress={() => { setMenu('exercise'); did('change'); }} style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
+                <Icon name="more" size={20} color={t.body} />
+              </Pressable>
+            </View>
+            <T v="small" tone="soft" style={{ fontSize: 12.5, lineHeight: 17 }}>{exercise.muscles.map((m) => m.name).join(' · ')}{exercise.perSide && exercise.load !== 'bodyweight' ? ' · Each side' : ''}</T>
+          </View>
+          {!big && <Stepper label="sets" value={entry.sets.length} suffix={entry.sets.length === 1 ? ' set' : ' sets'} min={1} max={20} onChange={(n) => (n > entry.sets.length ? addSet(null, index) : removeWithUndo(null, index, entry.sets, entry.sets.length - 1))} style={styles.sets} />}
+        </View>
+      </View>
+      <SetsPart key={index} keeps={keeps} at={timed?.x === index ? timed.n : entry.sets.findIndex((s) => !s.done)} of={entry.sets.length} guide={big && <FormGuide exercise={exercise} />} note={run.length > 1 && <T v="small" tone="soft" style={{ paddingHorizontal: 4 }}>{`Superset with ${run.filter((i) => i !== index).map((i) => getExercise(workout.exercises[i].exerciseId)!.name).join(' and ')}. Rest after each round.`}</T>}>
+        <SetRows timedId={timed?.s.id} workoutId={null} index={index} exercise={exercise} sets={entry.sets} onDone={() => afterSet(index)} />
+      </SetsPart>
+    </Card>
+  );
+
   return (
     <Screen
       tab
       tight={!focus}
+      keep={keeps ? { content: current, leave: big ? 64 : 150 } : null}
       panel={just ? <SetTimer setLabel="" startedAt={began} restSeconds={rest} action="End workout" onAction={() => setMenu('end')} /> : count > 0 && <SetTimer setLabel={timed ? `Set ${timed.n + 1} of ${timed.of}${goal}` : ''} load={load} target={target} startedAt={began} restSeconds={rest} action={action} onAction={advance} />}
       header={
         <>
@@ -209,35 +239,8 @@ export function LiveWorkout({ workout }: { workout: Workout }) {
       {focus && exercise ? (
         <Focus exercise={exercise} sets={entry.sets} timedId={timed?.s.id} onEdit={() => setTimer({ timerSmall: true })} guided={big} onGuide={() => guide(exercise.id)} />
       ) : (
-      <Columns lead={!just} tight>
-        {!just && <>
-          {exercise && (
-            <Card style={styles.current}>
-              {/* The same picture grows in place, so the clip plays on without starting again. */}
-              <View style={big ? styles.topBig : styles.top}>
-                <Pressable ref={spot('video')} accessibilityRole="button" accessibilityLabel={guideLabel(exercise, big)} accessibilityState={{ expanded: big }} onPress={() => guide(exercise.id)} style={[styles.thumb, (width < 380 || narrow) && { width: 124 }, big && { width: '100%', maxWidth: height * 0.5 * CLIP, alignSelf: 'center' }]}>
-                  <MovingPoster exercise={exercise} compact whole paused={paused || restEndsAt !== null} asked={big} />
-                  <GrowMark big={big} />
-                </Pressable>
-                <View style={[{ gap: 6, justifyContent: 'space-between' }, !big && { flex: 1 }]}>
-                  <View>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-                      <T v="heading" header style={{ flex: 1, fontSize: 18, lineHeight: 22 }}>{exercise.name}</T>
-                      <Pressable ref={spot('change')} accessibilityRole="button" accessibilityLabel={`Change ${exercise.name}`} hitSlop={10} onPress={() => { setMenu('exercise'); did('change'); }} style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
-                        <Icon name="more" size={20} color={t.body} />
-                      </Pressable>
-                    </View>
-                    <T v="small" tone="soft" style={{ fontSize: 12.5, lineHeight: 17 }}>{exercise.muscles.map((m) => m.name).join(' · ')}{exercise.perSide && exercise.load !== 'bodyweight' ? ' · Each side' : ''}</T>
-                  </View>
-                  {!big && <Stepper label="sets" value={entry.sets.length} suffix={entry.sets.length === 1 ? ' set' : ' sets'} min={1} max={20} onChange={(n) => (n > entry.sets.length ? addSet(null, index) : removeWithUndo(null, index, entry.sets, entry.sets.length - 1))} style={styles.sets} />}
-                </View>
-              </View>
-              {big && <FormGuide exercise={exercise} />}
-              <SetRows timedId={timed?.s.id} workoutId={null} index={index} exercise={exercise} sets={entry.sets} onDone={() => afterSet(index)} />
-              {run.length > 1 && <T v="small" tone="soft" style={{ paddingHorizontal: 4 }}>{`Superset with ${run.filter((i) => i !== index).map((i) => getExercise(workout.exercises[i].exerciseId)!.name).join(' and ')}. Rest after each round.`}</T>}
-            </Card>
-          )}
-        </>}
+      <Columns lead={!just} tight single={keeps}>
+        {!just && !keeps && current}
         <Card style={styles.list}>
           <Row style={{ paddingLeft: 8, minHeight: 28 }}>
             <T v="strong" numberOfLines={1} style={{ flex: 1 }}>{plural(count, 'exercise')}</T>
@@ -329,6 +332,62 @@ function Pick({ entry, chosen, next, narrow, onPress }: { narrow: boolean; entry
         <View style={{ flexDirection: 'row', gap: 3 }}>{entry.sets.map((s) => <View key={s.id} style={[styles.mark, { backgroundColor: s.done ? t.accent : '#4A4F5A' }]} />)}</View>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * The sets under the picture. Kept in view, the card is as tall as its sets need. With more than fit, they scroll by
+ * themselves under the picture, and the set that's up (`at`) is brought into view.
+ */
+function SetsPart({ keeps, at, of, guide, note, children }: { keeps: boolean; /** -1 when all are done. */ at: number; of: number; guide: ReactNode; note: ReactNode; children: ReactNode }) {
+  const scroll = useRef<ScrollViewInstance>(null);
+  const rows = useRef({ y: 0, height: 0, of: 0 });
+  const view = useRef({ y: 0, height: 0 });
+  const wanted = useRef<number | null>(null);
+  const before = useRef(of);
+  const guided = !!guide;
+  const show = () => {
+    const n = wanted.current;
+    const { y, height, of: laidOut } = rows.current;
+    // Wait until both are measured, with a set that was just added in place.
+    if (n === null || !view.current.height || !height || laidOut !== of) return;
+    wanted.current = null;
+    const each = height / of;
+    const top = y + each * n;
+    const end = view.current.y + view.current.height;
+    if (top >= view.current.y && top + each <= end) return;
+    // Half of the next set shows, so it's clear there are more.
+    scroll.current?.scrollTo({ y: Math.max(0, top + each * (n < of - 1 ? 1.5 : 1) - view.current.height) });
+  };
+  const want = (n: number) => {
+    // Someone reading the steps shouldn't be moved away from them.
+    if (guided || n < 0) return;
+    wanted.current = n;
+    show();
+  };
+  const go = useEffectEvent(want);
+  useEffect(() => go(at), [at]);
+  useEffect(() => {
+    if (of > before.current) go(of - 1);
+    before.current = of;
+  }, [of]);
+  if (!keeps) return <>{guide}{children}{note}</>;
+  return (
+    <ScrollView
+      ref={scroll}
+      onLayout={(e) => { view.current.height = e.nativeEvent.layout.height; want(at); }}
+      onScroll={(e) => { view.current.y = e.nativeEvent.contentOffset.y; }}
+      scrollEventThrottle={32}
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+      style={{ flexGrow: 0, flexShrink: 1 }}
+      contentContainerStyle={{ gap: 6 }}>
+      {guide}
+      <View onLayout={(e) => { rows.current = { y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height, of }; show(); }}>{children}</View>
+      {note}
+    </ScrollView>
   );
 }
 
