@@ -18,7 +18,7 @@ import { useAutoSync } from '@/lib/sync';
 import { TRAINER_NAME } from '@/lib/trainer';
 import { useTheme } from '@/lib/theme';
 import { useWatchLink } from '@/lib/watch';
-import { TOUR_TITLE } from '@/lib/tour';
+import { TOUR_TITLE, WATCH_TOUR_TITLE } from '@/lib/tour';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -80,7 +80,7 @@ export default function RootLayout() {
           <Stack.Screen name="feedback/sent" options={{ title: 'What you’ve sent' }} />
           <Stack.Screen name="feedback/all" options={{ title: 'Everyone’s feedback' }} />
           <Stack.Screen name="feedback/request" options={{ title: '' }} />
-          <Stack.Screen name="tour" options={{ title: TOUR_TITLE }} />
+          <Stack.Screen name="tour" options={({ route }) => ({ title: (route.params as { on?: string } | undefined)?.on === 'watch' ? WATCH_TOUR_TITLE : TOUR_TITLE })} />
           <Stack.Screen name="premium" options={{ title: 'Premium', presentation: 'modal' }} />
           <Stack.Screen name="add-exercise" options={{ title: 'Add exercise', presentation: 'modal' }} />
         </Stack.Protected>
